@@ -1,0 +1,8 @@
+# GPU reference runs. Smoke checks use only the Python standard library.
+torch>=2.6
+transformers>=5.2,<6
+accelerate>=1,<2
+safetensors>=0.5
+
+# Correctness checks
+pytest>=8,<10

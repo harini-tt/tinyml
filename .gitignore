@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+._*
+
+# Python / local tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+
+# Downloaded data, model weights, and generated experiment artifacts
+/data/raw/
+/data/manifests/
+/checkpoints/
+/runs/
+/results/
+/tmp/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.log

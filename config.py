@@ -1,0 +1,185 @@
+"""Study settings, experiment conditions, and schedule grids."""
+
+import math
+import random
+import tomllib
+from dataclasses import asdict, dataclass, replace
+from itertools import product
+from pathlib import Path
+
+HEAD_PRECISIONS = {"bf16", "nvfp4", "int2", "int1"}
+
+
+REPLICA_PRECISIONS = HEAD_PRECISIONS - {"bf16"}
+
+
+OUTER_MODES = {"direct", "hierarchical", "replica_to_target"}
+
+
+HEAD_MODES = {"direct", "hierarchical", "head_to_replica"}
+
+
+REPLICA_MODES = {"hierarchical", "replica_to_target", "replica_ar", "head_to_replica"}
+
+
+MODES = OUTER_MODES | HEAD_MODES | REPLICA_MODES | {"bf16_ar"}
+
+
+@dataclass(frozen=True)
+class Schedule:
+    block_size: int = 8
+    buffer_cap: int = 32
+    round_budget: int | None = None
+
+    def __post_init__(self):
+        if self.block_size < 1 or self.buffer_cap < 1:
+            raise ValueError("Block size and buffer cap must be positive")
+        if self.round_budget is not None and self.round_budget < 1:
+            raise ValueError("Round budget must be positive")
+
+
+@dataclass(frozen=True)
+class Experiment:
+    model: str
+    mode: str
+    head_precision: str | None = None
+    replica_precision: str | None = None
+    delta: float = 0.0
+
+    def __post_init__(self):
+        if self.mode not in MODES:
+            raise ValueError(f"Unknown mode: {self.mode}")
+        if (self.mode in HEAD_MODES) != (self.head_precision is not None):
+            raise ValueError("Head precision must match the selected decoding mode")
+        if (self.mode in REPLICA_MODES) != (self.replica_precision is not None):
+            raise ValueError("Replica precision must match the selected decoding mode")
+        if self.head_precision is not None and self.head_precision not in HEAD_PRECISIONS:
+            raise ValueError("Unsupported head precision")
+        if self.replica_precision is not None and self.replica_precision not in REPLICA_PRECISIONS:
+            raise ValueError("Unsupported replica precision")
+        if not math.isfinite(self.delta) or self.delta < 0:
+            raise ValueError("Delta must be finite and nonnegative")
+        if self.delta and self.mode not in OUTER_MODES:
+            raise ValueError("Only BF16 outer verification may be relaxed")
+
+    @property
+    def key(self) -> str:
+        """Precision identity shared by exact and relaxed schedule locks."""
+        return "/".join(
+            (self.model, self.mode, self.head_precision or "none", self.replica_precision or "none")
+        )
+
+    @property
+    def id(self) -> str:
+        return f"{self.key}/delta={self.delta:g}"
+
+    @property
+    def requires_bf16_match(self) -> bool:
+        return self.delta == 0 and self.mode in OUTER_MODES
+
+
+@dataclass(frozen=True)
+class Trial:
+    experiment: Experiment
+    schedule: Schedule
+    phase: str
+    index: int = 0
+    verification_width: int | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, row: dict):
+        return cls(
+            **{k: v for k, v in row.items() if k not in {"experiment", "schedule"}},
+            experiment=Experiment(**row["experiment"]),
+            schedule=Schedule(**row["schedule"]),
+        )
+
+
+def load_study(path: str | Path = "study.toml") -> dict:
+    with Path(path).open("rb") as stream:
+        study = tomllib.load(stream)
+    if study["batch_size"] != 1:
+        raise ValueError("This study and reference engine require batch size one")
+    for key in (
+        "max_new_tokens",
+        "timed_repetitions",
+        "calibration_per_dataset",
+        "evaluation_per_dataset",
+    ):
+        if study[key] < 1:
+            raise ValueError(f"{key} must be positive")
+    if study["warmup_repetitions"] < 0:
+        raise ValueError("warmup_repetitions cannot be negative")
+    if not isinstance(study["thinking"], bool):
+        raise ValueError("thinking must be a boolean")
+    matrix = study["matrix"]
+    if not set(matrix["head_precisions"]) <= HEAD_PRECISIONS:
+        raise ValueError("Invalid head precision in matrix")
+    if not set(matrix["replica_precisions"]) <= REPLICA_PRECISIONS:
+        raise ValueError("Invalid replica precision in matrix")
+    if 0 not in matrix["deltas"] or any(not math.isfinite(x) or x < 0 for x in matrix["deltas"]):
+        raise ValueError("The delta grid must include zero and contain nonnegative finite values")
+    return study
+
+
+def configurations(study: dict):
+    for model in study["models"]:
+        yield Experiment(model, "bf16_ar")
+        for head in study["matrix"]["head_precisions"]:
+            yield Experiment(model, "direct", head)
+        for replica in study["matrix"]["replica_precisions"]:
+            yield Experiment(model, "replica_ar", replica_precision=replica)
+            yield Experiment(model, "replica_to_target", replica_precision=replica)
+            for head in study["matrix"]["head_precisions"]:
+                yield Experiment(model, "hierarchical", head, replica)
+                yield Experiment(model, "head_to_replica", head, replica)
+
+
+def schedules(mode: str, study: dict) -> list[Schedule]:
+    p = study["pilot"]
+    if mode in {"bf16_ar", "replica_ar"}:
+        return [Schedule()]
+    if mode in {"direct", "head_to_replica"}:
+        return [Schedule(block_size=b) for b in p["block_sizes"]]
+    blocks = p["block_sizes"] if mode == "hierarchical" else [1]
+    return [Schedule(b, k) for b, k in product(blocks, p["buffer_caps"])] + [
+        Schedule(b, p["round_budget_ceiling"], r) for b, r in product(blocks, p["round_budgets"])
+    ]
+
+
+def build_plan(study: dict, phase: str, locks: dict | None = None, modes=None) -> list[Trial]:
+    result = []
+    rng = random.Random(study["seed"])
+    for experiment in configurations(study):
+        if modes and experiment.mode not in modes:
+            continue
+        grid = schedules(experiment.mode, study)
+        if phase == "profile":
+            if experiment.mode in {"bf16_ar", "replica_ar"}:
+                result.extend(
+                    Trial(experiment, Schedule(), phase, i, width)
+                    for i, width in enumerate(study["pilot"]["verification_widths"])
+                )
+        elif phase == "tune":
+            rng.shuffle(grid)
+            count = 1 if len(grid) == 1 else study["pilot"]["trials_per_configuration"]
+            if count < len(grid):
+                raise ValueError("Tuning budget must cover the largest schedule grid")
+            result.extend(Trial(experiment, grid[i % len(grid)], phase, i) for i in range(count))
+        elif phase == "evaluation":
+            if len(grid) == 1:
+                schedule = grid[0]
+            elif locks is not None and experiment.key in locks:
+                schedule = Schedule(**locks[experiment.key])
+                if schedule not in grid:
+                    raise ValueError(f"Locked schedule outside pilot grid: {experiment.key}")
+            else:
+                raise ValueError(f"Missing calibration schedule lock: {experiment.key}")
+            deltas = study["matrix"]["deltas"] if experiment.mode in OUTER_MODES else [0.0]
+            result.extend(Trial(replace(experiment, delta=d), schedule, phase) for d in deltas)
+        else:
+            raise ValueError(f"Unknown phase: {phase}")
+    return result

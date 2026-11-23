@@ -1,0 +1,40 @@
+# Proposal defaults. Paths passed to the CLI are relative to the working directory.
+seed = 42
+hardware = "NVIDIA B200"
+batch_size = 1
+thinking = false
+max_new_tokens = 2048
+timed_repetitions = 3
+warmup_repetitions = 1
+cache_dtype = "bfloat16"
+calibration_per_dataset = 16
+evaluation_per_dataset = 64
+
+[matrix]
+head_precisions = ["bf16", "nvfp4", "int2", "int1"]
+replica_precisions = ["nvfp4", "int2", "int1"]
+deltas = [0.0, 0.1, 0.25, 0.5]
+
+[pilot]
+verification_widths = [4, 8, 16, 24, 32, 64]
+block_sizes = [4, 8, 16]
+buffer_caps = [8, 16, 24, 32, 64]
+round_budgets = [1, 2, 4, 8]
+round_budget_ceiling = 64
+# Same number of measured trials for every tunable precision configuration.
+# Direct schedules cycle through their 3 block sizes; hierarchy visits 27 schedules.
+trials_per_configuration = 27
+
+[analysis]
+bootstrap_samples = 2000
+accuracy_loss_budgets = [0.01, 0.03]
+
+[models.qwen3_8b]
+target = "Qwen/Qwen3-8B"
+head = "z-lab/Qwen3-8B-DFlash-b16"
+revision = "main" # Replace with immutable checkpoint revisions before GPU experiments.
+
+[models.qwen35_9b]
+target = "Qwen/Qwen3.5-9B"
+head = "modal-labs/Qwen3.5-9B-DFlash"
+revision = "main"
