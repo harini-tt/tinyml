@@ -236,7 +236,9 @@ def parser():
     bench = commands.add_parser("run", help="Run a plan with a backend adapter")
     bench.add_argument("--plan", required=True)
     bench.add_argument("--manifest", required=True)
-    bench.add_argument("--backend", required=True, choices=["toy", "huggingface"])
+    bench.add_argument(
+        "--backend", required=True, choices=["toy", "huggingface", "torch", "sglang"]
+    )
     bench.add_argument("--output", required=True, help="A new run directory")
 
     for command, help_text in (
@@ -258,6 +260,26 @@ def parser():
     grades.add_argument("--records", required=True)
     grades.add_argument("--grades", required=True)
     grades.add_argument("--output", required=True)
+
+    policy = commands.add_parser(
+        "onpolicy", help="Measure and improve how well BF16 accepts each quantized replica"
+    )
+    policy.add_argument("--model", required=True, help="A key under [models] in the study")
+    policy.add_argument("--manifest", required=True, help="Prompts to measure on")
+    policy.add_argument(
+        "--calibration", help="Prompts for calibration/distillation; may be the same manifest"
+    )
+    policy.add_argument("--precision", action="append", help="Default: the replica matrix")
+    policy.add_argument("--device", help="cuda:0, mps or cpu; default: study or auto")
+    policy.add_argument("--limit", type=int, default=8, help="Prompts per role")
+    policy.add_argument("--rollout-tokens", type=int, default=128)
+    policy.add_argument("--starts", type=int, default=4, help="Committed prefixes per rollout")
+    policy.add_argument("--calibrate", action="store_true", help="Calibrate on BF16 rollouts")
+    policy.add_argument("--distill-steps", type=int, default=0, help="0 skips distillation")
+    policy.add_argument("--lr", type=float, default=1e-5)
+    policy.add_argument("--optimizer", default="Adam", choices=["Adam", "SGD"])
+    policy.add_argument("--save", help="Directory for <model>-<precision>.safetensors")
+    policy.add_argument("--output", required=True)
 
     smoke = commands.add_parser(
         "smoke", help="Exercise every decoding condition on synthetic models"
@@ -294,6 +316,37 @@ def main(argv=None):
         export_humaneval(args.records, args.manifest, args.output)
     elif args.command == "import-humaneval":
         import_humaneval(args.records, args.grades, args.output)
+    elif args.command == "onpolicy":
+        from onpolicy import run_onpolicy, table
+
+        if Path(args.output).exists():  # Fail before the GPU work, not after it.
+            raise SystemExit(f"{args.output} already exists; choose a fresh --output path.")
+        measured = read_jsonl(args.manifest)
+        calibration = read_jsonl(args.calibration) if args.calibration else []
+        if args.calibration == args.manifest:  # One manifest: alternate rows, never both.
+            calibration, measured = measured[::2], measured[1::2]
+
+        def spread(rows):  # Evenly spaced, so every dataset in the manifest is represented.
+            return rows[:: max(1, len(rows) // args.limit)][: args.limit]
+
+        result = run_onpolicy(
+            study,
+            args.model,
+            spread(measured),
+            spread(calibration),
+            args.precision,
+            device=args.device,
+            calibrate=args.calibrate,
+            distill_steps=args.distill_steps,
+            lr=args.lr,
+            optimizer=args.optimizer,
+            rollout_tokens=args.rollout_tokens,
+            starts=args.starts,
+            save=args.save,
+        )
+        write_json(args.output, result)
+        print(table(result))
+        print(f"Wrote {args.output}. Emulated quantization: no speed claim.")
     elif args.command == "smoke":
         study = copy.deepcopy(study)
         study.update(max_new_tokens=32, timed_repetitions=1, warmup_repetitions=0)

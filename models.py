@@ -133,7 +133,7 @@ class ToyRuntime(Runtime):
 
 
 def toy_runtime(experiment, study):
-    periods = {"bf16": 11, "nvfp4": 7, "int2": 4, "int1": 2}
+    periods = {"bf16": 11, "int8": 9, "nvfp4": 7, "int4": 5, "int2": 4, "int1": 2}
     return ToyRuntime(
         target=ToyVerifier(),
         replica=ToyVerifier(periods[experiment.replica_precision])
@@ -182,6 +182,7 @@ class HuggingFaceRuntime(Runtime):
             self.target.tokenizer.apply_chat_template(
                 [{"role": "user", "content": prompt}],
                 tokenize=True,
+                return_dict=False,
                 add_generation_prompt=True,
                 enable_thinking=thinking,
             )
@@ -260,4 +261,12 @@ def load_models(experiment, study, backend):
         return toy_runtime(experiment, study)
     if backend == "huggingface":
         return huggingface_runtime(experiment, study)
+    if backend == "torch":
+        from torch_backend import torch_runtime
+
+        return torch_runtime(experiment, study)
+    if backend == "sglang":
+        from sglang_engine.runtime import sglang_runtime
+
+        return sglang_runtime(experiment, study)
     raise ValueError(f"Unknown backend: {backend}")

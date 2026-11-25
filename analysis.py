@@ -155,6 +155,9 @@ def summarize(records: list[dict], study: dict) -> list[dict]:
             "speedup_eligible": eligible,
             "failure_rate": mean(r["status"] != "ok" for r in rows),
             "cap_hit_rate": mean(r["cap_hit"] for r in rows),
+            # Weights read per verification pass: the memory-bound cost a speedup must explain.
+            "target_weight_bytes": rows[0]["backend"].get("target_weight_bytes"),
+            "replica_weight_bytes": rows[0]["backend"].get("replica", {}).get("weight_bytes"),
             "accuracy_budget_status": {},
         }
         for budget in study["analysis"]["accuracy_loss_budgets"]:
