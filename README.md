@@ -97,7 +97,7 @@ baseline; failures and cap hits remain in the denominator.
 | `torch` | BF16 target and fake-quantized replica with a KV cache and exact rollback; `bf16_ar`, `replica_ar`, `replica_to_target` | No (emulated kernels) |
 | `sglang` | SGLang servers on packed low-bit checkpoints with a DFlash drafter; all modes | Yes, once validated on hardware |
 
-Nothing here has run on a GPU yet. The `torch` and `sglang` paths are tested on CPU/MPS
+No model benchmark has run on a GPU yet. The `torch` and `sglang` paths are tested on CPU/MPS
 with tiny random models and fake servers only; treat every number from them as
 unvalidated until the first exact-match run passes on the B200.
 

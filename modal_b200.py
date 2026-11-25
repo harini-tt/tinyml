@@ -7,8 +7,6 @@ from pathlib import Path
 
 import modal
 
-from sglang_engine import SOURCES
-
 LOCAL = Path(__file__).resolve().parent
 REMOTE = Path("/root/tinyml")
 STORAGE = Path("/storage")
@@ -18,13 +16,6 @@ volume = modal.Volume.from_name("tinyml-experiments", create_if_missing=True)
 check_app = modal.App("tinyml-b200-check")
 serve_app = modal.App("tinyml-b200")
 quant_app = modal.App("tinyml-quantize")
-
-base = (
-    modal.Image.from_registry("nvidia/cuda:13.0.2-devel-ubuntu24.04", add_python="3.12")
-    .entrypoint([])
-    .apt_install("git", "build-essential", "ninja-build", "libnuma1")
-    .env({"HF_HOME": str(STORAGE / "huggingface"), "PYTHONPATH": str(REMOTE)})
-)
 
 
 def with_source(image):
@@ -42,25 +33,38 @@ def with_source(image):
     )
 
 
-serve_image = with_source(
-    base.add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
-    .add_local_file(LOCAL / "requirements-gpu.txt", "/tmp/requirements-gpu.txt", copy=True)
-    .pip_install("uv==0.8.8")
-    .run_commands("uv pip install --system -r /tmp/requirements-gpu.txt")
-)
-quant_image = with_source(
-    base.uv_pip_install(
-        *(
-            f"{package} @ git+https://github.com/{SOURCES[source][0]}.git@{SOURCES[source][1]}"
-            for package, source in (
-                ("llmcompressor", "llm-compressor"),
-                ("compressed-tensors", "compressed-tensors"),
-            )
-        ),
-        "datasets", "huggingface_hub", "accelerate", "safetensors",
-        uv_version="0.8.8",
+# Modal reimports this module in every worker, including the bare hardware-check
+# image. Only the local launcher needs repository files to define the ML images;
+# remote workers use the image definitions already registered by Modal.
+serve_image = quant_image = None
+if modal.is_local():
+    from sglang_engine import SOURCES
+
+    base = (
+        modal.Image.from_registry("nvidia/cuda:13.0.2-devel-ubuntu24.04", add_python="3.12")
+        .entrypoint([])
+        .apt_install("git", "build-essential", "ninja-build", "libnuma1")
+        .env({"HF_HOME": str(STORAGE / "huggingface"), "PYTHONPATH": str(REMOTE)})
     )
-)
+    serve_image = with_source(
+        base.add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
+        .add_local_file(LOCAL / "requirements-gpu.txt", "/tmp/requirements-gpu.txt", copy=True)
+        .pip_install("uv==0.8.8")
+        .run_commands("uv pip install --system -r /tmp/requirements-gpu.txt")
+    )
+    quant_image = with_source(
+        base.uv_pip_install(
+            *(
+                f"{package} @ git+https://github.com/{SOURCES[source][0]}.git@{SOURCES[source][1]}"
+                for package, source in (
+                    ("llmcompressor", "llm-compressor"),
+                    ("compressed-tensors", "compressed-tensors"),
+                )
+            ),
+            "datasets", "huggingface_hub", "accelerate", "safetensors",
+            uv_version="0.8.8",
+        )
+    )
 
 
 def execute(command: str):
