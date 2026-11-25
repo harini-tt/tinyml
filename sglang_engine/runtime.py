@@ -27,7 +27,7 @@ import json
 import os
 from typing import Callable
 
-from config import HEAD_MODES, REPLICA_MODES, Experiment, Schedule
+from config import HEAD_MODES, REPLICA_MODES, Experiment, Schedule, generation_budget
 from models import Runtime, Tokens
 
 from . import SOURCES, cycle, launch, support
@@ -402,6 +402,7 @@ class SGLangRuntime(Runtime):
     # --- Generation -------------------------------------------------------------------
 
     def generate(self, experiment, prefix, schedule: Schedule, max_new_tokens):
+        max_new_tokens = generation_budget(self.study, len(prefix), max_new_tokens)
         if experiment.model != self.experiment.model:
             raise ValueError("This runtime serves a single model")
         for attribute in ("head_precision", "replica_precision"):
@@ -431,6 +432,7 @@ class SGLangRuntime(Runtime):
             self.eos_token_ids,
             top_k=self.top_k,
             strict_ties=self.strict_ties,
+            max_seq_len=self.study.get("max_seq_len"),
         )
 
     def synchronize(self) -> None:

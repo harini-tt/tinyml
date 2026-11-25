@@ -151,6 +151,7 @@ def generate(
     top_k: int = TOP_K,
     strict_ties: bool = False,
     trace: Trace | None = None,
+    max_seq_len: int | None = None,
 ) -> Generation:
     """Device-resident counterpart of `decoding.generate` for the SGLang engines.
 
@@ -169,6 +170,10 @@ def generate(
     """
     if not prefix or max_new_tokens < 1:
         raise ValueError("A nonempty prompt and positive generation cap are required")
+    if max_seq_len is not None:
+        if len(prefix) >= max_seq_len:
+            raise ValueError("Prompt leaves no output space within max_seq_len")
+        max_new_tokens = min(max_new_tokens, max_seq_len - len(prefix))
     if schedule.round_budget is not None:
         raise NotImplementedError(
             "SGLang has no per-request limit on speculative rounds, so round-budget "
@@ -192,11 +197,15 @@ def generate(
         history = prefix + output
         remaining = max_new_tokens - len(output)
         cap = min(schedule.buffer_cap, remaining) if outer else remaining
+        if outer and max_seq_len is not None:
+            # score() generates one bonus/correction token after its input. Reserve
+            # that slot; at the final position score the prefix with no candidates.
+            cap = min(cap, max_seq_len - len(history) - 1)
         fill_began = perf_counter()
-        filled = inner.fill(history, cap, eos)
+        filled = inner.fill(history, cap, eos) if cap else Fill(())
         elapsed = perf_counter() - fill_began
         buffer = truncate(filled.tokens, cap, eos)
-        if not buffer:
+        if cap and not buffer:
             raise RuntimeError("Inner engine returned no tokens")
         stages[inner_stage] += elapsed
         # With a drafter the server reports its own rounds; without one each token is
@@ -204,7 +213,7 @@ def generate(
         counters[f"{inner_stage}_calls"] += filled.rounds or len(buffer)
         counters[f"{inner_stage}_proposed"] += filled.proposed
         counters[f"{inner_stage}_accepted"] += filled.accepted
-        counters["inner_requests"] += 1
+        counters["inner_requests"] += int(cap > 0)
         if filled.cached_tokens is not None:
             # Prompt positions the server had to (re)compute: 1 when rollback is free,
             # more when recurrent state resumes from an earlier checkpoint (Qwen3.5).

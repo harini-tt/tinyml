@@ -1,14 +1,15 @@
-# Proposal defaults. Paths passed to the CLI are relative to the working directory.
+# Proposal matrix with expanded evaluation. CLI paths are relative to the working directory.
 seed = 42
 hardware = "NVIDIA B200"
 batch_size = 1
 thinking = false
-max_new_tokens = 2048
+max_seq_len = 1024 # Total tokenized prompt + generated output.
+max_new_tokens = 1024 # Further limited by the space left after the prompt.
 timed_repetitions = 3
 warmup_repetitions = 1
 cache_dtype = "bfloat16" # BF16 target weights and KV cache; exact modes need it lossless.
 calibration_per_dataset = 16
-evaluation_per_dataset = 64
+evaluation_per_dataset = 128
 
 [matrix]
 head_precisions = ["bf16", "nvfp4", "int2", "int1"]

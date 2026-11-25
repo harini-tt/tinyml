@@ -88,6 +88,41 @@ def test_exact_cycle_reproduces_bf16_greedy(mode, buffer_cap, cap, perturbation)
     assert 0 < result.ttft_s <= result.latency_s
 
 
+@pytest.mark.parametrize("remaining", [1, 2, 5, 17])
+@pytest.mark.parametrize("perturbation", [0, 5])
+def test_outer_verification_reserves_space_for_bonus_at_context_limit(remaining, perturbation):
+    prefix = (1, 3)
+    limit = len(prefix) + remaining
+    experiment = Experiment("toy", "hierarchical", "int4", "nvfp4")
+    target, inner = FakeServer(), FakeServer(perturbation, block=4)
+    result = cycle.generate(
+        target, inner, experiment, prefix, Schedule(4, 8), 64, EOS, max_seq_len=limit
+    )
+    expected = bf16_reference(prefix, remaining)
+    assert result.token_ids == expected.token_ids
+    assert result.cap_hit == expected.cap_hit
+    assert len(prefix) + len(result.token_ids) <= limit
+    assert all(0 < count <= limit - len(history) for history, count in inner.fills)
+    assert all(len(history) + len(buffer) + 1 <= limit for history, buffer in target.scores)
+    if remaining == 1:
+        assert inner.fills == []
+        assert target.scores == [(prefix, ())]
+        assert result.counters["inner_requests"] == 0
+
+
+@pytest.mark.parametrize("mode", ["bf16_ar", "direct", "replica_ar", "head_to_replica"])
+def test_in_server_generation_respects_context_limit(mode):
+    experiment = Experiment(
+        "toy", mode,
+        "bf16" if mode in {"direct", "head_to_replica"} else None,
+        "nvfp4" if mode in {"replica_ar", "head_to_replica"} else None,
+    )
+    inner = FakeServer()
+    result = cycle.generate(None, inner, experiment, (1, 3), Schedule(), 64, EOS, max_seq_len=4)
+    assert result.token_ids == bf16_reference((1, 3), 2).token_ids
+    assert inner.fills == [((1, 3), 2)]
+
+
 @pytest.mark.parametrize("delta", [0.0, 0.1, 0.25, 0.5])
 @pytest.mark.parametrize("buffer_cap", [4, 16])
 def test_cycle_matches_reference_loop_exact_and_relaxed(delta, buffer_cap):
@@ -602,6 +637,10 @@ def test_launch_argv_per_role():
         assert args[args.index(flag) + 1] == value
     assert "--skip-tokenizer-init" in args and "--speculative-algorithm" not in args
     assert "--quantization" not in args and "--mamba-track-interval" not in args
+    options = launch.settings({"max_seq_len": 1024})
+    limited = launch.ServerSpec("target", "Qwen/Qwen3-8B", options=options)
+    limited_args = launch.argv(limited)
+    assert limited_args[limited_args.index("--context-length") + 1] == "1024"
     inner = launch.ServerSpec(
         "inner", "ckpt/q", None, "compressed-tensors", "z-lab/d", None, None, 16, hybrid=True
     )

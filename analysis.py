@@ -6,7 +6,7 @@ import random
 from collections import defaultdict
 from statistics import mean
 
-from config import Trial
+from config import Trial, split_counts
 
 
 def _validate_provenance(records):
@@ -120,6 +120,7 @@ def summarize(records: list[dict], study: dict) -> list[dict]:
     ):
         raise ValueError("Frontier analysis requires held-out evaluation records")
     _validate_provenance(records)
+    expected = split_counts(study, "evaluation")
     groups = defaultdict(list)
     baselines = {}
     for row in records:
@@ -134,8 +135,8 @@ def summarize(records: list[dict], study: dict) -> list[dict]:
         baseline = baselines.get((experiment.model, dataset))
         if baseline is None:
             raise ValueError(f"Missing BF16 baseline for {experiment.model}/{dataset}")
-        if len({r["prompt_id"] for r in rows}) != study["evaluation_per_dataset"]:
-            raise ValueError("Evaluation prompt count does not match the study")
+        if dataset not in expected or len({r["prompt_id"] for r in rows}) != expected[dataset]:
+            raise ValueError(f"Evaluation prompt count for {dataset} does not match the study")
         comparison = paired_comparison(
             baseline, rows, study["analysis"]["bootstrap_samples"], study["seed"]
         )

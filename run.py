@@ -19,7 +19,9 @@ from config import (
     Trial,
     build_plan,
     configurations,
+    generation_budget,
     load_study,
+    split_counts,
 )
 from data import (
     export_humaneval,
@@ -43,11 +45,12 @@ def validate_manifest(rows: list[dict], phase: str, study: dict) -> None:
     split = "evaluation" if phase == "evaluation" else "calibration"
     if any(r["split"] != split for r in rows):
         raise ValueError(f"{phase} requires the {split} manifest")
-    expected = study[f"{split}_per_dataset"]
-    if set(r["dataset"] for r in rows) != {"gsm8k", "humaneval"}:
+    expected = split_counts(study, split)
+    if set(r["dataset"] for r in rows) != set(expected):
         raise ValueError("Both GSM8K and HumanEval are required")
-    if any(sum(r["dataset"] == d for r in rows) != expected for d in ("gsm8k", "humaneval")):
-        raise ValueError(f"Expected {expected} prompts per dataset")
+    for dataset, count in expected.items():
+        if sum(r["dataset"] == dataset for r in rows) != count:
+            raise ValueError(f"Expected {count} {dataset} prompts in the {split} manifest")
 
 
 def _profile(runtime, trial, prefix):
@@ -121,8 +124,16 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                 for trial in trials:
                     for prompt in prompts:
                         preparation_error = None
+                        prompt_tokens = budget = None
                         try:
                             prefix = runtime.encode(format_prompt(prompt), study["thinking"])
+                            prompt_tokens = len(prefix)
+                            budget = generation_budget(study, prompt_tokens)
+                            if phase == "profile" and study.get("max_seq_len") is not None:
+                                if prompt_tokens + trial.verification_width + 1 > study["max_seq_len"]:
+                                    raise ValueError(
+                                        "Profile width plus prompt and bonus exceeds max_seq_len"
+                                    )
                             if (
                                 trial.experiment.requires_bf16_match
                                 and prompt["prompt_id"] not in references
@@ -131,7 +142,7 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                     Experiment(trial.experiment.model, "bf16_ar"),
                                     prefix,
                                     Schedule(),
-                                    study["max_new_tokens"],
+                                    budget,
                                 )
                                 references[prompt["prompt_id"]] = reference.token_ids
                             for _ in range(study["warmup_repetitions"]):
@@ -142,7 +153,7 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                         trial.experiment,
                                         prefix,
                                         trial.schedule,
-                                        study["max_new_tokens"],
+                                        budget,
                                     )
                         except Exception as error:
                             preparation_error = f"{type(error).__name__}: {error}"
@@ -159,6 +170,9 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                 "repetition": repetition,
                                 "expected_repetitions": study["timed_repetitions"],
                                 "backend": runtime.metadata,
+                                "prompt_tokens": prompt_tokens,
+                                "generation_budget": budget,
+                                "max_seq_len": study.get("max_seq_len"),
                                 "correct": None,
                                 "exact_match": None,
                                 "completion": "",
@@ -180,7 +194,7 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                         trial.experiment,
                                         prefix,
                                         trial.schedule,
-                                        study["max_new_tokens"],
+                                        budget,
                                     )
                                     row.update(asdict(generation))
                                     row["completion"] = runtime.decode(generation.token_ids)

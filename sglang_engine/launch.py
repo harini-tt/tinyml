@@ -30,6 +30,7 @@ DEFAULTS = {
     "nvfp4_activations": "fp4",  # "fp4" = W4A4 (calibrated), "bf16" = W4A16 (data-free).
     "replica_kv_cache_dtype": "bf16",  # fp8_e4m3 is the only lossy option DFLASH accepts.
     "max_total_tokens": 32768,  # KV pool per server; prompt + 2,048 new tokens fit many times.
+    "context_length": None,  # Set from the study's total max_seq_len when present.
     "mem_fraction_static": 0.5,
     "mamba_track_interval": 64,
     "live_servers_per_role": 3,  # Drafted servers kept alive, one per block size.
@@ -78,6 +79,8 @@ class ServerSpec:
 
 def settings(study: dict) -> dict:
     merged = {**DEFAULTS, **study.get("sglang", {})}
+    if study.get("max_seq_len") is not None:
+        merged["context_length"] = study["max_seq_len"]
     unknown = set(merged) - set(DEFAULTS)
     if unknown:
         raise ValueError(f"Unknown [sglang] settings: {sorted(unknown)}")
@@ -118,6 +121,8 @@ def argv(spec: ServerSpec) -> list[str]:
     ]  # fmt: skip
     if spec.quantization:
         args += ["--quantization", spec.quantization]
+    if options["context_length"] is not None:
+        args += ["--context-length", str(options["context_length"])]
     if options["trust_remote_code"]:
         args += ["--trust-remote-code"]
     if drafted:

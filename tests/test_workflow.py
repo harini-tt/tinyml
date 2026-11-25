@@ -1,5 +1,7 @@
 """Regression checks for the experiment scaffold."""
 
+import pytest
+
 from analysis import lock_schedules, paired_comparison, summarize
 from config import Experiment, Schedule, Trial, build_plan, load_study
 from data import export_humaneval, import_humaneval, read_jsonl, write_jsonl
@@ -27,14 +29,15 @@ def prompts(split):
     ]
 
 
-def test_pilot_lock_evaluate_and_import_grades(tmp_path):
+@pytest.mark.parametrize("different_counts", [False, True])
+def test_pilot_lock_evaluate_and_import_grades(tmp_path, different_counts):
     study = load_study()
     study.update(
         max_new_tokens=4,
         timed_repetitions=2,
         warmup_repetitions=1,
         calibration_per_dataset=1,
-        evaluation_per_dataset=1,
+        evaluation_per_dataset={"gsm8k": 2, "humaneval": 1} if different_counts else 1,
     )
     study["models"] = {"qwen3_8b": study["models"]["qwen3_8b"]}
     study["matrix"]["head_precisions"] = ["bf16"]
@@ -43,10 +46,13 @@ def test_pilot_lock_evaluate_and_import_grades(tmp_path):
     assert run(pilot, prompts("calibration"), study, "toy", tmp_path / "pilot")["error"] == 0
     locks = lock_schedules(read_jsonl(tmp_path / "pilot/records.jsonl"))
     plan = build_plan(study, "evaluation", locks, modes=["bf16_ar", "direct"])
-    assert run(plan, prompts("evaluation"), study, "toy", tmp_path / "evaluation")["error"] == 0
+    evaluation_prompts = prompts("evaluation")
+    if different_counts:
+        evaluation_prompts.append(dict(evaluation_prompts[0], prompt_id="gsm/evaluation-2"))
+    assert run(plan, evaluation_prompts, study, "toy", tmp_path / "evaluation")["error"] == 0
     records = read_jsonl(tmp_path / "evaluation/records.jsonl")
     manifest = tmp_path / "manifest.jsonl"
-    write_jsonl(manifest, prompts("evaluation"))
+    write_jsonl(manifest, evaluation_prompts)
     all_scored = []
     for index, trial in enumerate(plan):
         selected = [r for r in records if r["experiment_id"] == trial.experiment.id]
@@ -64,7 +70,15 @@ def test_pilot_lock_evaluate_and_import_grades(tmp_path):
         all_scored.extend(read_jsonl(scored))
     summary = summarize(all_scored, study)
     assert len(summary) == 10
+    assert all(
+        r["prompts"] == (2 if different_counts and r["dataset"] == "gsm8k" else 1)
+        for r in summary
+    )
     assert all(r["speedup"] is None and not r["pareto_optimal"] for r in summary)
+    if different_counts:
+        incomplete = [r for r in all_scored if r["prompt_id"] != "gsm/evaluation-2"]
+        with pytest.raises(ValueError, match="Evaluation prompt count for gsm8k"):
+            summarize(incomplete, study)
 
 
 def test_preparation_failure_stays_in_denominator(tmp_path, monkeypatch):
@@ -89,6 +103,42 @@ def test_preparation_failure_stays_in_denominator(tmp_path, monkeypatch):
     comparison = paired_comparison(reference, rows, samples=10)
     assert comparison["accuracy_loss"] == 1
     assert comparison["speedup"] is None
+
+
+@pytest.mark.parametrize("prompt_tokens", [6, 8])
+def test_sequence_limit_applies_to_references_warmups_and_timed_runs(
+    tmp_path, monkeypatch, prompt_tokens
+):
+    study = load_study()
+    study.update(max_seq_len=8, max_new_tokens=20, timed_repetitions=2, warmup_repetitions=1)
+    experiment = Experiment("toy", "direct", "bf16")
+    runtime = toy_runtime(experiment, study)
+    runtime.encode = lambda *args: (1,) * prompt_tokens
+    original_generate = runtime.generate
+    calls = []
+
+    def generate(condition, prefix, schedule, budget):
+        calls.append((condition.mode, budget))
+        return original_generate(condition, prefix, schedule, budget)
+
+    runtime.generate = generate
+    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    counts = run(
+        [Trial(experiment, Schedule(), "smoke")], prompts("smoke"),
+        study, "toy", tmp_path / "limited",
+    )
+    rows = read_jsonl(tmp_path / "limited/records.jsonl")
+    assert len(rows) == 4
+    assert all(row["prompt_tokens"] == prompt_tokens and row["max_seq_len"] == 8 for row in rows)
+    if prompt_tokens == 6:
+        assert counts["error"] == 0
+        assert calls == [("bf16_ar", 2), ("direct", 2), ("direct", 2), ("direct", 2)] * 2
+        assert all(row["generation_budget"] == 2 and row["exact_match"] for row in rows)
+        assert all(len(row["token_ids"]) == 2 and row["cap_hit"] for row in rows)
+    else:
+        assert calls == []
+        assert counts["error"] == 4
+        assert all(row["correct"] is False and "no output space" in row["error"] for row in rows)
 
 
 def test_profile_restores_state_after_untimed_token_preparation():

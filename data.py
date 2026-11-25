@@ -7,6 +7,8 @@ import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from config import split_counts
+
 
 def read_jsonl(path: str | Path) -> list[dict]:
     with Path(path).open() as stream:
@@ -34,8 +36,10 @@ def prepare(gsm8k: str, humaneval: str, output: str, study: dict) -> None:
     destination.mkdir(parents=True, exist_ok=False)
     splits = {"calibration": [], "evaluation": []}
     sources = {}
-    n_cal, n_eval = study["calibration_per_dataset"], study["evaluation_per_dataset"]
+    calibration_counts = split_counts(study, "calibration")
+    evaluation_counts = split_counts(study, "evaluation")
     for dataset, path in (("gsm8k", gsm8k), ("humaneval", humaneval)):
+        n_cal, n_eval = calibration_counts[dataset], evaluation_counts[dataset]
         raw = read_jsonl(path)
         sources[dataset] = {
             "path": str(Path(path).resolve()),
@@ -79,8 +83,8 @@ def prepare(gsm8k: str, humaneval: str, output: str, study: dict) -> None:
         {
             "seed": study["seed"],
             "sources": sources,
-            "calibration_per_dataset": n_cal,
-            "evaluation_per_dataset": n_eval,
+            "calibration_per_dataset": calibration_counts,
+            "evaluation_per_dataset": evaluation_counts,
         },
     )
 

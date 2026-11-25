@@ -24,6 +24,39 @@ REPLICA_MODES = {"hierarchical", "replica_to_target", "replica_ar", "head_to_rep
 
 MODES = OUTER_MODES | HEAD_MODES | REPLICA_MODES | {"bf16_ar"}
 
+DATASETS = ("gsm8k", "humaneval")
+
+
+def split_counts(study: dict, split: str) -> dict[str, int]:
+    """Accept a shared count or explicit counts for the two evaluation datasets."""
+    if split not in {"calibration", "evaluation"}:
+        raise ValueError(f"Unknown split: {split}")
+    key = f"{split}_per_dataset"
+    value = study[key]
+    counts = {dataset: value for dataset in DATASETS} if type(value) is int else value
+    if not isinstance(counts, dict) or set(counts) != set(DATASETS):
+        raise ValueError(f"{key} must be an integer or a table with gsm8k and humaneval counts")
+    if any(type(count) is not int or count < 1 for count in counts.values()):
+        raise ValueError(f"{key} counts must be positive integers")
+    return dict(counts)
+
+
+def generation_budget(study: dict, prompt_tokens: int, requested: int | None = None) -> int:
+    """Limit output by both the completion cap and remaining context space."""
+    budget = (
+        study["max_new_tokens"]
+        if requested is None
+        else min(requested, study.get("max_new_tokens", requested))
+    )
+    limit = study.get("max_seq_len")
+    if limit is not None:
+        if prompt_tokens >= limit:
+            raise ValueError(
+                f"Prompt has {prompt_tokens} tokens; max_seq_len={limit} leaves no output space"
+            )
+        budget = min(budget, limit - prompt_tokens)
+    return budget
+
 
 @dataclass(frozen=True)
 class Schedule:
@@ -103,14 +136,15 @@ def load_study(path: str | Path = "study.toml") -> dict:
         study = tomllib.load(stream)
     if study["batch_size"] != 1:
         raise ValueError("This study and reference engine require batch size one")
-    for key in (
-        "max_new_tokens",
-        "timed_repetitions",
-        "calibration_per_dataset",
-        "evaluation_per_dataset",
-    ):
+    for key in ("max_new_tokens", "timed_repetitions"):
         if study[key] < 1:
             raise ValueError(f"{key} must be positive")
+    if "max_seq_len" in study and (
+        type(study["max_seq_len"]) is not int or study["max_seq_len"] < 2
+    ):
+        raise ValueError("max_seq_len must be an integer of at least two tokens")
+    for split in ("calibration", "evaluation"):
+        split_counts(study, split)
     if study["warmup_repetitions"] < 0:
         raise ValueError("warmup_repetitions cannot be negative")
     if not isinstance(study["thinking"], bool):

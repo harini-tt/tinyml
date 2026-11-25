@@ -16,6 +16,7 @@ from this directory.
 | `torch_backend.py` | Real BF16 target and emulated quantized replica with KV cache and rollback |
 | `onpolicy.py` | Measure and improve how many replica tokens BF16 accepts |
 | `sglang_engine/` | B200 path: quantized replica + DFlash drafter in SGLang, BF16 buffer verification |
+| `modal_b200.py` | Run existing scripts on a Modal B200 with persistent weights and results |
 | `study.dev.toml`, `study.sglang.toml` | Single-model studies for `--backend torch` and `--backend sglang` |
 | `tests/` | Correctness checks |
 
@@ -36,8 +37,25 @@ Datasets, weights, outputs, caches, and `.DS_Store` are Git-ignored.
 
 `study.toml` follows the proposal: two targets, four head precisions, three replica
 precisions, all controls, and outer thresholds 0/0.1/0.25/0.5. Thinking is off by
-default; keep it fixed throughout the study. Each dataset gets 16 calibration and
-64 held-out prompts, with three timed repetitions and a 2,048-token cap.
+default; keep it fixed throughout the study. Both `study.toml` and `study.sglang.toml`
+use the following disjoint splits, with three timed repetitions and a 1,024-token
+total sequence limit (`max_seq_len`, including the formatted/tokenized prompt):
+
+| Dataset | Calibration | Held-out evaluation |
+| --- | ---: | ---: |
+| GSM8K | 16 | 128 |
+| HumanEval | 16 | 128 |
+
+These sample from the [1,319-example GSM8K test split](https://huggingface.co/datasets/openai/gsm8k/blob/main/README.md)
+and [164-task HumanEval set](https://huggingface.co/datasets/openai/openai_humaneval),
+reserving 16 from each for calibration. Report them as held-out subsets, since the
+calibration examples are excluded. Generation gets at most `1024 - prompt_tokens`
+new tokens. Prompts that leave no output space are recorded as errors, without silent
+truncation or removal. Every configuration uses the same fixed prompt IDs;
+timing repeats are averaged within each prompt before paired bootstrap analysis and
+do not increase the independent accuracy sample size. More examples improve precision
+but do not guarantee a statistically significant difference, especially for small
+accuracy changes on HumanEval. Manifests prepared with different counts must be regenerated.
 
 ```bash
 # Local JSONL exports: GSM8K uses question/answer; HumanEval uses
@@ -136,6 +154,15 @@ and `decoding.verify` decides. SGLang's prefix cache makes KV rollback free.
 | `int4`, `int8` | Marlin packed-weight GEMM (generic, not Blackwell-specific) | Activations BF16 |
 | `int2`, `int1` | none | Refused; recorded as unsupported |
 
+`study.sglang.toml` explicitly selects `--fp4-gemm-backend flashinfer_cutedsl`
+for the replica and DFlash servers. This uses FlashInfer's native `mm_fp4` for
+the NVFP4 W4A4 replica and `mm_bf16_fp4` for the NVFP4 weight-only drafter. INT4
+pack-quantized checkpoints use SGLang's compressed-tensors WNA16 Marlin path;
+the checkpoint loader stays `compressed-tensors`. These dispatches are verified
+against the pinned source, but fastest end-to-end performance still needs B200
+measurements. Launch arguments and available resolved backend fields are recorded
+with each run. See [SGLang's kernel backend options](https://docs.sglang.io/docs/advanced_features/server_arguments).
+
 KV caches stay BF16: SGLang rejects an NVFP4 KV cache together with DFlash. Round-budget
 schedules and relaxed `direct` (delta > 0) are not available on this backend and are
 recorded as errors, so `study.sglang.toml` plans neither round budgets nor int2/int1.
@@ -181,6 +208,57 @@ with a bandwidth roofline, and picks the buffer cap from the BF16 curve and the 
 size from the replica curve: the widest pass within 10% of the cheapest one. Published
 exports can replace `prepare` through `[sglang.checkpoints]`; other settings and their
 defaults are in `sglang_engine/launch.py`.
+
+## Modal B200
+
+The launcher requests **one B200 per job**, using Modal's `gpu="B200"` setting
+([GPU docs](https://modal.com/docs/guide/gpu)). The client runs locally; CUDA,
+SGLang, and quantization dependencies are installed in remote containers. No local
+virtual environment is uploaded. Serving and checkpoint preparation use separate
+images with the existing pins in `requirements-gpu.txt` and `sglang_engine.SOURCES`.
+The remote image builds and model runs still need GPU validation.
+
+```bash
+# Once on your laptop, if Modal is not installed/authenticated:
+python3 -m pip install modal
+python3 -m modal token new
+
+# Confirm your workspace profile, then request a short B200 hardware check.
+python3 -m modal profile list
+python3 -m modal run --env main modal_b200.py::check
+```
+
+`token new` opens browser authentication. Choose the workspace you intend to use;
+`profile activate <name>` switches existing profiles. `--env main` selects the
+environment within that workspace, not the workspace itself. The check prints GPU
+name, memory, and driver version, then exits. It does not test SGLang or download
+models. Each job prints its dashboard URL for logs and resource usage.
+
+The `tinyml-experiments` [Volume](https://modal.com/docs/guide/volumes) keeps
+`data/`, `checkpoints/`, `runs/`, `results/`, and the Hugging Face cache across jobs.
+Upload prepared manifests and plans explicitly; code and study files are uploaded
+automatically. Run jobs sequentially and use a new output directory for each run.
+
+```bash
+# Prepare datasets locally as above. Check the plain BF16 model first.
+python3 run.py --study study.sglang.toml plan --phase tune \
+  --mode bf16_ar --output runs/modal-bf16.jsonl
+
+python3 -m modal volume create --env main tinyml-experiments
+python3 -m modal volume put --env main tinyml-experiments data/manifests /data/manifests
+python3 -m modal volume put --env main tinyml-experiments runs/modal-bf16.jsonl /runs/modal-bf16.jsonl
+
+python3 -m modal run --env main modal_b200.py::serve --command \
+  "run.py --study study.sglang.toml run --plan runs/modal-bf16.jsonl --manifest data/manifests/calibration.jsonl --backend sglang --output runs/modal-bf16"
+
+python3 -m modal volume get --env main tinyml-experiments /runs/modal-bf16 runs/modal-bf16
+```
+
+For quantization, use `modal_b200.py::quantize --command` with the existing
+`-m sglang_engine.prepare ...` commands above. Its outputs are immediately available
+to the serving job through the same Volume. Prepare the BF16 calibration rollouts
+first; quantized heads/replicas are not created by the launcher. Use `--detach`
+with `modal run` for jobs that should continue after the terminal disconnects.
 
 ## Known limits
 

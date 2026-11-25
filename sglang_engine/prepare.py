@@ -323,7 +323,7 @@ def main(argv=None):
     replica.add_argument("--nvfp4-activations", choices=["fp4", "bf16"], default="fp4")
     replica.add_argument("--calibration", help="JSONL of on-policy token-ID sequences")
     replica.add_argument("--samples", type=int, default=256)
-    replica.add_argument("--max-seq-length", type=int, default=2048)
+    replica.add_argument("--max-seq-length", type=int, help="Defaults to the study max_seq_len")
     replica.add_argument("--algorithm", choices=["gptq", "rtn"])
     drafter = commands.add_parser("drafter", help="Quantize a DFlash drafter (data-free)")
     drafter.add_argument("--model", required=True)
@@ -371,7 +371,11 @@ def main(argv=None):
             nvfp4_activations=args.nvfp4_activations,
             calibration=args.calibration,
             samples=args.samples,
-            max_seq_length=args.max_seq_length,
+            max_seq_length=(
+                args.max_seq_length
+                if args.max_seq_length is not None
+                else study.get("max_seq_len", 2048)
+            ),
             algorithm=args.algorithm,
         )
     else:

@@ -5,17 +5,31 @@ seed = 42
 hardware = "NVIDIA B200"
 batch_size = 1
 thinking = false
-max_new_tokens = 2048
+max_seq_len = 1024 # Total tokenized prompt + generated output.
+max_new_tokens = 1024 # Further limited by the space left after the prompt.
 timed_repetitions = 3
 warmup_repetitions = 1
 cache_dtype = "bfloat16" # BF16 target weights and KV cache; exact modes need it lossless.
 calibration_per_dataset = 16
-evaluation_per_dataset = 64
+evaluation_per_dataset = 128
 
 [matrix]
 head_precisions = ["bf16", "int4"]
 replica_precisions = ["nvfp4", "int4"] # int2/int1 have no kernel in SGLang and are refused.
 deltas = [0.0, 0.1, 0.25, 0.5] # SGLang refuses delta > 0 for `direct` (in-server verify is exact).
+
+[sglang]
+nvfp4_activations = "fp4" # Replica: native W4A4; DFlash exports remain NVFP4A16.
+
+[sglang.extra_args]
+# Pin the native Blackwell NVFP4 backend for both replica and drafter roles.
+# CuTe-DSL supports mm_fp4 (W4A4) and mm_bf16_fp4 (W4A16). Some other FP4
+# backends fall back to Marlin for W4A16, so avoid leaving this implicit.
+# INT4 pack-quantized checkpoints independently dispatch to W4A16 Marlin;
+# the FP4 flag does not change the INT4 kernel or checkpoint loader.
+replica = ["--fp4-gemm-backend", "flashinfer_cutedsl"]
+inner = ["--fp4-gemm-backend", "flashinfer_cutedsl"]
+target_drafted = ["--fp4-gemm-backend", "flashinfer_cutedsl"]
 
 [pilot]
 verification_widths = [4, 8, 16, 24, 32, 64]

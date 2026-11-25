@@ -6,8 +6,9 @@ from collections import Counter
 import pytest
 
 from analysis import paired_comparison
-from config import build_plan, configurations, load_study, schedules
+from config import build_plan, configurations, generation_budget, load_study, schedules, split_counts
 from data import numeric_answer, prepare, read_jsonl, write_jsonl
+from run import validate_manifest
 
 
 def test_proposal_matrix_and_controls():
@@ -47,9 +48,10 @@ def test_evaluation_requires_schedule_locks():
 
 
 def test_disjoint_reproducible_manifest_and_source_hashes(tmp_path):
+    study = load_study()
     gsm = tmp_path / "gsm.jsonl"
     human = tmp_path / "human.jsonl"
-    write_jsonl(gsm, [{"question": f"Problem {i}", "answer": "#### 1"} for i in range(80)])
+    write_jsonl(gsm, [{"question": f"Problem {i}", "answer": "#### 1"} for i in range(1319)])
     write_jsonl(
         human,
         [
@@ -59,17 +61,62 @@ def test_disjoint_reproducible_manifest_and_source_hashes(tmp_path):
                 "entry_point": "f",
                 "test": "assert True",
             }
-            for i in range(80)
+            for i in range(164)
         ],
     )
     for directory in (tmp_path / "a", tmp_path / "b"):
-        prepare(str(gsm), str(human), str(directory), load_study())
+        prepare(str(gsm), str(human), str(directory), study)
     calibration = read_jsonl(tmp_path / "a/calibration.jsonl")
     evaluation = read_jsonl(tmp_path / "a/evaluation.jsonl")
-    assert len(calibration) == 32 and len(evaluation) == 128
+    assert Counter(r["dataset"] for r in calibration) == {"gsm8k": 16, "humaneval": 16}
+    assert Counter(r["dataset"] for r in evaluation) == {"gsm8k": 128, "humaneval": 128}
     assert not {r["prompt_id"] for r in calibration} & {r["prompt_id"] for r in evaluation}
     assert calibration == read_jsonl(tmp_path / "b/calibration.jsonl")
-    assert json.loads((tmp_path / "a/provenance.json").read_text())["sources"]["gsm8k"]["sha256"]
+    assert evaluation == read_jsonl(tmp_path / "b/evaluation.jsonl")
+    provenance = json.loads((tmp_path / "a/provenance.json").read_text())
+    assert provenance["sources"]["gsm8k"]["sha256"]
+    assert provenance["evaluation_per_dataset"] == {"gsm8k": 128, "humaneval": 128}
+    for path in ("study.toml", "study.sglang.toml"):
+        settings = load_study(path)
+        validate_manifest(calibration, "tune", settings)
+        validate_manifest(evaluation, "evaluation", settings)
+    with pytest.raises(ValueError, match="Expected 128 gsm8k"):
+        validate_manifest(evaluation[1:], "evaluation", study)
+
+
+@pytest.mark.parametrize(
+    "counts", [0, -1, True, 1.5, {}, {"gsm8k": 10}, {"gsm8k": 10, "humaneval": 0},
+               {"gsm8k": 10, "humaneval": 2.5}, {"gsm8k": 10, "humaneval": 2, "other": 3}]
+)
+def test_invalid_dataset_counts_are_rejected(counts):
+    with pytest.raises(ValueError):
+        split_counts({"evaluation_per_dataset": counts}, "evaluation")
+
+
+def test_shared_counts_remain_supported_for_small_development_runs():
+    study = load_study("study.dev.toml")
+    assert split_counts(study, "calibration") == {"gsm8k": 4, "humaneval": 4}
+    assert split_counts(study, "evaluation") == {"gsm8k": 8, "humaneval": 8}
+
+
+def test_manifest_preparation_rejects_insufficient_examples(tmp_path):
+    gsm, human = tmp_path / "gsm.jsonl", tmp_path / "human.jsonl"
+    write_jsonl(gsm, [{"question": "One?", "answer": "#### 1"}])
+    write_jsonl(human, [])
+    with pytest.raises(ValueError, match="gsm8k needs at least 144 prompts"):
+        prepare(str(gsm), str(human), str(tmp_path / "manifests"), load_study())
+
+
+@pytest.mark.parametrize("path", ["study.toml", "study.sglang.toml"])
+def test_generation_budget_includes_prompt_and_honors_smaller_output_caps(path):
+    study = load_study(path)
+    assert study["max_seq_len"] == 1024
+    assert generation_budget(study, 1000) == 24
+    assert generation_budget(study, 1000, 10) == 10
+    assert generation_budget({**study, "max_new_tokens": 8}, 1000, 20) == 8
+    for length in (1024, 1025):
+        with pytest.raises(ValueError, match="leaves no output space"):
+            generation_budget(study, length)
 
 
 def test_numeric_final_answer_ignores_reasoning():
