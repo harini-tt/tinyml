@@ -1,11 +1,12 @@
 # Hierarchical speculative decoding experiments
 
-Basic code for [the proposal](tinyml_proposal.pdf). Python 3.11+; run scripts directly
-from this directory.
+Basic code for [the proposal](tinyml_proposal.pdf). Python 3.12, managed by uv; run
+scripts directly from this directory.
 
 | File | What it does |
 | --- | --- |
 | `study.toml` | Models, precisions, thresholds, and pilot schedules |
+| `pyproject.toml`, `uv.lock` | Local dependencies and their resolved versions |
 | `config.py` | Experiment matrix and schedule definitions |
 | `models.py` | Synthetic models and the Hugging Face BF16 reference |
 | `decoding.py` | Direct/hierarchical decoding, verification, and rollback |
@@ -23,11 +24,17 @@ from this directory.
 ## Quick start
 
 ```bash
-python3 run.py smoke
-python3 -m pip install pytest
-python3 -m pytest -q
-python3 run.py --help
+uv sync --locked
+uv run --locked python run.py smoke
+uv run --locked python -m pytest -q
+uv run --locked python run.py --help
 ```
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. `uv sync`
+creates the ignored `.venv` using `.python-version` and installs the versions in
+`uv.lock`, including Modal and the CPU/MPS reference dependencies. Use `uv run`
+for local commands so they use this environment; no shell activation is required.
+Commit dependency changes with the updated lockfile.
 
 The smoke check runs all conditions on small synthetic models. It needs no downloads
 or GPU. Outputs go into `runs/`; choose a fresh `--output` path when rerunning.
@@ -60,13 +67,13 @@ accuracy changes on HumanEval. Manifests prepared with different counts must be 
 ```bash
 # Local JSONL exports: GSM8K uses question/answer; HumanEval uses
 # task_id/prompt/entry_point/test. Use the official test sets.
-python3 run.py prepare-data --gsm8k data/raw/gsm8k.jsonl --humaneval data/raw/humaneval.jsonl
+uv run --locked python run.py prepare-data --gsm8k data/raw/gsm8k.jsonl --humaneval data/raw/humaneval.jsonl
 
-python3 run.py plan --phase profile --output runs/profile.jsonl
-python3 run.py plan --phase tune --output runs/pilot.jsonl
-python3 run.py run --plan runs/pilot.jsonl --manifest data/manifests/calibration.jsonl --backend toy --output runs/pilot
-python3 run.py lock --records runs/pilot/records.jsonl --output runs/schedules.json
-python3 run.py plan --phase evaluation --locks runs/schedules.json --output runs/evaluation.jsonl
+uv run --locked python run.py plan --phase profile --output runs/profile.jsonl
+uv run --locked python run.py plan --phase tune --output runs/pilot.jsonl
+uv run --locked python run.py run --plan runs/pilot.jsonl --manifest data/manifests/calibration.jsonl --backend toy --output runs/pilot
+uv run --locked python run.py lock --records runs/pilot/records.jsonl --output runs/schedules.json
+uv run --locked python run.py plan --phase evaluation --locks runs/schedules.json --output runs/evaluation.jsonl
 ```
 
 Use `plan --model qwen3_8b --mode direct` to work on a subset. The full pilot is
@@ -118,19 +125,19 @@ and `int1` are far off-policy after plain quantization and need distillation.
 
 ```bash
 # How well does BF16 accept each replica? Calibrate on BF16 greedy rollouts.
-python3 run.py onpolicy --model qwen3_8b --device cuda:0 \
+uv run --locked python run.py onpolicy --model qwen3_8b --device cuda:0 \
   --manifest data/manifests/calibration.jsonl --calibration data/manifests/calibration.jsonl \
   --precision nvfp4 --precision int4 --precision int2 --precision int1 \
   --calibrate --limit 16 --rollout-tokens 128 --output runs/onpolicy/qwen3_8b-ptq.json
 
 # Distil the low-bit replicas on those rollouts and save packed checkpoints.
-python3 run.py onpolicy --model qwen3_8b --device cuda:0 \
+uv run --locked python run.py onpolicy --model qwen3_8b --device cuda:0 \
   --manifest data/manifests/calibration.jsonl --calibration data/manifests/calibration.jsonl \
   --precision int2 --precision int1 --calibrate --distill-steps 500 \
   --save checkpoints/replicas --output runs/onpolicy/qwen3_8b-distilled.json
 
-python3 run.py --study study.dev.toml plan --phase tune --output runs/dev-pilot.jsonl
-python3 run.py --study study.dev.toml run --plan runs/dev-pilot.jsonl \
+uv run --locked python run.py --study study.dev.toml plan --phase tune --output runs/dev-pilot.jsonl
+uv run --locked python run.py --study study.dev.toml run --plan runs/dev-pilot.jsonl \
   --manifest data/manifests/calibration.jsonl --backend torch --output runs/dev-pilot
 ```
 
@@ -170,36 +177,37 @@ Stage timings are coarser than the reference loop (the inner request is one opaq
 call), and time to first token equals latency for single-request modes.
 
 ```bash
-# Two environments: SGLang and llm-compressor pin different compressed-tensors versions.
-python -m venv .venv-serve && .venv-serve/bin/pip install -r requirements-gpu.txt
-python -m venv .venv-quant  # install llm-compressor as described in requirements-gpu.txt
+# For a Linux GPU host; Modal creates these environments in containers instead.
+# SGLang and llm-compressor need different compressed-tensors versions.
+uv venv --python 3.12 .venv-serve
+uv pip install --python .venv-serve/bin/python -r requirements-gpu.txt
+uv venv --python 3.12 .venv-quant  # install llm-compressor as in requirements-gpu.txt
 
 # Launch plan and the list of things unverified on hardware; needs no GPU.
-python3 -m sglang_engine.runtime --study study.sglang.toml --model qwen3_8b \
+.venv-serve/bin/python -m sglang_engine.runtime --study study.sglang.toml --model qwen3_8b \
   --mode hierarchical --head int4 --replica nvfp4
 
-S="--study study.sglang.toml"
 # BF16 baseline on calibration prompts, then on-policy token IDs for calibration.
-python3 run.py $S plan --phase tune --model qwen3_8b --mode bf16_ar --output runs/bf16_plan.jsonl
-python3 run.py $S run --plan runs/bf16_plan.jsonl --manifest data/manifests/calibration.jsonl \
+.venv-serve/bin/python run.py --study study.sglang.toml plan --phase tune --model qwen3_8b --mode bf16_ar --output runs/bf16_plan.jsonl
+.venv-serve/bin/python run.py --study study.sglang.toml run --plan runs/bf16_plan.jsonl --manifest data/manifests/calibration.jsonl \
   --backend sglang --output runs/bf16_cal
-python3 -m sglang_engine.prepare --study study.sglang.toml rollouts --model qwen3_8b \
+.venv-serve/bin/python -m sglang_engine.prepare --study study.sglang.toml rollouts --model qwen3_8b \
   --records runs/bf16_cal/records.jsonl --manifest data/manifests/calibration.jsonl \
   --output runs/onpolicy/qwen3_8b.jsonl
 
 # Checkpoints into checkpoints/sglang/ (run in .venv-quant).
-python3 -m sglang_engine.prepare --study study.sglang.toml replica --model qwen3_8b \
+.venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml replica --model qwen3_8b \
   --precision nvfp4 --calibration runs/onpolicy/qwen3_8b.jsonl
-python3 -m sglang_engine.prepare --study study.sglang.toml replica --model qwen3_8b \
+.venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml replica --model qwen3_8b \
   --precision int4 --calibration runs/onpolicy/qwen3_8b.jsonl
-python3 -m sglang_engine.prepare --study study.sglang.toml drafter --model qwen3_8b --precision int4
+.venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml drafter --model qwen3_8b --precision int4
 
 # Profile pass latency against width and size the buffer, then run plans as usual.
-python3 -m sglang_engine.profile --study study.sglang.toml --model qwen3_8b \
+.venv-serve/bin/python -m sglang_engine.profile --study study.sglang.toml --model qwen3_8b \
   --replica-precision nvfp4 --manifest data/manifests/calibration.jsonl \
   --output runs/sglang/profile-qwen3_8b-nvfp4.json
-python3 run.py $S plan --phase tune --output runs/sglang-pilot.jsonl
-python3 run.py $S run --plan runs/sglang-pilot.jsonl \
+.venv-serve/bin/python run.py --study study.sglang.toml plan --phase tune --output runs/sglang-pilot.jsonl
+.venv-serve/bin/python run.py --study study.sglang.toml run --plan runs/sglang-pilot.jsonl \
   --manifest data/manifests/calibration.jsonl --backend sglang --output runs/sglang-pilot
 ```
 
@@ -215,17 +223,19 @@ The launcher requests **one B200 per job**, using Modal's `gpu="B200"` setting
 ([GPU docs](https://modal.com/docs/guide/gpu)). The client runs locally; CUDA,
 SGLang, and quantization dependencies are installed in remote containers. No local
 virtual environment is uploaded. Serving and checkpoint preparation use separate
-images with the existing pins in `requirements-gpu.txt` and `sglang_engine.SOURCES`.
-The remote image builds and model runs still need GPU validation.
+images, installed with uv and the existing pins in `requirements-gpu.txt` and
+`sglang_engine.SOURCES`. These GPU environments have separate dependency constraints;
+the local `uv.lock` does not lock their full dependency trees. The remote image builds
+and model runs still need GPU validation.
 
 ```bash
-# Once on your laptop, if Modal is not installed/authenticated:
-python3 -m pip install modal
-python3 -m modal token new
+# Once on your laptop (authenticate only if needed):
+uv sync --locked
+uv run --locked modal token new
 
 # Confirm your workspace profile, then request a short B200 hardware check.
-python3 -m modal profile list
-python3 -m modal run --env main modal_b200.py::check
+uv run --locked modal profile list
+uv run --locked modal run --env main modal_b200.py::check
 ```
 
 `token new` opens browser authentication. Choose the workspace you intend to use;
@@ -241,17 +251,17 @@ automatically. Run jobs sequentially and use a new output directory for each run
 
 ```bash
 # Prepare datasets locally as above. Check the plain BF16 model first.
-python3 run.py --study study.sglang.toml plan --phase tune \
+uv run --locked python run.py --study study.sglang.toml plan --phase tune \
   --mode bf16_ar --output runs/modal-bf16.jsonl
 
-python3 -m modal volume create --env main tinyml-experiments
-python3 -m modal volume put --env main tinyml-experiments data/manifests /data/manifests
-python3 -m modal volume put --env main tinyml-experiments runs/modal-bf16.jsonl /runs/modal-bf16.jsonl
+uv run --locked modal volume create --env main tinyml-experiments
+uv run --locked modal volume put --env main tinyml-experiments data/manifests /data/manifests
+uv run --locked modal volume put --env main tinyml-experiments runs/modal-bf16.jsonl /runs/modal-bf16.jsonl
 
-python3 -m modal run --env main modal_b200.py::serve --command \
+uv run --locked modal run --env main modal_b200.py::serve --command \
   "run.py --study study.sglang.toml run --plan runs/modal-bf16.jsonl --manifest data/manifests/calibration.jsonl --backend sglang --output runs/modal-bf16"
 
-python3 -m modal volume get --env main tinyml-experiments /runs/modal-bf16 runs/modal-bf16
+uv run --locked modal volume get --env main tinyml-experiments /runs/modal-bf16 runs/modal-bf16
 ```
 
 For quantization, use `modal_b200.py::quantize --command` with the existing

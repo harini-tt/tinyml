@@ -45,10 +45,11 @@ def with_source(image):
 serve_image = with_source(
     base.add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
     .add_local_file(LOCAL / "requirements-gpu.txt", "/tmp/requirements-gpu.txt", copy=True)
-    .run_commands("python -m pip install -r /tmp/requirements-gpu.txt")
+    .pip_install("uv==0.8.8")
+    .run_commands("uv pip install --system -r /tmp/requirements-gpu.txt")
 )
 quant_image = with_source(
-    base.pip_install(
+    base.uv_pip_install(
         *(
             f"{package} @ git+https://github.com/{SOURCES[source][0]}.git@{SOURCES[source][1]}"
             for package, source in (
@@ -57,6 +58,7 @@ quant_image = with_source(
             )
         ),
         "datasets", "huggingface_hub", "accelerate", "safetensors",
+        uv_version="0.8.8",
     )
 )
 

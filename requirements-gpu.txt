@@ -7,14 +7,16 @@
 # torch==2.14.1 (python/pyproject.toml), llm-compressor main tracks compressed-tensors
 # main. Checkpoints are exchanged on disk, so the two never need to import each other.
 #
-#   python -m venv .venv-serve && .venv-serve/bin/pip install -r requirements.txt \
+#   uv venv --python 3.12 .venv-serve
+#   uv pip install --python .venv-serve/bin/python -r requirements.txt \
 #       "sglang @ git+https://github.com/sgl-project/sglang.git@a3f0bff5babfe18d3862e134449cd8fd11fcb84a#subdirectory=python"
-#   python -m venv .venv-quant && .venv-quant/bin/pip install \
+#   uv venv --python 3.12 .venv-quant
+#   uv pip install --python .venv-quant/bin/python \
 #       "llmcompressor @ git+https://github.com/vllm-project/llm-compressor.git@18b10e2d7269e332c05eef4dda52adf74c08872e" \
 #       "compressed-tensors @ git+https://github.com/vllm-project/compressed-tensors.git@7be5968f0b64dfe73a189f0cf128f17c0a9c06ca" \
 #       datasets huggingface_hub
 #
-# The line below is the serving environment (what `pip install -r` installs).
+# The line below is the serving environment (what `uv pip install -r` installs).
 
 -r requirements.txt
 

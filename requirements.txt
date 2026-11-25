@@ -1,4 +1,5 @@
-# GPU reference runs. Smoke checks use only the Python standard library.
+# Shared bounds for the separate GPU images (included by requirements-gpu.txt).
+# Local development uses pyproject.toml + uv.lock: uv sync --locked.
 torch>=2.6
 transformers>=5.2,<6
 accelerate>=1,<2
