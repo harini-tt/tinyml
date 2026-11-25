@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass, replace
 from itertools import product
 from pathlib import Path
 
-HEAD_PRECISIONS = {"bf16", "nvfp4", "int2", "int1"}
+HEAD_PRECISIONS = {"bf16", "nvfp4", "int8", "int4", "int2", "int1"}
 
 
 REPLICA_PRECISIONS = HEAD_PRECISIONS - {"bf16"}
@@ -122,6 +122,12 @@ def load_study(path: str | Path = "study.toml") -> dict:
         raise ValueError("Invalid replica precision in matrix")
     if 0 not in matrix["deltas"] or any(not math.isfinite(x) or x < 0 for x in matrix["deltas"]):
         raise ValueError("The delta grid must include zero and contain nonnegative finite values")
+    # The BF16 target cache must stay lossless; only replicas may store a quantized KV cache.
+    replica_cache = study.get("replica_cache", {})
+    if not set(replica_cache) <= REPLICA_PRECISIONS or not set(replica_cache.values()) <= (
+        HEAD_PRECISIONS
+    ):
+        raise ValueError("replica_cache maps replica precisions to KV cache precisions")
     return study
 
 

@@ -6,7 +6,7 @@ thinking = false
 max_new_tokens = 2048
 timed_repetitions = 3
 warmup_repetitions = 1
-cache_dtype = "bfloat16"
+cache_dtype = "bfloat16" # BF16 target weights and KV cache; exact modes need it lossless.
 calibration_per_dataset = 16
 evaluation_per_dataset = 64
 
@@ -14,6 +14,10 @@ evaluation_per_dataset = 64
 head_precisions = ["bf16", "nvfp4", "int2", "int1"]
 replica_precisions = ["nvfp4", "int2", "int1"]
 deltas = [0.0, 0.1, 0.25, 0.5]
+
+# KV-cache precision per replica (torch backend, emulated). Unlisted replicas keep BF16.
+[replica_cache]
+# int2 = "nvfp4"
 
 [pilot]
 verification_widths = [4, 8, 16, 24, 32, 64]
@@ -36,5 +40,6 @@ revision = "main" # Replace with immutable checkpoint revisions before GPU exper
 
 [models.qwen35_9b]
 target = "Qwen/Qwen3.5-9B"
+model_class = "Qwen3_5ForCausalLM" # Any transformers causal-LM class; default is the Auto class.
 head = "modal-labs/Qwen3.5-9B-DFlash"
 revision = "main"
