@@ -804,9 +804,12 @@ class Tokenizer:
     def __len__(self):
         return 7
 
-    def apply_chat_template(self, messages, tokenize, add_generation_prompt, enable_thinking):
+    def apply_chat_template(
+        self, messages, tokenize, add_generation_prompt, enable_thinking, return_dict=True
+    ):
         assert tokenize and add_generation_prompt and enable_thinking is False
-        return [1, 1 + len(messages[0]["content"]) % 6]
+        ids = [1, 1 + len(messages[0]["content"]) % 6]
+        return {"input_ids": ids, "attention_mask": [1] * len(ids)} if return_dict else ids
 
     def decode(self, tokens, skip_special_tokens):
         return " ".join(map(str, tokens))
@@ -830,6 +833,28 @@ def make_runtime(tmp_path, experiment, study_extra=None, perturbation=5):
         experiment, study, launcher=launcher, tokenizer=Tokenizer(), eos_token_ids=EOS, vocab_size=7
     )
     return built, launched
+
+
+def test_runtime_encodes_real_tokenizer_ids_instead_of_dictionary_keys(tmp_path):
+    transformers = pytest.importorskip("transformers")
+    tokenizers = pytest.importorskip("tokenizers")
+    backend = tokenizers.Tokenizer(
+        tokenizers.models.WordLevel(
+            {"[UNK]": 0, "hello": 1, "world": 2, "assistant": 3}, unk_token="[UNK]"
+        )
+    )
+    backend.pre_tokenizer = tokenizers.pre_tokenizers.Whitespace()
+    words = transformers.PreTrainedTokenizerFast(
+        tokenizer_object=backend,
+        unk_token="[UNK]",
+        chat_template="{{ messages[0]['content'] }} assistant",
+    )
+    built, launched = make_runtime(tmp_path, Experiment("toy", "bf16_ar"))
+    built._tokenizer = words
+    prefix = built.encode("hello world", False)
+    assert prefix == (1, 2, 3)
+    assert client.fill_request(prefix, 10, EOS)["input_ids"] == [1, 2, 3]
+    assert launched == []
 
 
 @pytest.mark.parametrize("delta", [0.0, 0.25])

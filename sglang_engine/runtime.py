@@ -391,6 +391,7 @@ class SGLangRuntime(Runtime):
             self.tokenizer.apply_chat_template(
                 [{"role": "user", "content": prompt}],
                 tokenize=True,
+                return_dict=False,
                 add_generation_prompt=True,
                 enable_thinking=thinking,
             )
