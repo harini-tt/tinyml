@@ -47,10 +47,25 @@ if modal.is_local():
         .env({"HF_HOME": str(STORAGE / "huggingface"), "PYTHONPATH": str(REMOTE)})
     )
     serve_image = with_source(
-        base.add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
+        # Match rust/rust-toolchain.toml at the pinned SGLang revision. Its
+        # source build discovers and compiles native extensions with Cargo.
+        base.apt_install("curl", "cmake", "nasm", "pkg-config", "libssl-dev", "protobuf-compiler")
+        .dockerfile_commands("ENV PATH=/root/.cargo/bin:${PATH}")
+        .run_commands(
+            "curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh",
+            "sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain 1.92",
+            "cargo --version && rustc --version",
+        )
+        .add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
         .add_local_file(LOCAL / "requirements-gpu.txt", "/tmp/requirements-gpu.txt", copy=True)
         .pip_install("uv==0.8.8")
-        .run_commands("uv pip install --system -r /tmp/requirements-gpu.txt")
+        .run_commands(
+            # Native build failures can exceed Modal's log rate limit. Keep the
+            # compiler's final diagnostics visible instead of thousands of files.
+            "uv pip install --system -r /tmp/requirements-gpu.txt "
+            "> /tmp/sglang-install.log 2>&1 || "
+            "{ tail -n 160 /tmp/sglang-install.log; exit 1; }",
+        )
     )
     quant_image = with_source(
         base.uv_pip_install(

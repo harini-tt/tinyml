@@ -6,6 +6,9 @@
 # in SEPARATE virtual environments: SGLang pins compressed-tensors==0.18.0 and
 # torch==2.14.1 (python/pyproject.toml), llm-compressor main tracks compressed-tensors
 # main. Checkpoints are exchanged on disk, so the two never need to import each other.
+# Building the pinned SGLang source also needs Rust/Cargo 1.92 on PATH (its
+# rust/rust-toolchain.toml), a C/C++ compiler, CMake, NASM, pkg-config, OpenSSL
+# headers, and protoc. modal_b200.py installs these before uv runs.
 #
 #   uv venv --python 3.12 .venv-serve
 #   uv pip install --python .venv-serve/bin/python -r requirements.txt \
