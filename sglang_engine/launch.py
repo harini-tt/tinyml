@@ -49,6 +49,8 @@ DEFAULTS = {
     "checkpoints": {},  # "<model>/<role>/<precision>" -> path or {path, quantization}.
 }
 
+DRAFTED_CONTEXT_HEADROOM = 64  # Tokens of context a drafted server gets beyond max_seq_len.
+
 # Model types whose layers keep recurrent/convolutional state (Qwen3.5 gated delta net).
 HYBRID_MODEL_KEYS = ("qwen35", "qwen3_5", "qwen3.5")
 
@@ -125,7 +127,12 @@ def argv(spec: ServerSpec) -> list[str]:
     if spec.quantization:
         args += ["--quantization", spec.quantization]
     if options["context_length"] is not None:
-        args += ["--context-length", str(options["context_length"])]
+        # A DFLASH server refuses an input within a few tokens of its context length
+        # (1,017 of 1,024 measured), so a request that runs to the study's limit would
+        # end in an error and take the server down. The study's own limit is enforced
+        # by the caller (config.generation_budget); the server only needs room.
+        headroom = DRAFTED_CONTEXT_HEADROOM if drafted else 0
+        args += ["--context-length", str(options["context_length"] + headroom)]
     if options["trust_remote_code"]:
         args += ["--trust-remote-code"]
     if drafted:

@@ -49,7 +49,8 @@ def serves_the_target(server_args, environ=os.environ) -> bool:
     A study's environment reaches every server it launches. A server that already runs
     DFlash directly on the BF16 target is the baseline, not a replica to be verified,
     so the modes that add a verifier leave it alone. That lets one job measure plain
-    BF16, stock DFlash and the hierarchy on the same machine.
+    BF16, stock DFlash and the hierarchy on the same machine. When the hierarchy is
+    relaxed (TINYML_HIER_DELTA > 0) the baseline gets the same relaxed accept test.
     """
     target = environ.get("TINYML_HIER_TARGET", "").strip().rstrip("/")
     served = str(getattr(server_args, "model_path", "") or "").strip().rstrip("/")
@@ -62,9 +63,14 @@ def create_worker(original, algorithm, server_args):
     mode = selected_mode()
     if mode is None or not algorithm.is_dflash():
         return worker_class
+    from .worker import DELTA_ENV, _delta, build_worker_class
+
     if mode in ("build", "hier") and serves_the_target(server_args):
+        delta = _delta(os.environ.get(DELTA_ENV, "0")) if mode == "hier" else 0.0
+        if delta > 0:
+            # A relaxed hierarchy is compared with DFlash under the same rule, in one job.
+            logger.warning("tinyml_sglang: this server runs the BF16 target itself; relaxed DFlash (delta %s)", delta)
+            return build_worker_class(worker_class, "relaxed")
         logger.warning("tinyml_sglang: this server runs the BF16 target itself; left as stock DFlash")
         return worker_class
-    from .worker import build_worker_class
-
     return build_worker_class(worker_class, mode)

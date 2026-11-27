@@ -9,9 +9,10 @@ only speed is measured.
     python -m sglang_engine.gemm_bench --output runs/gemm_bench/b200.json
 
 Kernels (the same calls SGLang's linear layers make):
-  bf16         torch.nn.functional.linear on BF16 weights
-  nvfp4_a16    flashinfer.mm_bf16_fp4: 4-bit weights, BF16 activations
-  nvfp4_a4     flashinfer.fp4_quantize + flashinfer.mm_fp4: 4-bit weights and activations
+  bf16              torch.nn.functional.linear on BF16 weights
+  nvfp4_a16         flashinfer.mm_bf16_fp4: 4-bit weights, BF16 activations
+  nvfp4_a16_folded  the same kernel on a re-laid-out weight (see fold_tall)
+  nvfp4_a4          flashinfer.fp4_quantize + flashinfer.mm_fp4: 4-bit weights and activations
 """
 
 import argparse
@@ -25,6 +26,34 @@ SHAPES = {
     "qwen3_8b": [("mlp gate+up", 24576, 4096), ("mlp down", 4096, 12288)],
 }
 ROWS = (1, 16, 64)
+
+
+def fold_tall(packed, scales, parts: int):
+    """Re-lay an [N, K] NVFP4 weight out as [N * parts, K / parts].
+
+    mm_bf16_fp4 was measured at a time proportional to K (the input width) whatever N
+    is: it reads the wide gate/up projection at about 5 TB/s but the tall down
+    projection (K = 5 x N) at 1.7 TB/s. Column block c of the weight is moved to row
+    block c, which turns the tall matrix into a wide one with the same bytes. The
+    input is split the same way into `parts` rows per token, the kernel computes every
+    row block against every column block, and only the matching pairs are summed
+    (unfold). NVFP4 scales cover 16 consecutive inputs, so whole groups move together.
+    """
+    n, half_k = packed.shape
+    weight = packed.view(n, parts, half_k // parts).permute(1, 0, 2).reshape(parts * n, -1)
+    scale = scales.view(n, parts, scales.shape[1] // parts).permute(1, 0, 2).reshape(parts * n, -1)
+    return weight.contiguous(), scale.contiguous()
+
+
+def fold_rows(x, parts: int):
+    """[rows, K] activations as [rows * parts, K / parts]: one row per column block."""
+    return x.reshape(x.shape[0] * parts, x.shape[1] // parts)
+
+
+def unfold(torch, out, rows: int, parts: int):
+    """[rows * parts, parts * N] block products back to the [rows, N] result."""
+    blocks = out.view(rows, parts, parts, -1)  # token, input block, weight block, N
+    return torch.diagonal(blocks, dim1=1, dim2=2).sum(-1)
 
 
 def rate(seconds: float, weight_bytes: int) -> dict:
@@ -87,8 +116,23 @@ def bench_shape(torch, out_features: int, in_features: int, rows: int, iteration
             iterations,
         )
         results["nvfp4_a16"] = rate(seconds, fp4_bytes)
+        parts = in_features // out_features
+        if parts >= 2 and in_features % parts == 0:  # A tall matrix: try it folded.
+            plain = mm_bf16_fp4(x, w, w_scale, alpha, backend="cute-dsl", out_dtype=bf16).float()
+            folded_w, folded_scale = fold_tall(packed, scales, parts)
+            fw, fw_scale, f_alpha = prepare_bf16_fp4_weights(
+                folded_w, swizzle_blockscale(folded_scale), one, backend="cute-dsl"
+            )
+
+            def folded():
+                out = mm_bf16_fp4(fold_rows(x, parts), fw, fw_scale, f_alpha, backend="cute-dsl", out_dtype=bf16)
+                return unfold(torch, out, rows, parts)
+
+            difference = (folded().float() - plain).abs().max() / plain.abs().max().clamp_min(1e-6)
+            results["nvfp4_a16_folded"] = rate(timed(torch, folded, iterations), fp4_bytes)
+            results["nvfp4_a16_folded"].update(parts=parts, max_relative_difference=round(float(difference), 4))
     except Exception as error:  # A kernel missing on this GPU is a result, not a crash.
-        results["nvfp4_a16"] = {"error": f"{type(error).__name__}: {error}"[:300]}
+        results.setdefault("nvfp4_a16", {})["error"] = f"{type(error).__name__}: {error}"[:300]
 
     try:
         from flashinfer import mm_fp4

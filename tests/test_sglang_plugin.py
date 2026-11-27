@@ -80,6 +80,14 @@ def test_hierarchy_leaves_the_plain_dflash_baseline_alone(monkeypatch):
     # A replica server becomes the hierarchy; DFlash straight onto the target stays stock.
     assert plugin.create_worker(original, Algorithm(dflash=True), replica) is not StockWorker
     assert plugin.create_worker(original, Algorithm(dflash=True), target) is StockWorker
+    # A relaxed hierarchy's baseline is DFlash with the same relaxed accept test.
+    monkeypatch.setenv(worker.DELTA_ENV, "1.0")
+    baseline = plugin.create_worker(original, Algorithm(dflash=True), target)
+    assert baseline is not StockWorker and baseline.tinyml_hier_mode == "relaxed"
+    assert plugin.create_worker(original, Algorithm(dflash=True), replica).tinyml_hier_mode == "hier"
+    monkeypatch.setenv(worker.DELTA_ENV, "0")
+    assert plugin.create_worker(original, Algorithm(dflash=True), target) is StockWorker
+    monkeypatch.delenv(worker.DELTA_ENV)
     # The relaxed baseline is meant for the target server, so it still applies there.
     monkeypatch.setenv(plugin.MODE_ENV, "relaxed")
     assert plugin.create_worker(original, Algorithm(dflash=True), target) is not StockWorker

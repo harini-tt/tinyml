@@ -4,6 +4,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import modal
@@ -107,6 +108,62 @@ def install_sglang_plugin():
     )
 
 
+def set_aside_interrupted(arguments: list[str], root: Path) -> Path | None:
+    """Move an unfinished run directory out of the way so the run can start again.
+
+    Modal restarts a preempted container with the same input, and run.py refuses an
+    output directory that exists. A directory without summary.json is a run that never
+    finished; it is renamed to NAME.interrupted-N (kept, never deleted). A finished run
+    is left alone, so the usual refusal still protects it.
+    """
+    if not arguments or arguments[0] != "run.py" or "--output" not in arguments[:-1]:
+        return None
+    output = root / arguments[arguments.index("--output") + 1]
+    if not output.is_dir() or (output / "summary.json").exists():
+        return None
+    number = 1
+    while (aside := output.with_name(f"{output.name}.interrupted-{number}")).exists():
+        number += 1
+    output.rename(aside)
+    return aside
+
+
+def run_logged(arguments: list[str], cwd: Path, log: Path) -> None:
+    """Run a Python command and copy its console output to `log` as well as to ours.
+
+    The local `modal run` loses the console when this machine sleeps or disconnects,
+    while the job carries on; the copy on the Volume is the complete record. A thread
+    does the copying so that a server left running by a crashed command, which would
+    keep the pipe open, cannot hold the job up after the command itself has exited.
+    """
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("ab") as record:
+        process = subprocess.Popen(
+            [sys.executable, "-u", *arguments], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        )
+
+        def copy():
+            for line in process.stdout:
+                sys.stdout.buffer.write(line)
+                sys.stdout.buffer.flush()
+                record.write(line)
+                record.flush()
+
+        copier = threading.Thread(target=copy, daemon=True)
+        copier.start()
+        code = process.wait()
+        copier.join(timeout=10)
+    if code:
+        raise subprocess.CalledProcessError(code, process.args)
+
+
+def console_log(arguments: list[str], root: Path) -> Path | None:
+    """Where the console of a command with `--output runs/NAME` is kept: logs/NAME.log."""
+    if "--output" not in arguments[:-1]:
+        return None
+    return root / "logs" / f"{Path(arguments[arguments.index('--output') + 1]).stem}.log"
+
+
 def execute(command: str):
     """Run a Python script/module, preserving artifacts even if the command fails."""
     arguments = shlex.split(command)
@@ -124,8 +181,15 @@ def execute(command: str):
         link = REMOTE / name
         if not link.is_symlink():
             link.symlink_to(directory, target_is_directory=True)
+    aside = set_aside_interrupted(arguments, REMOTE)
+    if aside is not None:
+        print(f"An earlier attempt of this run was interrupted; its rows are kept in {aside.name}", flush=True)
+    log = console_log(arguments, STORAGE)
     try:
-        subprocess.run([sys.executable, "-u", *arguments], cwd=REMOTE, check=True)
+        if log is None:
+            subprocess.run([sys.executable, "-u", *arguments], cwd=REMOTE, check=True)
+        else:
+            run_logged(arguments, REMOTE, log)
     finally:
         volume.commit()
 

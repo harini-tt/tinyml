@@ -148,8 +148,10 @@ def replica_plan(
         for fused, parts in REPLICA_FUSED.items():
             if len(set(parts) & set(a16_modules)) not in (0, len(parts)):
                 raise ValueError(f"{parts} are served fused as {fused} and must share a scheme")
-        if not tag or not tag.replace("-", "").isalnum():
+        if not tag:
             raise ValueError("A mixed replica needs an alphanumeric --tag for its directory")
+    if tag is not None and not tag.replace("-", "").isalnum():
+        raise ValueError("--tag must be alphanumeric (dashes allowed)")
     if precision == "bf16":
         raise ValueError("The BF16 target is served from its original checkpoint")
     mode = nvfp4_activations if precision == "nvfp4" else None
@@ -166,6 +168,10 @@ def replica_plan(
     variant = "a16" if scheme == "NVFP4A16" else ""
     if a16_modules:
         variant = f"mix-{tag}"
+    elif tag:
+        # Another build of the same replica (for example another calibration set) in
+        # its own directory, so the default one is never overwritten.
+        variant = f"{variant}-{tag}".lstrip("-")
     return Plan(
         "replica",
         spec["target"],
@@ -394,7 +400,7 @@ def main(argv=None):
         help="Comma-separated module names (e.g. down_proj,o_proj) that keep BF16 input "
         "activations in an otherwise NVFP4 W4A4 replica; needs --tag",
     )
-    replica.add_argument("--tag", help="Directory suffix for a mixed replica: mix-<tag>")
+    replica.add_argument("--tag", help="Directory suffix: mix-<tag> for a mixed replica, -<tag> for another build of a plain one")
     drafter = commands.add_parser("drafter", help="Quantize a DFlash drafter (data-free)")
     drafter.add_argument("--model", required=True)
     drafter.add_argument("--precision", required=True)

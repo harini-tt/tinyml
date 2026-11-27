@@ -98,6 +98,30 @@ def test_gemm_bench_reports_time_and_weight_read_rate():
         assert all(out % 32 == 0 and inp % 32 == 0 for _, out, inp in shapes)
 
 
+def test_folding_a_tall_weight_gives_the_same_product():
+    torch = pytest.importorskip("torch")
+    from sglang_engine import gemm_bench
+
+    # A plain float matrix stands in for the packed one: two "weights per byte" and one
+    # scale per 16 inputs are only layouts here, so K/2 columns and K/16 scale columns.
+    rows, n, k, parts = 3, 4, 96, 3
+    weight = torch.randn(n, k)
+    x = torch.randn(rows, k)
+    expected = x @ weight.T
+    pairs = weight.view(n, k // 2, 2)  # [N, K/2] "bytes", each holding two neighbours
+    scales = torch.arange(n * (k // 16), dtype=torch.float32).view(n, k // 16)
+    folded_pairs, folded_scales = gemm_bench.fold_tall(pairs[..., 0], scales, parts)
+    assert folded_pairs.shape == (n * parts, k // 2 // parts)
+    assert folded_scales.shape == (n * parts, k // 16 // parts)
+    # Row block c of the folded weight is column block c of the original.
+    assert torch.equal(folded_pairs[n : 2 * n], pairs[:, k // 2 // parts : 2 * k // 2 // parts, 0])
+    assert torch.equal(folded_scales[:n], scales[:, : k // 16 // parts])
+    # The same fold on the real values, multiplied block against block, then unfolded.
+    folded_weight = weight.view(n, parts, k // parts).permute(1, 0, 2).reshape(parts * n, k // parts)
+    out = gemm_bench.fold_rows(x, parts) @ folded_weight.T
+    assert torch.allclose(gemm_bench.unfold(torch, out, rows, parts), expected, atol=1e-4)
+
+
 def test_divergence_report_separates_near_ties_from_clear_disagreements():
     from sglang_engine import divergence
 
@@ -723,6 +747,14 @@ def test_launch_argv_per_role():
     limited = launch.ServerSpec("target", "Qwen/Qwen3-8B", options=options)
     limited_args = launch.argv(limited)
     assert limited_args[limited_args.index("--context-length") + 1] == "1024"
+    # A drafted server refuses inputs near its context length, so it gets headroom.
+    drafted = launch.ServerSpec(
+        "target_drafted", "Qwen/Qwen3-8B", drafter_path="z-lab/d", block_size=16, options=options
+    )
+    drafted_args = launch.argv(drafted)
+    assert drafted_args[drafted_args.index("--context-length") + 1] == str(
+        1024 + launch.DRAFTED_CONTEXT_HEADROOM
+    )
     inner = launch.ServerSpec(
         "inner", "ckpt/q", None, "compressed-tensors", "z-lab/d", None, None, 16, hybrid=True
     )
@@ -939,6 +971,20 @@ def test_mixed_replica_plan_names_disjoint_modules_and_its_own_directory(tmp_pat
     ):
         with pytest.raises(ValueError):
             prepare.replica_plan(spec, "qwen3_8b", "nvfp4", tmp_path, calibration="c", **bad)
+
+
+def test_a_tagged_replica_gets_its_own_directory():
+    spec = {"target": "Qwen/Qwen3-8B"}
+    plain = prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", calibration="c.jsonl")
+    tagged = prepare.replica_plan(
+        spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", calibration="c.jsonl", tag="q276"
+    )
+    assert plain.output.endswith("qwen3_8b-replica-nvfp4-a16")
+    assert tagged.output.endswith("qwen3_8b-replica-nvfp4-a16-q276")
+    full = prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", calibration="c.jsonl", tag="q276")
+    assert full.output.endswith("qwen3_8b-replica-nvfp4-q276")
+    with pytest.raises(ValueError, match="alphanumeric"):
+        prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", calibration="c.jsonl", tag="../x")
 
 
 def test_mixed_replica_targets_also_name_sglangs_fused_layers():
