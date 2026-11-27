@@ -28,6 +28,25 @@ DELTA_ENV = "TINYML_HIER_DELTA"  # 0 = exact; > 0 accepts a token within delta o
 # Verify early: when the replica emits a token whose top-two logit gap is below this, stop
 # filling and let BF16 check now. Unset = fill the whole buffer; 0 = only count the gaps.
 MARGIN_ENV = "TINYML_HIER_MARGIN"
+# Cumulative-risk early verification: when set (> 0) alongside a positive MARGIN_ENV (T),
+# each emitted token adds clamp(1 - gap / T, min=0) to the cycle's risk; verify early once
+# cumulative risk reaches this cap and at least RISK_MIN_TOKENS_ENV tokens are buffered.
+RISK_CAP_ENV = "TINYML_HIER_RISK_CAP"
+RISK_MIN_TOKENS_ENV = "TINYML_HIER_RISK_MIN_TOKENS"
+# Overlap the next replica round's host prep + attention plan with the trailing
+# context-KV append via DFlashWorkerV2's on_publish hook. "0" syncs after each round.
+PIPELINE_ENV = "TINYML_HIER_PIPELINE"
+
+
+def _flag(text: str, *, default: bool) -> bool:
+    value = text.strip().lower()
+    if not value:
+        return default
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(f"expected a boolean flag ('0' or '1'), got {text!r}")
 
 
 def settings(environ=os.environ) -> dict:
@@ -37,15 +56,23 @@ def settings(environ=os.environ) -> dict:
     buffer = int(environ.get(BUFFER_ENV, "32"))
     if buffer < 1:
         raise ValueError(f"{BUFFER_ENV} must be a positive number of tokens")
+    margin = _margin(environ.get(MARGIN_ENV, ""))
+    risk_cap = _risk_cap(environ.get(RISK_CAP_ENV, ""))
+    if risk_cap is not None and not margin:
+        raise ValueError(f"{RISK_CAP_ENV} requires a positive {MARGIN_ENV}")
     return {
         "target": target,
         "revision": environ.get(REVISION_ENV, "").strip() or None,
         "buffer": buffer,
-        # One verify pass scores the last committed token plus K candidates.
-        "width": buffer + 1,
+        # One verify pass feeds [bonus, tokens[0..count-2]] (count positions) to score
+        # count candidates, so width == buffer avoids 1-token GEMM tile-spill past K.
+        "width": buffer,
         "attention": environ.get(ATTENTION_ENV, "").strip() or None,
         "delta": _delta(environ.get(DELTA_ENV, "0")),
-        "margin": _margin(environ.get(MARGIN_ENV, "")),
+        "margin": margin,
+        "risk_cap": risk_cap,
+        "risk_min_tokens": _risk_min_tokens(environ.get(RISK_MIN_TOKENS_ENV, "")),
+        "pipeline": _flag(environ.get(PIPELINE_ENV, "1"), default=True),
     }
 
 
@@ -65,14 +92,47 @@ def _margin(text: str):
     return value
 
 
+def _risk_cap(text: str):
+    if not text.strip():
+        return None
+    value = float(text)
+    if not (0 < value < float("inf")):
+        raise ValueError(f"{RISK_CAP_ENV} must be a finite, positive risk threshold")
+    return value
+
+
+def _risk_min_tokens(text: str) -> int:
+    if not text.strip():
+        return 16
+    value = int(text)
+    if value < 0:
+        raise ValueError(f"{RISK_MIN_TOKENS_ENV} must be a nonnegative number of tokens")
+    return value
+
+
 # Buckets for the replica's top-two logit gap. BF16 logits step by 0.25 at these
 # magnitudes, so the first two buckets are exact ties and one step apart.
 MARGIN_EDGES = (0.25, 0.5, 1.0, 2.0, 4.0)
 MARGIN_LABELS = ("0", "0.25", "0.5-1", "1-2", "2-4", "4+")
+RISK_SCALE = 1000  # Fixed-point scale for packing per-round risk into int32 metadata.
 
 
 def margin_bucket(margin: float) -> int:
     return sum(margin >= edge for edge in MARGIN_EDGES)
+
+
+def token_risk(margin: float, threshold: float) -> float:
+    """Disagreement risk in [0, 1] for one token's replica top-two logit gap."""
+    if threshold <= 0 or margin >= threshold:
+        return 0.0
+    return max(0.0, 1.0 - margin / threshold)
+
+
+def round_risk(margins: list[float], threshold) -> float:
+    """Total risk contributed by one round's emitted tokens."""
+    if not threshold:
+        return 0.0
+    return sum(token_risk(margin, threshold) for margin in margins)
 
 
 def unsure(margins: list[float], threshold) -> bool:
@@ -153,7 +213,7 @@ def unquantized_draft(server_args):
             del server_args._resolved_overrides
 
 
-PREFILL_GRAPH_ENV = "TINYML_HIER_PREFILL_GRAPH"  # "0": leave the verifier's prompt pass eager.
+PREFILL_GRAPH_ENV = "TINYML_HIER_PREFILL_GRAPH"  # "1": capture a prefill graph for the verifier (default off).
 TIMING_ENV = "TINYML_HIER_TIMING"  # "1": time each phase, waiting for the GPU at its edges.
 
 
@@ -200,11 +260,12 @@ class Stopwatch:
 def inner_budget(width: int, block: int, remaining: int) -> int:
     """Replica tokens to collect before one verification.
 
-    The verify graph holds `width` positions and one more replica round can add up to
-    `block` tokens, so rounds continue only while another full block still fits; the
-    request's remaining token budget caps it further.
+    The verify graph holds `width` positions. Leaving `min(block, 8)` tokens of
+    headroom lets another typical DFlash round fill close to the full graph without
+    leaving a quarter of the verify pass empty; the request's remaining token budget
+    caps it further.
     """
-    return max(1, min(width - block, remaining))
+    return max(1, min(width - min(block, 8), remaining))
 
 
 def width_override(spec, width: int) -> dict:
@@ -271,7 +332,20 @@ class Verifier:
                 load_group=module.get_pp_stage_load_group(),
             )
         verifier = cls(owner, module, config, bundle.draft_worker, bundle.draft_model_runner)
-        verifier.log("built %s (attention=%s)", config["target"], bundle.resolved_attention_backend)
+        risk_info = (
+            f", margin={config['margin']:g}, risk_cap={config['risk_cap']:g}, "
+            f"risk_min={config['risk_min_tokens']}"
+            if config["risk_cap"] is not None
+            else (f", margin={config['margin']:g}" if config["margin"] is not None else "")
+        )
+        verifier.log(
+            "built %s (attention=%s, buffer=%d, pipeline=%d%s)",
+            config["target"],
+            bundle.resolved_attention_backend,
+            config["buffer"],
+            int(config["pipeline"]),
+            risk_info,
+        )
         return verifier
 
     def _scope(self, *, width: bool):
@@ -316,16 +390,14 @@ class Verifier:
         )
 
     def _capture_prefill_graph(self):
-        """Put the verifier's prompt pass on a captured graph, like the replica's.
+        """Optionally put the verifier's prompt pass on a captured graph.
 
-        SGLang captures no prefill graph for a draft-type runner unless asked
-        (model_runner_components/cuda_graph_setup.py capture_prefill_graph), so BF16
-        would read every prompt eagerly. EAGLE asks for its drafter the same way
-        (speculative/eagle_worker_v2.py init_cuda_graphs). TINYML_HIER_PREFILL_GRAPH=0
-        keeps the eager pass.
+        Defaults to eager (TINYML_HIER_PREFILL_GRAPH=0): capturing 39 prefill graphs
+        measured 0% speed gain on B200 and L40S (LOG.md #33) while costing startup
+        time and VRAM. Set TINYML_HIER_PREFILL_GRAPH=1 to capture them.
         """
-        if os.environ.get(PREFILL_GRAPH_ENV, "1").strip() == "0":
-            self.log("prefill graph: off by %s", PREFILL_GRAPH_ENV)
+        if not _flag(os.environ.get(PREFILL_GRAPH_ENV, "0"), default=False):
+            self.log("prefill graph: off (set %s=1 to enable)", PREFILL_GRAPH_ENV)
             return
         from sglang.srt.model_executor.cuda_graph_config import (
             Backend,
@@ -399,12 +471,169 @@ class Verifier:
             torch = self.module.torch
             width = self.config["width"]
             self._offsets = torch.arange(width, dtype=torch.int64, device=device)
+            self._positions_2d = torch.empty((1, width), dtype=torch.int64, device=device)
+            self._num_token_non_padded = torch.full((), width, dtype=torch.int32, device=device)
             self._spec_info = self.module.make_draft_block_spec_info(
                 draft_token_num=width, device=device
             )
             model = self.runner.model
             embed = getattr(model, "get_input_embeddings", None)
             self._embed = embed() if callable(embed) else model.model.embed_tokens
+
+    def _ready_step(self, device, block: int):
+        """Pre-allocate reusable step buffers and private D2H sync primitives."""
+        if (
+            getattr(self, "_step_device", None) == device
+            and getattr(self, "_step_block", None) == block
+        ):
+            return
+        torch = self.module.torch
+        width = self.config["width"]
+        is_cuda = device.type == "cuda"
+        self._ids = torch.empty((1, width), dtype=torch.long, device=device)
+        self._candidates = torch.empty((width,), dtype=torch.long, device=device)
+        self._meta_gpu = torch.empty((4,), dtype=torch.int32, device=device)
+        self._meta_cpu = torch.empty((4,), dtype=torch.int32, device="cpu", pin_memory=is_cuda)
+        self._margins_cpu = torch.empty(
+            (block,), dtype=torch.float32, device="cpu", pin_memory=is_cuda
+        )
+        self._block_offsets = torch.arange(block, dtype=torch.int32, device=device)
+        self._block_sentinel = torch.tensor(block, dtype=torch.int32, device=device)
+        self._zero_i32 = torch.tensor(0, dtype=torch.int32, device=device)
+        self._zero_f32 = torch.tensor(0.0, dtype=torch.float32, device=device)
+        self._out_slot = 0
+        self._padded_bufs = self._accept_len_bufs = self._bonus_bufs = None
+        if is_cuda:
+            self._d2h_stream = torch.cuda.Stream(device=device)
+            self._publish_event = torch.cuda.Event()
+            self._d2h_done = torch.cuda.Event()
+        else:
+            self._d2h_stream = self._publish_event = self._d2h_done = None
+        self._step_device = device
+        self._step_block = block
+
+    def _stops_tensor(self, stops: frozenset, device):
+        if (
+            getattr(self, "_stops_key", None) != stops
+            or getattr(self, "_stops_gpu", None) is None
+            or self._stops_gpu.device != device
+        ):
+            torch = self.module.torch
+            self._stops_gpu = torch.tensor(sorted(stops), dtype=torch.long, device=device)
+            self._stops_key = stops
+        return self._stops_gpu
+
+    def _pack_round_meta(
+        self, commit_lens, out_tokens, stops_gpu, margins, threshold, risk_cap, block: int
+    ):
+        """Pack [emitted, first_stop_pos_or_block, hit_margin, risk_milli] on GPU in one tensor."""
+        torch = self.module.torch
+        emitted = commit_lens.reshape(-1)[0].to(torch.int32)
+        toks = out_tokens.reshape(-1)
+        n = min(block, toks.numel())
+        if stops_gpu.numel() > 0 and n > 0:
+            offsets = self._block_offsets[:n]
+            stop_mask = (offsets < emitted) & (toks[:n].unsqueeze(1) == stops_gpu).any(dim=1)
+            stop_pos = torch.where(stop_mask, offsets, self._block_sentinel).min()
+        else:
+            stop_pos = self._block_sentinel
+        if threshold and margins is not None:
+            m_n = min(n, margins.numel())
+            active = self._block_offsets[:m_n] < emitted
+            if risk_cap is not None:
+                hit_margin = self._zero_i32
+                per_tok = (1.0 - margins[:m_n] / threshold).clamp(min=0.0)
+                round_r = torch.where(active, per_tok, self._zero_f32).sum()
+                risk_milli = torch.round(round_r * RISK_SCALE).to(torch.int32)
+            else:
+                hit_margin = (active & (margins[:m_n] < threshold)).any().to(torch.int32)
+                risk_milli = self._zero_i32
+        else:
+            hit_margin = self._zero_i32
+            risk_milli = self._zero_i32
+        return torch.stack((emitted, stop_pos, hit_margin, risk_milli), out=self._meta_gpu)
+
+    def _stage_round_meta(
+        self,
+        commit_lens,
+        out_tokens,
+        stops_gpu,
+        margins,
+        threshold,
+        risk_cap,
+        block: int,
+        *,
+        copy_margins: bool,
+    ):
+        """Stage round metadata on _d2h_stream right after _accept_block."""
+        torch = self.module.torch
+        self._pack_round_meta(
+            commit_lens, out_tokens, stops_gpu, margins, threshold, risk_cap, block
+        )
+        if self._d2h_stream is not None:
+            self._publish_event.record()
+            self._d2h_stream.wait_event(self._publish_event)
+            with torch.cuda.stream(self._d2h_stream):
+                self._meta_cpu.copy_(self._meta_gpu, non_blocking=True)
+                if copy_margins and margins is not None:
+                    n = min(block, margins.numel())
+                    self._margins_cpu[:n].copy_(margins[:n], non_blocking=True)
+            self._d2h_done.record(self._d2h_stream)
+        else:
+            self._meta_cpu.copy_(self._meta_gpu)
+            if copy_margins and margins is not None:
+                n = min(block, margins.numel())
+                self._margins_cpu[:n].copy_(margins[:n])
+
+    def _read_staged_meta(self) -> tuple[int, int, int, int]:
+        if self._d2h_done is not None:
+            self._d2h_done.synchronize()
+        emitted, stop_pos, hit_margin, risk_milli = self._meta_cpu.tolist()
+        return int(emitted), int(stop_pos), int(hit_margin), int(risk_milli)
+
+    def _next_commit_buffers(
+        self,
+        *,
+        token_dtype,
+        accept_dtype,
+        accept_device,
+        bonus_dtype,
+        bonus_device,
+    ):
+        """Double-buffered commit outputs, mirroring DFlashWorkerV2's 2-slot ring."""
+        torch = self.module.torch
+        width = self.config["width"]
+        device = self._candidates.device
+        slot = self._out_slot
+        self._out_slot = (slot + 1) % 2
+        if (
+            self._padded_bufs is None
+            or self._padded_bufs[0].dtype != token_dtype
+            or self._padded_bufs[0].device != device
+        ):
+            self._padded_bufs = (
+                torch.empty((width,), dtype=token_dtype, device=device),
+                torch.empty((width,), dtype=token_dtype, device=device),
+            )
+        if (
+            self._accept_len_bufs is None
+            or self._accept_len_bufs[0].dtype != accept_dtype
+            or self._accept_len_bufs[0].device != accept_device
+        ):
+            self._accept_len_bufs = (
+                torch.empty((1,), dtype=accept_dtype, device=accept_device),
+                torch.empty((1,), dtype=accept_dtype, device=accept_device),
+            )
+        if (
+            self._bonus_bufs is None
+            or self._bonus_bufs[0].dtype != bonus_dtype
+            or self._bonus_bufs[0].device != bonus_device
+        ):
+            self._bonus_bufs = (
+                torch.empty((1,), dtype=bonus_dtype, device=bonus_device),
+                torch.empty((1,), dtype=bonus_dtype, device=bonus_device),
+            )
+        return self._padded_bufs[slot], self._accept_len_bufs[slot], self._bonus_bufs[slot]
 
     def verify(self, batch, prefix_lens, committed_cpu, ids):
         """One teacher-forced pass over `ids` ([bs, width]) from position prefix_lens.
@@ -420,7 +649,14 @@ class Verifier:
         runner, width = self.runner, self.config["width"]
         bs, device = ids.shape[0], ids.device
         self._ready(device)
-        positions = (prefix_lens.to(torch.int64).unsqueeze(1) + self._offsets).reshape(-1)
+        if bs == 1:
+            positions = torch.add(
+                prefix_lens.to(torch.int64).unsqueeze(1), self._offsets, out=self._positions_2d
+            ).reshape(-1)
+            num_non_padded = self._num_token_non_padded
+        else:
+            positions = (prefix_lens.to(torch.int64).unsqueeze(1) + self._offsets).reshape(-1)
+            num_non_padded = torch.full((), bs * width, dtype=torch.int32, device=device)
         cache_loc = m.assign_extend_cache_locs_func(
             req_pool_indices=batch.req_pool_indices,
             req_to_token=runner.req_to_token_pool.req_to_token,
@@ -455,9 +691,7 @@ class Verifier:
             spec_info=self._spec_info,
             capture_hidden_mode=m.CaptureHiddenMode.NULL,
             num_token_non_padded=(
-                torch.full((), bs * width, dtype=torch.int32, device=device)
-                if m.enable_num_token_non_padded()
-                else None
+                num_non_padded if m.enable_num_token_non_padded() else None
             ),
             global_num_token_non_padded_cpu=bs * width,
             can_run_decode_cuda_graph=batch.can_run_decode_cuda_graph,
@@ -487,6 +721,10 @@ _RESERVE_CLASSES: dict = {}
 def build_worker_class(base: type, mode: str) -> type:
     module = sys.modules[base.__module__]
     relax_delta = _delta(os.environ.get(DELTA_ENV, "0")) if mode == "relaxed" else 0.0
+    fwd_params = inspect.signature(base.forward_batch_generation).parameters
+    supports_on_publish = "on_publish" in fwd_params or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in fwd_params.values()
+    )
 
     class HierDFlashWorker(base):
         tinyml_hier_mode = mode
@@ -528,6 +766,9 @@ def build_worker_class(base: type, mode: str) -> type:
         def _can_skip_verify_logits(self, batch, sampling_info):
             if relax_delta > 0:
                 return False  # The gap test needs the logits, not just their argmax.
+            verifier = getattr(self, "_hier_verifier", None)
+            if mode == "hier" and verifier is not None and verifier.config["margin"] is not None:
+                return False  # Margin tracking needs the replica's full logits.
             return super()._can_skip_verify_logits(batch, sampling_info)
 
         def _accept_block(self, **kwargs):
@@ -543,9 +784,19 @@ def build_worker_class(base: type, mode: str) -> type:
             ):
                 # Row i scores the i-th token this round emits (accepted drafts, then
                 # the replica's own next token), so its top-two gap is that token's.
-                top = logits.view(kwargs["bs"], int(self.block_size), -1).float().topk(2, dim=-1).values
+                # Run topk(2) in native dtype (BF16) and cast only the 2 values to FP32.
+                top = (
+                    logits.view(kwargs["bs"], int(self.block_size), -1)
+                    .topk(2, dim=-1)
+                    .values.float()
+                )
                 self._hier_margins = (top[..., 0] - top[..., 1])[0]
-            return super()._accept_block(**kwargs)
+            out = super()._accept_block(**kwargs)
+            if mode == "hier" and verifier is not None:
+                # Tuple layout (dflash_worker_v2.py:2925):
+                # (accept_len, commit_lens, bonus, out_tokens, new_seq_lens, cap_trim_lens).
+                self._hier_round_out = (out[1], out[3])
+            return out
 
         # --- Mode "hier": only BF16-verified tokens leave a scheduler step ------------
 
@@ -609,12 +860,15 @@ def build_worker_class(base: type, mode: str) -> type:
                 raise RuntimeError("The hierarchical worker serves one request at a time")
             request = batch.reqs[0]
             params = request.sampling_params
-            stops = set(params.stop_token_ids or ()) | set(getattr(request, "eos_token_ids", None) or ())
+            stops = frozenset(params.stop_token_ids or ()) | frozenset(
+                getattr(request, "eos_token_ids", None) or ()
+            )
             remaining = max(1, int(params.max_new_tokens) - len(request.output_ids))
             budget = inner_budget(width, block, remaining)
 
             first_input = batch.spec_info
             start_lens = batch.seq_lens.clone()
+            device = start_lens.device
             committed_cpu = (
                 batch.seq_lens_cpu.clone() if batch.seq_lens_cpu is not None
                 else start_lens.to("cpu")
@@ -626,81 +880,171 @@ def build_worker_class(base: type, mode: str) -> type:
                 if hasattr(first_input, name)
             }
 
-            # --- 1) Fill: stock replica + drafter rounds, driven as the synchronous
-            # scheduler path does between steps (managers/scheduler.py:5641-5663).
-            tokens, margins, rounds, result = [], [], 0, None
+            verifier._ready_step(device, block)
+            stops_gpu = verifier._stops_tensor(stops, device)
+            candidates = verifier._candidates
             threshold = verifier.config["margin"]
+            risk_cap = verifier.config.get("risk_cap")
+            risk_min_tokens = verifier.config.get("risk_min_tokens", 16)
+            risk_cap_milli = (
+                max(1, int(round(risk_cap * RISK_SCALE))) if risk_cap is not None else None
+            )
+            # Only copy per-token margins to host when logging histograms (MARGIN without
+            # RISK_CAP); cumulative-risk folds risk_milli into the 16-byte _meta_gpu tensor.
+            log_margins = threshold is not None and risk_cap is None
+            use_pipeline = verifier.config["pipeline"] and supports_on_publish
+
+            # --- 1) Fill: stock replica + drafter rounds, keeping tokens GPU-resident.
+            # With pipelining enabled, an on_publish hook stages the 16-byte round
+            # summary onto a private D2H stream right after _accept_block (before
+            # DFlash's context-KV append), overlapping the next round's host prep and
+            # attention plan with the trailing context-KV append on GPU.
+            total, raw_emitted, rounds, cycle_risk_milli, result = 0, 0, 0, 0, None
+            margins = []
             while True:
                 self._hier_margins = None
+                self._hier_round_out = None
+                published = False
+                round_args, round_kwargs = args, kwargs
+                if use_pipeline:
+                    orig_on_publish = args[0] if args else kwargs.get("on_publish")
+
+                    def _on_publish(new_seq_lens, *p_args, **p_kwargs):
+                        nonlocal published
+                        if self._hier_round_out is not None:
+                            commit_lens, out_tokens = self._hier_round_out
+                            verifier._stage_round_meta(
+                                commit_lens,
+                                out_tokens,
+                                stops_gpu,
+                                self._hier_margins,
+                                threshold,
+                                risk_cap,
+                                block,
+                                copy_margins=log_margins,
+                            )
+                            published = True
+                        if orig_on_publish is not None:
+                            orig_on_publish(new_seq_lens, *p_args, **p_kwargs)
+
+                    if args:
+                        round_args = (_on_publish, *args[1:])
+                    else:
+                        round_kwargs = {**kwargs, "on_publish": _on_publish}
+
                 with verifier.watch.phase("replica round"):
-                    result = super().forward_batch_generation(batch, *args, **kwargs)
+                    result = super().forward_batch_generation(batch, *round_args, **round_kwargs)
                 rounds += 1
-                emitted = int(result.accept_lens.reshape(-1)[0])
-                tokens.extend(result.next_token_ids.reshape(-1)[:emitted].tolist())
-                fresh = []
-                if self._hier_margins is not None:
-                    fresh = self._hier_margins[:emitted].tolist()
-                    margins.extend(fresh)
-                if len(tokens) >= budget or stops.intersection(tokens[-emitted:]):
+
+                if published:
+                    emitted, stop_pos, hit_margin, risk_milli = verifier._read_staged_meta()
+                    if log_margins and self._hier_margins is not None:
+                        margins.extend(verifier._margins_cpu[:emitted].tolist())
+                else:
+                    verifier._pack_round_meta(
+                        result.accept_lens,
+                        result.next_token_ids,
+                        stops_gpu,
+                        self._hier_margins,
+                        threshold,
+                        risk_cap,
+                        block,
+                    )
+                    emitted, stop_pos, hit_margin, risk_milli = verifier._meta_gpu.tolist()
+                    if log_margins and self._hier_margins is not None:
+                        margins.extend(self._hier_margins[:emitted].tolist())
+
+                has_stop = stop_pos < emitted
+                usable = (stop_pos + 1) if has_stop else emitted
+                take = min(usable, width - total)
+                if take > 0:
+                    candidates[total : total + take].copy_(
+                        result.next_token_ids.reshape(-1)[:take]
+                    )
+                total += take
+                raw_emitted += emitted
+                cycle_risk_milli += risk_milli
+                hit_risk = (
+                    risk_cap_milli is not None
+                    and cycle_risk_milli >= risk_cap_milli
+                    and total >= risk_min_tokens
+                )
+
+                if total >= budget or has_stop or hit_margin or hit_risk:
                     break
-                if unsure(fresh, threshold):
-                    break  # BF16 looks now, while a rejection costs at most this round.
                 following = result.next_draft_input
                 for name, value in carried.items():
                     setattr(following, name, value)
                 batch.spec_info = following
                 batch.seq_lens = result.new_seq_lens
-                batch.seq_lens_cpu = result.new_seq_lens.to("cpu")
+                # Exact host length without a D2H sync (raw_emitted tracks GPU advance).
+                batch.seq_lens_cpu = committed_cpu + raw_emitted
                 batch.seq_lens_sum = int(batch.seq_lens_cpu.sum())
                 batch.input_ids = None
                 # TARGET_VERIFY counts as an extend mode (forward_mode.py:45-52); left
                 # in place, the next round would take the prefill branch.
                 batch.forward_mode = module.ForwardMode.DECODE
-            for stop_at, token in enumerate(tokens):
-                if token in stops:
-                    tokens = tokens[: stop_at + 1]
-                    break
-            tokens = tokens[:width]
-            count = len(tokens)
+
+            count = total
             margins = margins[:count] if len(margins) >= count else []
+            cand = candidates[:count]
 
             # --- 2) One BF16 pass over [last committed token, the replica's tokens].
-            ids = torch.zeros((1, width), dtype=torch.long, device=start_lens.device)
+            ids = verifier._ids
             ids[0, 0] = bonus.reshape(-1)[0]
             if count > 1:
-                ids[0, 1:count] = torch.tensor(tokens[: count - 1], device=ids.device)
+                ids[0, 1:count].copy_(cand[: count - 1])
+            if count < width:
+                ids[0, count:].zero_()
             with verifier.watch.phase("BF16 verify"):
                 logits = verifier.verify(batch, start_lens, committed_cpu, ids)[0, :count]
+
             top_values, best = logits.max(dim=-1)
+            matches = best == cand
             delta = verifier.config["delta"]
             if delta > 0:
-                candidates = torch.tensor(tokens, device=logits.device)
-                chosen = logits.gather(1, candidates.unsqueeze(1)).squeeze(1)
-                within = ((top_values - chosen) <= delta).tolist()
-            else:
-                within = [False] * count
-            best = best.tolist()
-            accepted = accepted_prefix(tokens, best, within)
+                chosen = logits.gather(1, cand.unsqueeze(1)).squeeze(1)
+                within = (top_values - chosen) <= delta
+                if stops_gpu.numel() > 0:
+                    # Match decoding.py:38: never forgive a mismatch involving EOS/stop.
+                    not_stop = ~(cand.unsqueeze(1) == stops_gpu).any(dim=1) & ~(
+                        best.unsqueeze(1) == stops_gpu
+                    ).any(dim=1)
+                    within = within & not_stop
+                matches = matches | within
+            accepted = int(matches.to(torch.int32).cumprod(0).sum().item())
 
-            # --- 3) Commit: positions are shared by all three KV pools, so rejecting
-            # the tail is only a shorter sequence length; its slots are overwritten.
+            # --- 3) Commit on GPU: positions are shared by all three KV pools, so
+            # rejecting the tail is only a shorter sequence length; its slots are overwritten.
+            padded, accept_lens, bonus_buf = verifier._next_commit_buffers(
+                token_dtype=result.next_token_ids.dtype,
+                accept_dtype=result.accept_lens.dtype,
+                accept_device=result.accept_lens.device,
+                bonus_dtype=bonus.dtype,
+                bonus_device=bonus.device,
+            )
+            padded.zero_()
             if accepted == count:
-                out, following = tokens, result.next_draft_input
+                committed = count
+                padded[:count].copy_(cand)
+                following = result.next_draft_input if count == raw_emitted else None
             else:
-                out = tokens[:accepted] + [best[accepted]]
+                committed = accepted + 1
+                if accepted > 0:
+                    padded[:accepted].copy_(cand[:accepted])
+                padded[accepted] = best[accepted]
                 following = None
-            new_lens = start_lens + len(out)
-            if following is None or accepted == count and int(result.new_seq_lens.reshape(-1)[0]) != int(new_lens.reshape(-1)[0]):
+
+            new_lens = start_lens + committed
+            if following is None:
+                bonus_buf.copy_(padded[committed - 1 : committed])
                 following = self._make_next_draft_input_decode(
-                    bonus_tokens=torch.tensor([out[-1]], dtype=bonus.dtype, device=bonus.device),
+                    bonus_tokens=bonus_buf,
                     new_seq_lens=new_lens,
                 )
-            padded = torch.zeros((width,), dtype=result.next_token_ids.dtype, device=start_lens.device)
-            padded[: len(out)] = torch.tensor(out, device=padded.device)
+            accept_lens.fill_(committed)
             result.next_token_ids = padded
-            result.accept_lens = torch.tensor(
-                [len(out)], dtype=result.accept_lens.dtype, device=result.accept_lens.device
-            )
+            result.accept_lens = accept_lens
             result.speculative_num_draft_tokens = width
             if hasattr(result, "speculative_output_stride"):
                 result.speculative_output_stride = width
@@ -708,7 +1052,9 @@ def build_worker_class(base: type, mode: str) -> type:
             result.next_draft_input = following
             result.block_accept_lens = None
             result.cap_lens = None
-            verifier.record(rounds=rounds, drafted=count, committed=len(out), margins=margins, accepted=accepted)
+            verifier.record(
+                rounds=rounds, drafted=count, committed=committed, margins=margins, accepted=accepted
+            )
             return result
 
     HierDFlashWorker.__qualname__ = HierDFlashWorker.__name__
