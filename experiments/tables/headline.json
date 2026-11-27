@@ -66,11 +66,11 @@
    "setup": "B200 \u00b7 Qwen3-32B",
    "method": "Hierarchical in one server, exact check",
    "method_key": "hier_one",
-   "tok_s": 325.5,
-   "x_bf16": 3.49,
-   "x_dflash": 0.85,
-   "config": "weight-only replica, buffer 64, BF16 drafter, block 16, early verification below a 0.5 gap",
-   "run": "hier32_a16_k64_m0.5"
+   "tok_s": 335.9,
+   "x_bf16": 3.6,
+   "x_dflash": 0.88,
+   "config": "4-bit-activation replica, buffer 64, NVFP4 drafter, block 16, early verification below a 0.5 gap",
+   "run": "hier32_mix_notdown_k64"
   },
   {
    "x_dflash_relaxed": 1.08,
@@ -626,6 +626,18 @@
   },
   {
    "x_dflash_relaxed": null,
+   "id": "l4-4b.quantspec",
+   "setup": "L4 \u00b7 Qwen3-4B",
+   "method": "Replica drafts for BF16 (QuantSpec-style)",
+   "method_key": "quantspec",
+   "tok_s": 55.0,
+   "x_bf16": 1.83,
+   "x_dflash": 0.49,
+   "config": "weight-only replica (Marlin), buffer 16",
+   "run": "l4_4b_hier2"
+  },
+  {
+   "x_dflash_relaxed": null,
    "id": "l4-4b.dflash",
    "setup": "L4 \u00b7 Qwen3-4B",
    "method": "DFlash onto BF16",
@@ -635,6 +647,30 @@
    "x_dflash": 1.0,
    "config": "BF16 drafter, block 16",
    "run": "l4_4b_direct"
+  },
+  {
+   "x_dflash_relaxed": null,
+   "id": "l4-4b.hier_exact",
+   "setup": "L4 \u00b7 Qwen3-4B",
+   "method": "Hierarchical, exact check",
+   "method_key": "hier_exact",
+   "tok_s": 108.9,
+   "x_bf16": 3.63,
+   "x_dflash": 0.97,
+   "config": "weight-only replica (Marlin), BF16 drafter, block 16, buffer 64",
+   "run": "l4_4b_hier2"
+  },
+  {
+   "x_dflash_relaxed": null,
+   "id": "l4-4b.hier_relaxed",
+   "setup": "L4 \u00b7 Qwen3-4B",
+   "method": "Hierarchical, relaxed check",
+   "method_key": "hier_relaxed",
+   "tok_s": 137.5,
+   "x_bf16": 4.58,
+   "x_dflash": 1.22,
+   "config": "weight-only replica (Marlin), BF16 drafter, block 16, buffer 64, delta 1",
+   "run": "l4_4b_hier2"
   }
  ],
  "meta": [

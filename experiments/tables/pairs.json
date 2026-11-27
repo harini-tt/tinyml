@@ -1,0 +1,24 @@
+{
+ "rows": [
+  {
+   "id": "l40s-8b",
+   "run": "calL_pair",
+   "prompts": 31,
+   "ratio": 1.31,
+   "low": 1.23,
+   "high": 1.39,
+   "dflash_tok_s": 185.8,
+   "ours_tok_s": 243.4
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "tools/summarize.py from runs/*/records.jsonl on the Modal Volume"
+  },
+  {
+   "label": "Tokens per second",
+   "value": "total completion tokens / total latency over all prompts and repetitions"
+  }
+ ]
+}

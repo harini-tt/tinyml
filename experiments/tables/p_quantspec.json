@@ -4,10 +4,10 @@
    "id": "b200-32b",
    "setup": "B200 \u00b7 Qwen3-32B",
    "quantspec_x": 1.51,
-   "ours_x": 3.49,
-   "ours_tok_s": 325.5,
-   "ours_vs_quantspec": 2.31,
-   "run": "hier32_a16_k64_m0.5, qs32_g4"
+   "ours_x": 3.6,
+   "ours_tok_s": 335.9,
+   "ours_vs_quantspec": 2.38,
+   "run": "hier32_mix_notdown_k64, qs32_g4"
   },
   {
    "id": "h200-32b",

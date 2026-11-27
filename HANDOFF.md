@@ -23,19 +23,23 @@ Two acceptance rules are used throughout:
 
 All speed numbers are on math and code prompts (GSM8K and HumanEval), batch size 1,
 greedy decoding, unless a row says otherwise. "vs DFlash" compares speedups over the
-plain BF16 run measured in each job.
+plain BF16 run measured in each job. **Unless a row says "held-out", it was measured on
+the 31 calibration prompts, which favours the hierarchy (rule 4 below); treat those as
+upper bounds.**
 
 | Setup | Rule | Hierarchy vs DFlash | Status |
 | --- | --- | --- | --- |
-| L40S, Qwen3-8B, two servers | exact | 1.10x | solid (same job) |
-| L40S, Qwen3-8B, one server | exact | 1.21x to 1.31x | **provisional**: compared across machines through BF16; confirm with runs `calL_pair`, `evalL_pair` |
-| L40S, Qwen3-8B | relaxed | 1.34x against relaxed DFlash | solid enough; 31 prompts |
-| B200, Qwen3-32B | exact | 0.85x | a loss |
-| B200, Qwen3-32B | relaxed | 1.08x against relaxed DFlash (1.18x on GSM8K, 0.89x on HumanEval) | solid |
-| H200 32B; H100, A100, H200, B200 8B | exact | 0.52x to 0.84x | losses |
-| A10G and L40S, Qwen3-4B | exact | 0.92x, 0.91x | losses |
-| Chat, summarization, QA, retrieval, long-form | exact | about 0.5x (translation on the L40S: 1.18x) | losses |
-| Natural-language sets, L40S | relaxed | chat 1.17x, translation 1.27x, QA 1.09x, others about 1 or below | **weak**: 15 prompts, one repetition; rerun `r40L_*` in flight |
+| L40S, Qwen3-8B, one server | exact | **1.09x** on 255 held-out prompts (95% interval 1.05x to 1.12x) | solid: both methods in one job (`evalL_pair`). On the 31 calibration prompts the same comparison gives 1.31x. |
+| L40S, Qwen3-8B, one server, replica quantized on 276 other prompts | exact | **1.14x** on 255 held-out prompts (1.11x to 1.16x) | solid: both methods in one job (`evalL_pair_q276`). GSM8K 1.18x, HumanEval 1.01x. The replica is `qwen3_8b-replica-nvfp4-a16-q276`. |
+| L40S, Qwen3-8B, two servers | exact | 0.90x on 245 held-out prompts (0.86x to 0.94x) | a loss (`evalL_main2`, cut short); it was 1.10x on the calibration prompts. Only the one-server engine wins held-out. |
+| L40S, Qwen3-8B, one server | relaxed | **1.32x** relaxed DFlash on 255 held-out prompts (1.28x to 1.35x) | solid; separate jobs, each over its own BF16. GSM8K accuracy equals BF16's (117 of 127); relaxed DFlash gets 116. |
+| B200, Qwen3-32B, two servers | relaxed | 1.02x relaxed DFlash on 255 held-out prompts (0.96x to 1.08x) | parity. GSM8K 1.15x, HumanEval 0.79x. Accuracy 118 of 127 (= BF16) against 115 for relaxed DFlash. |
+| B200, Qwen3-32B | exact | 0.78x (one server), 0.53x to 0.62x (two servers), held-out | a loss |
+| H200 32B; H100, A100, H200, B200 8B | exact | 0.52x to 0.84x, calibration prompts only | losses |
+| A10G and L40S, Qwen3-4B | exact | 0.92x, 0.91x, calibration prompts only | losses |
+| L4, Qwen3-4B, two servers | exact | 0.97x, calibration prompts only | level; relaxed is 4.58x BF16 against 3.74x for exact DFlash (relaxed DFlash was not run there) |
+| Chat, summarization, QA, retrieval | exact | 0.59x to 0.72x on the L40S with 40 prompts per set (translation 0.97x); about 0.5x at 32B | losses |
+| Natural-language sets, L40S | relaxed | chat 1.15x (1.03x to 1.31x), translation 1.18x (1.10x to 1.27x); summarization 0.97x, QA 0.90x, retrieval 0.88x | 40 prompts per set (`r40L_*`), two servers, self-sizing buffer; no accuracy score for these sets |
 
 What holds everywhere:
 
@@ -69,6 +73,10 @@ Three rules were learned the hard way. `tools/summarize.py` applies all of them.
    cold start even after a warm-up pass (plain BF16 on the L40S, A10G and A100 runs it 4
    to 11 times slower). One such request once made a whole run look 30% slower.
 3. **Relaxed is compared with relaxed.** The plugin has a relaxed mode for DFlash itself.
+4. **Quote held-out prompts.** The replica is quantized on BF16's own outputs for the
+   calibration prompts, so BF16 agrees with it more often there. The same job gives
+   1.31x DFlash on the calibration prompts and 1.09x on 255 held-out ones.
+   `tools/summarize.py` builds `experiments/tables/heldout.json` from the `eval*` runs.
 
 Do not fit "fixed cost plus cost per token" across GSM8K and HumanEval together. The two
 have different acceptance rates and lengths, and the fit invents a start-up cost. An
@@ -142,7 +150,7 @@ Set these in a study's `[sglang.extra_env]` (see `experiments/studies/study.hc.l
 | `TINYML_HIER_MODE` | `hier` (the hierarchy), `relaxed` (relaxed DFlash baseline), `passthrough`, `build` |
 | `TINYML_HIER_TARGET` | The BF16 checkpoint to verify with |
 | `TINYML_HIER_BUFFER` | Buffer size K; the BF16 pass covers K + 1 positions |
-| `TINYML_HIER_DELTA` | Acceptance threshold; 0 is exact |
+| `TINYML_HIER_DELTA` | Acceptance threshold; 0 is exact. In `hier` mode with a threshold above 0, a server that runs DFlash straight onto the BF16 target gets the same relaxed test, so one job measures the relaxed hierarchy and relaxed DFlash. |
 | `TINYML_HIER_MARGIN` | Verify early when the replica's top-two logit gap is below this |
 | `TINYML_HIER_TIMING` | `1` logs time per phase (slows the run; diagnosis only) |
 
@@ -150,39 +158,78 @@ The inner server also needs `--disable-overlap-schedule` and a `--context-length
 the study's `max_seq_len`. A server whose own model is the BF16 target is left as stock
 DFlash, so one job can measure DFlash and the hierarchy on the same machine.
 
-## Jobs in flight at handoff
+## Jobs in flight
 
-These were running on Modal when this was written. They finish on their own and write to
-`runs/NAME` on the Volume. `tools/status.sh` lists what is still running and how to stop
-it; `tools/sync.sh NAME` downloads a finished one.
+Launched on 2026-11-27 with `tools/launch.sh`; each measures plain BF16, DFlash and the
+one-server hierarchy on the 256 held-out prompts in one job. `tools/status.sh` lists what
+is still running; `tools/sync.sh NAME` downloads a finished run and its console log.
 
 | Run | GPU | Question it answers |
 | --- | --- | --- |
-| `calL_pair`, `evalL_pair` | L40S | DFlash and the one-server hierarchy on the same machine (31 and 255 prompts). Confirms or corrects the 1.21x to 1.31x. |
-| `evalL_main`, `evalL_relaxed` | L40S | The headline comparison on 256 held-out prompts: BF16, DFlash, relaxed DFlash, QuantSpec-style, two-server hierarchy exact and relaxed. |
-| `evalL_one`, `evalL_one_relaxed` | L40S | One-server hierarchy on the same 256 prompts, exact and relaxed, with BF16. |
-| `r40L_direct`, `r40L_relaxed`, `r40L_hier`, `r40L_adapt` | L40S | Natural-language sets with 40 prompts each and a warm-up pass. Decides whether the relaxed wins on chat, translation and QA are real. |
-| `adaptL_cal3`, `adaptL_regime` | L40S | The self-sizing buffer against a fixed one. |
-| `l4_4b_hier` | L4 | Qwen3-4B on the smallest GPU. |
-| `hier32_a16_k64_timing2` | B200 | Phase timing of the one-server engine at 32B. |
-| `gemm_bench/b200_graph.json` | B200 | Whether the 4-bit matmul kernels are limited by memory bandwidth. |
+| `evalL_relaxed_pair` | L40S | The relaxed comparison (delta 1.0) in one job, with the replica quantized on 276 other prompts. The 1.32x above comes from separate jobs and the older replica. |
+| `eval4_l4`, `eval4_a10` | L4, A10G | Qwen3-4B through the one-server engine. The two-server engine is at 0.97x and 0.92x there on calibration prompts. |
+
+Two earlier runs were cut short when the Modal workspace reached its spend limit (since
+raised). Their rows are on the Volume and in `.results/part/`:
+
+| Run | GPU | What is missing |
+| --- | --- | --- |
+| `evalL_main2` | L40S | 256 held-out prompts. BF16, DFlash and 246 prompts of the exact two-server hierarchy are done; the relaxed two-server hierarchy and the QuantSpec-style scheme were not reached. |
+| `r40L_hier2` | L40S | Natural-language sets with fixed buffers. BF16 and the exact hierarchy with buffer 32 are done; the other buffers and the relaxed rule were not reached. `r40L_adapt` (self-sizing buffer) is complete and is what the tables use. |
+
+## Why the L40S wins and the B200 does not
+
+The hierarchy gains only when a draft round checked by the replica is much cheaper than
+one checked by BF16 (`experiments/tables/why.json`, exact check, weight-only replica):
+
+| | L40S, Qwen3-8B | B200, Qwen3-32B |
+| --- | --- | --- |
+| Draft round checked by BF16 | 27.9 ms | 13.8 ms |
+| Draft round checked by the replica | 12.9 ms | 9.4 ms |
+| Saved per round | 15.0 ms | 4.4 ms |
+
+On the L40S reading weights is nearly the whole step, so 4x smaller weights cut a round
+by more than half. The B200 reads weights about 7x faster, so the parts that do not
+shrink (the drafter, attention, per-round overhead) dominate, and its weight-only kernel
+is slow on one layer (item 4 below). The hierarchy then pays one wide BF16 pass per
+buffer (14.9 ms at 32B) for about four rounds of saving, which cancels out.
+
+Even on the L40S the ceiling is low. Per token, DFlash costs 4.7 ms; the hierarchy's
+replica rounds cost 2.6 ms and its BF16 buffer check 0.7 ms, so 1.43x DFlash if BF16
+never rejected a token. Measured is 1.10x (two servers, calibration prompts): one
+rejection discards the rest of the buffer, and on held-out prompts 21% of the tokens the
+replica approved are thrown away (34.1 enter each check, 26.9 are kept). The relaxed
+check recovers most of that, which is why it is the hierarchy's best setting.
+
+Across the ten GPU and model combinations measured, the dividing line is memory type.
+Run alone, the replica is 2.3x to 2.6x faster than BF16 on GDDR cards (L4, A10G, L40S)
+and 1.0x to 2.0x on HBM cards (A100, H100, H200, B200). Expect the hierarchy to work on
+a GDDR-memory GPU running the largest model that fits beside its replica; a quick test
+on a new GPU is to time BF16 and the replica alone and look for a ratio near 2.5x.
 
 ## What to do next
 
 In rough order of value:
 
-1. **Confirm the L40S one-server result** on the same machine (`calL_pair`,
-   `evalL_pair`). If it holds, the exact-check headline moves from 1.10x to about 1.2x
-   to 1.3x and the results page should be updated.
-2. **Put the 256-prompt L40S numbers into Table 1** once `evalL_*` finish; the current
-   table rests on 31 prompts with one repetition.
-3. **Decide the chat claim** from `r40L_*`. With an exact check chat is a loss
-   everywhere; with a relaxed check it may be a small win on the L40S.
-4. **Read the kernel benchmark.** If the 4-bit kernels read weights well below BF16's
-   5.7 TB/s inside a CUDA graph, a faster skinny matmul for the replica is the largest
-   remaining lever on the B200 (see entry "Are the 4-bit matmul kernels limited by
-   memory bandwidth?" in the log). Tree attention was discussed and deliberately not
-   started.
+1. **Quantize the replica on more prompts.** Going from 32 calibration sequences to 276
+   other prompts raised the held-out exact-check lead on the L40S from 1.09x to 1.14x
+   (`tools/build_quantcal.py`, manifest `quantcal`). Not yet tried: more prompts still,
+   prompts closer to the test mix (HumanEval gains nothing: 1.01x), the same for the
+   32B replica, and the relaxed rule with the new replica.
+2. **Keep the buffer after a rejection.** One BF16 rejection discards the rest of the
+   buffer, which is the gap between 1.14x and the 1.44x ceiling on the L40S. The idea:
+   where the replica is unsure, also carry its second choice as a branch, so that BF16
+   can switch branch instead of discarding. Not built yet.
+3. **Finish the two runs cut short** (table above) if the QuantSpec-style scheme and the
+   two-server relaxed hierarchy are wanted on held-out prompts.
+4. **Make the weight-only replica as fast as the other one on the B200.** The kernel
+   benchmark (`experiments/tables/gemm_bench_b200.json`) shows the 4-bit-activation
+   matmul already reads weights at memory speed (6 TB/s), while the weight-only matmul
+   drops to 1.7 TB/s on the tall MLP down projection. Two things were tried and did not
+   pay: a mixed replica that quantizes activations only into that layer (agreement
+   98.65%, 0.86x to 0.88x DFlash) and re-laying the weight out (1.25x at 16 rows). What
+   is left is a kernel change that splits the work along the input width. Tree attention
+   was discussed and deliberately not started.
 5. **Remove the per-round wait in the one-server fill loop.** It returns to Python after
    every replica round (10.4 ms a round against about 9.2 ms in stock DFlash at 32B).
 6. **A second model family.** A DFlash drafter exists for Llama-3.1-8B, but the base
@@ -192,8 +239,17 @@ In rough order of value:
 
 ## Pitfalls
 
-- **Orphaned Modal jobs.** Killing a local `modal run` does not stop the job. Use
-  `tools/status.sh`, then `uv run --locked modal app stop -y APP_ID`.
+- **Jobs and the local client.** `tools/launch.sh` launches detached, so a job keeps
+  running on Modal if this machine sleeps or loses its connection (before that, a
+  connection drop stopped every in-flight job). The local log stops at a disconnect;
+  `tools/sync.sh NAME` fetches the complete one from `logs/NAME.log` on the Volume.
+  Killing the local script does not stop the job: use `tools/status.sh`, then
+  `uv run --locked modal app stop -y APP_ID`.
+- **Spend limit.** A Modal workspace that reaches its spend limit stops every running
+  container at once and refuses new jobs with "Workspace has exceeded its spend limit".
+  This happened on 2026-11-27 and cut two runs short; the limit was raised afterwards.
+- **Preemption.** Modal restarts a preempted container with the same input; an unfinished
+  output folder is then renamed to `NAME.interrupted-N` so the run can start again.
 - **A server that fails to start** is reported once per trial, not per prompt. Read the
   traceback in `.results/logs/NAME.log`.
 - **Memory.** A 48 GB card holds the 8B models only. On the B200, Qwen3-32B needs

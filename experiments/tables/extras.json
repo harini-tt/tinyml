@@ -3,6 +3,7 @@
   {
    "id": "b200-8b.two_servers_w4a4_k32",
    "tok_s": 491.3,
+   "x_bf16": 1.55,
    "run": "hier_bf16head_cal2"
   }
  ],

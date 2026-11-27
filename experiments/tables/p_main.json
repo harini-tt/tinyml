@@ -1,40 +1,49 @@
 {
  "rows": [
   {
-   "id": "l40s-8b.hier_exact",
+   "id": "l40s-8b.exact.one-q276",
    "setup": "L40S \u00b7 Qwen3-8B",
    "check": "Exact",
-   "quantspec_x": 1.93,
-   "dflash_x": 4.01,
-   "ours_x": 5.24,
-   "ours_tok_s": 242.9,
-   "ours_vs_dflash": 1.31,
-   "settings": "weight-only replica (Marlin), buffer 48, BF16 drafter, block 16",
-   "run": "hierL_k48_ref, l40s_8b"
+   "held_out": true,
+   "prompts": "255 held-out",
+   "ours_vs_dflash": 1.14,
+   "low": 1.11,
+   "high": 1.16,
+   "ours_tok_s": 214.7,
+   "gsm8k": 1.18,
+   "humaneval": 1.01,
+   "settings": "one server, replica quantized on 276 other prompts",
+   "run": "evalL_pair_q276"
   },
   {
-   "id": "l40s-8b.hier_relaxed",
+   "id": "l40s-8b.relaxed.one",
    "setup": "L40S \u00b7 Qwen3-8B",
    "check": "Relaxed, delta 1.0",
-   "quantspec_x": null,
-   "dflash_x": 4.23,
-   "ours_x": 5.68,
-   "ours_tok_s": 297.3,
-   "ours_vs_dflash": 1.34,
-   "settings": "weight-only replica (Marlin), BF16 drafter, block 16, buffer 64, delta 1",
-   "run": "l40s_8b, relaxedL_d1.0b"
+   "held_out": true,
+   "prompts": "255 held-out",
+   "ours_vs_dflash": 1.32,
+   "low": 1.28,
+   "high": 1.35,
+   "ours_tok_s": 273.1,
+   "gsm8k": 1.39,
+   "humaneval": 1.14,
+   "settings": "one server",
+   "run": "evalL_one_relaxed, evalL_relaxed2"
   },
   {
-   "id": "b200-32b.hier_relaxed",
+   "id": "b200-32b.relaxed.two",
    "setup": "B200 \u00b7 Qwen3-32B",
    "check": "Relaxed, delta 1.0",
-   "quantspec_x": null,
-   "dflash_x": 4.34,
-   "ours_x": 4.67,
-   "ours_tok_s": 430.8,
-   "ours_vs_dflash": 1.08,
-   "settings": "4-bit-activation replica, BF16 drafter, block 16, buffer 128, delta 1",
-   "run": "hc2_bigcap, relaxed32_d1.0"
+   "held_out": true,
+   "prompts": "255 held-out",
+   "ours_vs_dflash": 1.02,
+   "low": 0.96,
+   "high": 1.08,
+   "ours_tok_s": 425.7,
+   "gsm8k": 1.15,
+   "humaneval": 0.79,
+   "settings": "two servers",
+   "run": "eval32_hier, eval32_relaxed"
   }
  ],
  "meta": [
