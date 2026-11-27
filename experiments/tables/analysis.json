@@ -1,0 +1,1012 @@
+{
+ "buffer_acceptance": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Exact",
+   "prompts": "31 calibration",
+   "buffer": 64,
+   "sent_per_check": 52.1,
+   "kept_per_check": 38.8,
+   "kept_pct": 74.5,
+   "checks_with_rejection_pct": 34.3,
+   "tokens_per_rejection": 113,
+   "run": "l40s_8b"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Exact",
+   "prompts": "245 held-out",
+   "buffer": 64,
+   "sent_per_check": 55.0,
+   "kept_per_check": 33.4,
+   "kept_pct": 60.7,
+   "checks_with_rejection_pct": 53.1,
+   "tokens_per_rejection": 63,
+   "run": "evalL_main2"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, natural language",
+   "check": "Exact",
+   "prompts": "199 unseen",
+   "buffer": 64,
+   "sent_per_check": 17.6,
+   "kept_per_check": 9.6,
+   "kept_pct": 54.2,
+   "checks_with_rejection_pct": 67.8,
+   "tokens_per_rejection": 14,
+   "run": "r40L_adapt"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, natural language",
+   "check": "Relaxed, delta 1.0",
+   "prompts": "199 unseen",
+   "buffer": 64,
+   "sent_per_check": 33.6,
+   "kept_per_check": 24.5,
+   "kept_pct": 73.0,
+   "checks_with_rejection_pct": 40.7,
+   "tokens_per_rejection": 60,
+   "run": "r40L_adapt"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, weight-only replica",
+   "check": "Exact",
+   "prompts": "255 held-out",
+   "buffer": 96,
+   "sent_per_check": 73.6,
+   "kept_per_check": 37.1,
+   "kept_pct": 50.4,
+   "checks_with_rejection_pct": 61.7,
+   "tokens_per_rejection": 60,
+   "run": "eval32_a16"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, 4-bit-activation replica",
+   "check": "Exact",
+   "prompts": "255 held-out",
+   "buffer": 64,
+   "sent_per_check": 54.0,
+   "kept_per_check": 25.2,
+   "kept_pct": 46.7,
+   "checks_with_rejection_pct": 67.0,
+   "tokens_per_rejection": 38,
+   "run": "eval32_hier"
+  }
+ ],
+ "rounds": [
+  {
+   "setup": "L4 \u00b7 Qwen3-4B",
+   "bf16_step_ms": 33.3,
+   "bf16_round_ms": 48.8,
+   "bf16_round_tokens": 5.5,
+   "replica_round_ms": 27.4,
+   "replica_round_tokens": 5.4,
+   "check_ms": 62.8,
+   "check_tokens": 49.2,
+   "run": "l4_4b_direct, l4_4b_hier2",
+   "dflash_ms_token": 8.87,
+   "ideal_ms_token": 6.35,
+   "ceiling_x": 1.4,
+   "measured_x": 0.97
+  },
+  {
+   "setup": "A10G \u00b7 Qwen3-4B",
+   "bf16_step_ms": 19.1,
+   "bf16_round_ms": 28.5,
+   "bf16_round_tokens": 5.5,
+   "replica_round_ms": 15.6,
+   "replica_round_tokens": 5.3,
+   "check_ms": 38.5,
+   "check_tokens": 50.5,
+   "run": "a10_4b_direct, a10_4b_hier",
+   "dflash_ms_token": 5.18,
+   "ideal_ms_token": 3.71,
+   "ceiling_x": 1.4,
+   "measured_x": 0.93
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "bf16_step_ms": 19.1,
+   "bf16_round_ms": 27.9,
+   "bf16_round_tokens": 5.9,
+   "replica_round_ms": 14.8,
+   "replica_round_tokens": 5.6,
+   "check_ms": 34.8,
+   "check_tokens": 52.1,
+   "run": "l40s_8b",
+   "dflash_ms_token": 4.73,
+   "ideal_ms_token": 3.31,
+   "ceiling_x": 1.43,
+   "measured_x": 1.09
+  },
+  {
+   "setup": "A100 \u00b7 Qwen3-8B",
+   "bf16_step_ms": 11.3,
+   "bf16_round_ms": 16.6,
+   "bf16_round_tokens": 5.9,
+   "replica_round_ms": 12.8,
+   "replica_round_tokens": 5.6,
+   "check_ms": 26.3,
+   "check_tokens": 52.2,
+   "run": "a100_8b",
+   "dflash_ms_token": 2.81,
+   "ideal_ms_token": 2.79,
+   "ceiling_x": 1.01,
+   "measured_x": 0.73
+  },
+  {
+   "setup": "H100 \u00b7 Qwen3-8B",
+   "bf16_step_ms": 6.5,
+   "bf16_round_ms": 9.1,
+   "bf16_round_tokens": 5.9,
+   "replica_round_ms": 6.8,
+   "replica_round_tokens": 5.7,
+   "check_ms": 15.1,
+   "check_tokens": 52.1,
+   "run": "h100_8b",
+   "dflash_ms_token": 1.54,
+   "ideal_ms_token": 1.48,
+   "ceiling_x": 1.04,
+   "measured_x": 0.77
+  },
+  {
+   "setup": "H200 \u00b7 Qwen3-32B",
+   "bf16_step_ms": 17.7,
+   "bf16_round_ms": 21.7,
+   "bf16_round_tokens": 5.0,
+   "replica_round_ms": 15.2,
+   "replica_round_tokens": 4.9,
+   "check_ms": 39.0,
+   "check_tokens": 69.5,
+   "run": "h200_direct, h200_hier",
+   "dflash_ms_token": 4.34,
+   "ideal_ms_token": 3.66,
+   "ceiling_x": 1.18,
+   "measured_x": 0.81
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "bf16_step_ms": 10.7,
+   "bf16_round_ms": 13.8,
+   "bf16_round_tokens": 5.1,
+   "replica_round_ms": 10.3,
+   "replica_round_tokens": 5.1,
+   "check_ms": 27.0,
+   "check_tokens": 73.1,
+   "run": "direct_32b_cal, hc4_a16_32b",
+   "dflash_ms_token": 2.71,
+   "ideal_ms_token": 2.39,
+   "ceiling_x": 1.13,
+   "measured_x": 0.78
+  }
+ ],
+ "pair_by_dataset": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 32 sequences",
+   "dataset": "GSM8K",
+   "prompts": 127,
+   "answer_tokens": 234,
+   "ratio": 1.11,
+   "faster_pct": 80.3,
+   "median_ratio": 1.14,
+   "same_output_pct": 51.2,
+   "run": "evalL_pair"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 32 sequences",
+   "dataset": "HumanEval",
+   "prompts": 128,
+   "answer_tokens": 67,
+   "ratio": 1.02,
+   "faster_pct": 64.1,
+   "median_ratio": 1.16,
+   "same_output_pct": 90.6,
+   "run": "evalL_pair"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 276 prompts",
+   "dataset": "GSM8K",
+   "prompts": 127,
+   "answer_tokens": 234,
+   "ratio": 1.18,
+   "faster_pct": 89.8,
+   "median_ratio": 1.19,
+   "same_output_pct": 51.2,
+   "run": "evalL_pair_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 276 prompts",
+   "dataset": "HumanEval",
+   "prompts": 128,
+   "answer_tokens": 67,
+   "ratio": 1.01,
+   "faster_pct": 60.2,
+   "median_ratio": 1.14,
+   "same_output_pct": 90.6,
+   "run": "evalL_pair_q276"
+  }
+ ],
+ "pair_by_length": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 32 sequences",
+   "answer_tokens": "0 to 63",
+   "prompts": 86,
+   "ratio": 1.07,
+   "run": "evalL_pair"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 32 sequences",
+   "answer_tokens": "64 to 127",
+   "prompts": 51,
+   "ratio": 1.06,
+   "run": "evalL_pair"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 32 sequences",
+   "answer_tokens": "128 to 255",
+   "prompts": 70,
+   "ratio": 1.12,
+   "run": "evalL_pair"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 32 sequences",
+   "answer_tokens": "256 or more",
+   "prompts": 48,
+   "ratio": 1.07,
+   "run": "evalL_pair"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 276 prompts",
+   "answer_tokens": "0 to 63",
+   "prompts": 86,
+   "ratio": 1.06,
+   "run": "evalL_pair_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 276 prompts",
+   "answer_tokens": "64 to 127",
+   "prompts": 51,
+   "ratio": 1.08,
+   "run": "evalL_pair_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 276 prompts",
+   "answer_tokens": "128 to 255",
+   "prompts": 70,
+   "ratio": 1.18,
+   "run": "evalL_pair_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, replica quantized on 276 prompts",
+   "answer_tokens": "256 or more",
+   "prompts": 48,
+   "ratio": 1.14,
+   "run": "evalL_pair_q276"
+  }
+ ],
+ "tail_reuse": [
+  {
+   "setup": "Qwen3-8B, math and code",
+   "divergences": 17,
+   "one_token_pct": 23.5,
+   "five_tokens_pct": 17.6,
+   "mean_tokens": 4,
+   "run": "mix8_a16"
+  },
+  {
+   "setup": "Qwen3-8B, natural language",
+   "divergences": 79,
+   "one_token_pct": 15.2,
+   "five_tokens_pct": 8.9,
+   "mean_tokens": 1.0,
+   "run": "regimeL_replica"
+  },
+  {
+   "setup": "Qwen3-32B, math and code",
+   "divergences": 23,
+   "one_token_pct": 13.0,
+   "five_tokens_pct": 13.0,
+   "mean_tokens": 1.7,
+   "run": "replica_baselines_32b_cal"
+  },
+  {
+   "setup": "Qwen3-32B, natural language",
+   "divergences": 82,
+   "one_token_pct": 12.2,
+   "five_tokens_pct": 7.3,
+   "mean_tokens": 1.1,
+   "run": "regime32_replica"
+  }
+ ],
+ "trace_replay": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "threshold": 0.0,
+   "buffers": 948,
+   "buffer": 51.9,
+   "kept_mean": 36.8,
+   "kept_pct": 70.9,
+   "whole_pct": 53.2,
+   "measured": "yes",
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "threshold": 0.25,
+   "buffers": 948,
+   "buffer": 51.9,
+   "kept_mean": 42.1,
+   "kept_pct": 81.1,
+   "whole_pct": 69.7,
+   "measured": "replay",
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "threshold": 0.5,
+   "buffers": 948,
+   "buffer": 51.9,
+   "kept_mean": 45.5,
+   "kept_pct": 87.7,
+   "whole_pct": 80.5,
+   "measured": "replay",
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "threshold": 1.0,
+   "buffers": 948,
+   "buffer": 51.9,
+   "kept_mean": 47.9,
+   "kept_pct": 92.3,
+   "whole_pct": 87.8,
+   "measured": "replay",
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "threshold": 2.0,
+   "buffers": 948,
+   "buffer": 51.9,
+   "kept_mean": 49.4,
+   "kept_pct": 95.1,
+   "whole_pct": 92.3,
+   "measured": "replay",
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, relaxed delta 1.0",
+   "threshold": 1.0,
+   "buffers": 684,
+   "buffer": 52.7,
+   "kept_mean": 48.7,
+   "kept_pct": 92.3,
+   "whole_pct": 87.7,
+   "measured": "yes",
+   "trace": "traceL_q276_d1"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, relaxed delta 1.0",
+   "threshold": 2.0,
+   "buffers": 684,
+   "buffer": 52.7,
+   "kept_mean": 49.7,
+   "kept_pct": 94.4,
+   "whole_pct": 91.2,
+   "measured": "replay",
+   "trace": "traceL_q276_d1"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "threshold": 0.0,
+   "buffers": 926,
+   "buffer": 51.5,
+   "kept_mean": 35.1,
+   "kept_pct": 68.1,
+   "whole_pct": 50.1,
+   "measured": "yes",
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "threshold": 0.25,
+   "buffers": 926,
+   "buffer": 51.5,
+   "kept_mean": 43.2,
+   "kept_pct": 83.8,
+   "whole_pct": 73.4,
+   "measured": "replay",
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "threshold": 0.5,
+   "buffers": 926,
+   "buffer": 51.5,
+   "kept_mean": 46.4,
+   "kept_pct": 90.0,
+   "whole_pct": 84.2,
+   "measured": "replay",
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "threshold": 1.0,
+   "buffers": 926,
+   "buffer": 51.5,
+   "kept_mean": 48.6,
+   "kept_pct": 94.4,
+   "whole_pct": 90.6,
+   "measured": "replay",
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "threshold": 2.0,
+   "buffers": 926,
+   "buffer": 51.5,
+   "kept_mean": 50.0,
+   "kept_pct": 97.1,
+   "whole_pct": 95.5,
+   "measured": "replay",
+   "trace": "trace32b"
+  }
+ ],
+ "trace_positions": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "positions": "1 to 8",
+   "rejections": 136,
+   "share_pct": 30.6,
+   "per_token_pct": 1.94,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "positions": "9 to 16",
+   "rejections": 84,
+   "share_pct": 18.9,
+   "per_token_pct": 1.36,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "positions": "17 to 32",
+   "rejections": 138,
+   "share_pct": 31.1,
+   "per_token_pct": 1.31,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "positions": "33 to 48",
+   "rejections": 72,
+   "share_pct": 16.2,
+   "per_token_pct": 0.83,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "positions": "49 to 64",
+   "rejections": 14,
+   "share_pct": 3.2,
+   "per_token_pct": 0.48,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "positions": "1 to 8",
+   "rejections": 160,
+   "share_pct": 34.6,
+   "per_token_pct": 2.38,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "positions": "9 to 16",
+   "rejections": 92,
+   "share_pct": 19.9,
+   "per_token_pct": 1.59,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "positions": "17 to 32",
+   "rejections": 118,
+   "share_pct": 25.5,
+   "per_token_pct": 1.2,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "positions": "33 to 48",
+   "rejections": 74,
+   "share_pct": 16.0,
+   "per_token_pct": 0.91,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "positions": "49 to 64",
+   "rejections": 18,
+   "share_pct": 3.9,
+   "per_token_pct": 0.73,
+   "trace": "trace32b"
+  }
+ ],
+ "trace_gaps": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "replica_gap": "under 0.25",
+   "tokens_pct": 1.0,
+   "rejected_pct": 32.7,
+   "share_of_rejections_pct": 30.6,
+   "second_choice_pct": 93.4,
+   "discarded_per_rejection": 31.2,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "replica_gap": "0.25 to 0.5",
+   "tokens_pct": 1.6,
+   "rejected_pct": 19.1,
+   "share_of_rejections_pct": 29.2,
+   "second_choice_pct": 91.6,
+   "discarded_per_rejection": 29.7,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "replica_gap": "0.5 to 1",
+   "tokens_pct": 3.1,
+   "rejected_pct": 6.7,
+   "share_of_rejections_pct": 19.6,
+   "second_choice_pct": 86.4,
+   "discarded_per_rejection": 27.9,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "replica_gap": "1 to 2",
+   "tokens_pct": 5.8,
+   "rejected_pct": 2.1,
+   "share_of_rejections_pct": 11.6,
+   "second_choice_pct": 86.5,
+   "discarded_per_rejection": 36.8,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "replica_gap": "2 to 4",
+   "tokens_pct": 8.6,
+   "rejected_pct": 0.8,
+   "share_of_rejections_pct": 6.5,
+   "second_choice_pct": 89.7,
+   "discarded_per_rejection": 34.1,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "replica_gap": "4 or more",
+   "tokens_pct": 79.9,
+   "rejected_pct": 0.0,
+   "share_of_rejections_pct": 2.5,
+   "second_choice_pct": 72.7,
+   "discarded_per_rejection": 31.0,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "replica_gap": "under 0.25",
+   "tokens_pct": 1.4,
+   "rejected_pct": 33.1,
+   "share_of_rejections_pct": 39.0,
+   "second_choice_pct": 98.3,
+   "discarded_per_rejection": 31.9,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "replica_gap": "0.25 to 0.5",
+   "tokens_pct": 2.2,
+   "rejected_pct": 14.5,
+   "share_of_rejections_pct": 27.3,
+   "second_choice_pct": 88.9,
+   "discarded_per_rejection": 32.2,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "replica_gap": "0.5 to 1",
+   "tokens_pct": 4.2,
+   "rejected_pct": 5.5,
+   "share_of_rejections_pct": 19.7,
+   "second_choice_pct": 87.9,
+   "discarded_per_rejection": 33.4,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "replica_gap": "1 to 2",
+   "tokens_pct": 7.1,
+   "rejected_pct": 1.5,
+   "share_of_rejections_pct": 9.3,
+   "second_choice_pct": 83.7,
+   "discarded_per_rejection": 28.9,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "replica_gap": "2 to 4",
+   "tokens_pct": 9.9,
+   "rejected_pct": 0.4,
+   "share_of_rejections_pct": 3.2,
+   "second_choice_pct": 93.3,
+   "discarded_per_rejection": 32.4,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "replica_gap": "4 or more",
+   "tokens_pct": 75.3,
+   "rejected_pct": 0.0,
+   "share_of_rejections_pct": 1.5,
+   "second_choice_pct": 57.1,
+   "discarded_per_rejection": 28.7,
+   "trace": "trace32b"
+  }
+ ],
+ "trace_bf16_gaps": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "bf16_gap": "0.25 or less",
+   "rejections_pct": 42.4,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "bf16_gap": "0.25 to 0.5",
+   "rejections_pct": 23.0,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "bf16_gap": "0.5 to 1",
+   "rejections_pct": 15.8,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "bf16_gap": "1 to 2",
+   "rejections_pct": 8.0,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "bf16_gap": "2 to 4",
+   "rejections_pct": 7.1,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "bf16_gap": "4 or more",
+   "rejections_pct": 3.6,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "bf16_gap": "0.25 or less",
+   "rejections_pct": 55.2,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "bf16_gap": "0.25 to 0.5",
+   "rejections_pct": 17.7,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "bf16_gap": "0.5 to 1",
+   "rejections_pct": 11.5,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "bf16_gap": "1 to 2",
+   "rejections_pct": 8.0,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "bf16_gap": "2 to 4",
+   "rejections_pct": 4.8,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "bf16_gap": "4 or more",
+   "rejections_pct": 2.8,
+   "trace": "trace32b"
+  }
+ ],
+ "trace_rounds": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "rounds": 9766,
+   "mean": 5.8,
+   "one_token_pct": 14.4,
+   "full_block_pct": 7.1,
+   "rounds_per_check": 8.1,
+   "sent_per_check": 46.4,
+   "committed_per_check": 32.3,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, relaxed delta 1.0",
+   "rounds": 7197,
+   "mean": 6.0,
+   "one_token_pct": 13.5,
+   "full_block_pct": 7.8,
+   "rounds_per_check": 7.6,
+   "sent_per_check": 45.2,
+   "committed_per_check": 42.4,
+   "trace": "traceL_q276_d1"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "rounds": 11105,
+   "mean": 4.9,
+   "one_token_pct": 17.8,
+   "full_block_pct": 2.9,
+   "rounds_per_check": 9.4,
+   "sent_per_check": 45.9,
+   "committed_per_check": 30.6,
+   "trace": "trace32b"
+  }
+ ],
+ "trace_datasets": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "dataset": "GSM8K",
+   "checks": 850,
+   "sent_per_check": 48.3,
+   "kept_pct": 71.4,
+   "checks_with_rejection_pct": 44.2,
+   "tokens_per_rejection": 78,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "dataset": "HumanEval",
+   "checks": 334,
+   "sent_per_check": 41.1,
+   "kept_pct": 60.8,
+   "checks_with_rejection_pct": 43.4,
+   "tokens_per_rejection": 57,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "dataset": "GSM8K",
+   "checks": 868,
+   "sent_per_check": 48.9,
+   "kept_pct": 65.9,
+   "checks_with_rejection_pct": 49.7,
+   "tokens_per_rejection": 65,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "dataset": "HumanEval",
+   "checks": 311,
+   "sent_per_check": 37.7,
+   "kept_pct": 64.6,
+   "checks_with_rejection_pct": 40.5,
+   "tokens_per_rejection": 60,
+   "trace": "trace32b"
+  }
+ ],
+ "trace_schedules": [
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "As run: check at the buffer target",
+   "sent_per_check": 47.6,
+   "committed_per_check": 35.0,
+   "discarded_pct": 26.4,
+   "ms_token": 4.48,
+   "vs_dflash": 1.18,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "Buffer target 17",
+   "sent_per_check": 20.4,
+   "committed_per_check": 18.1,
+   "discarded_pct": 11.3,
+   "ms_token": 4.82,
+   "vs_dflash": 1.1,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "Buffer target 33",
+   "sent_per_check": 34.1,
+   "committed_per_check": 27.5,
+   "discarded_pct": 19.3,
+   "ms_token": 4.45,
+   "vs_dflash": 1.19,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "Buffer target 97",
+   "sent_per_check": 83.3,
+   "committed_per_check": 48.0,
+   "discarded_pct": 42.4,
+   "ms_token": 5.19,
+   "vs_dflash": 1.02,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "Also check after a token with replica gap under 0.5",
+   "sent_per_check": 26.5,
+   "committed_per_check": 23.5,
+   "discarded_pct": 11.2,
+   "ms_token": 4.37,
+   "vs_dflash": 1.21,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "The same, once the buffer holds 16",
+   "sent_per_check": 31.5,
+   "committed_per_check": 26.9,
+   "discarded_pct": 14.5,
+   "ms_token": 4.3,
+   "vs_dflash": 1.23,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "The same with gap under 0.25, once the buffer holds 16",
+   "sent_per_check": 39.1,
+   "committed_per_check": 31.2,
+   "discarded_pct": 20.0,
+   "ms_token": 4.33,
+   "vs_dflash": 1.22,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "Two-way branch at gap under 0.5, branch drafted for free",
+   "sent_per_check": 46.7,
+   "committed_per_check": 40.1,
+   "discarded_pct": 14.2,
+   "ms_token": 3.86,
+   "vs_dflash": 1.37,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "Two-way branch at gap under 1.0, branch drafted for free",
+   "sent_per_check": 46.4,
+   "committed_per_check": 42.1,
+   "discarded_pct": 9.2,
+   "ms_token": 3.66,
+   "vs_dflash": 1.45,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "L40S \u00b7 Qwen3-8B, math and code, exact",
+   "schedule": "No rejections at all (the ceiling)",
+   "sent_per_check": 46.0,
+   "committed_per_check": 46.0,
+   "discarded_pct": 0.0,
+   "ms_token": 3.33,
+   "vs_dflash": 1.59,
+   "trace": "traceL2_q276"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "As run: check at the buffer target",
+   "sent_per_check": 46.9,
+   "committed_per_check": 33.5,
+   "discarded_pct": 28.7,
+   "ms_token": 3.38,
+   "vs_dflash": 0.79,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "Buffer target 17",
+   "sent_per_check": 19.7,
+   "committed_per_check": 17.4,
+   "discarded_pct": 11.9,
+   "ms_token": 3.23,
+   "vs_dflash": 0.83,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "Buffer target 33",
+   "sent_per_check": 33.3,
+   "committed_per_check": 26.6,
+   "discarded_pct": 20.2,
+   "ms_token": 3.18,
+   "vs_dflash": 0.84,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "Buffer target 97",
+   "sent_per_check": 83.3,
+   "committed_per_check": 45.1,
+   "discarded_pct": 45.8,
+   "ms_token": 4.19,
+   "vs_dflash": 0.64,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "Also check after a token with replica gap under 0.5",
+   "sent_per_check": 22.5,
+   "committed_per_check": 20.1,
+   "discarded_pct": 10.3,
+   "ms_token": 3.07,
+   "vs_dflash": 0.87,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "The same, once the buffer holds 16",
+   "sent_per_check": 28.6,
+   "committed_per_check": 24.4,
+   "discarded_pct": 14.8,
+   "ms_token": 3.07,
+   "vs_dflash": 0.87,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "The same with gap under 0.25, once the buffer holds 16",
+   "sent_per_check": 36.2,
+   "committed_per_check": 29.1,
+   "discarded_pct": 19.6,
+   "ms_token": 3.11,
+   "vs_dflash": 0.86,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "Two-way branch at gap under 0.5, branch drafted for free",
+   "sent_per_check": 45.9,
+   "committed_per_check": 39.8,
+   "discarded_pct": 13.2,
+   "ms_token": 2.78,
+   "vs_dflash": 0.96,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "Two-way branch at gap under 1.0, branch drafted for free",
+   "sent_per_check": 45.7,
+   "committed_per_check": 42.2,
+   "discarded_pct": 7.6,
+   "ms_token": 2.62,
+   "vs_dflash": 1.02,
+   "trace": "trace32b"
+  },
+  {
+   "setup": "B200 \u00b7 Qwen3-32B, math and code, exact",
+   "schedule": "No rejections at all (the ceiling)",
+   "sent_per_check": 45.4,
+   "committed_per_check": 45.4,
+   "discarded_pct": 0.0,
+   "ms_token": 2.42,
+   "vs_dflash": 1.1,
+   "trace": "trace32b"
+  }
+ ]
+}

@@ -531,6 +531,8 @@ HELDOUT = [
     ("l40s-8b.relaxed.one", "L40S · Qwen3-8B", "Relaxed, delta 1.0", "one server",
      ("evalL_one_relaxed", dict(mode="head_to_replica"), "evalL_one_relaxed"),
      ("evalL_relaxed2", dict(mode="direct", block=16), "evalL_relaxed2")),
+    ("a10g-4b.exact.one", "A10G · Qwen3-4B", "Exact", "one server",
+     ("eval4_a10", dict(mode="head_to_replica"), None), ("eval4_a10", dict(mode="direct", block=16), None)),
     ("b200-32b.exact.two-a4", "B200 · Qwen3-32B", "Exact", "two servers, 4-bit-activation replica",
      ("eval32_hier", dict(mode="hierarchical", cap=64, delta=0.0), "eval32_hier"),
      ("eval32_direct", dict(mode="direct", block=16), "eval32_direct")),

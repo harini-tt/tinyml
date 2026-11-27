@@ -80,6 +80,15 @@
    "ours_tok_s": 180.7,
    "ours_vs_quantspec": 1.91,
    "run": "a10_4b_hier, a10_4b_hier"
+  },
+  {
+   "id": "l4-4b",
+   "setup": "L4 \u00b7 Qwen3-4B",
+   "quantspec_x": 1.83,
+   "ours_x": 3.63,
+   "ours_tok_s": 108.9,
+   "ours_vs_quantspec": 1.98,
+   "run": "l4_4b_hier2, l4_4b_hier2"
   }
  ],
  "meta": [
