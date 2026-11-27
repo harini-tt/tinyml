@@ -1,0 +1,122 @@
+{
+ "rows": [
+  {
+   "id": "b200-32b.a4",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "replica": "4-bit activations",
+   "bf16_step_ms": 10.7,
+   "bf16_round_ms": 13.8,
+   "replica_round_ms": 6.8,
+   "round_ratio": 2.02,
+   "agreement_pct": 97.8,
+   "hier_exact_x_dflash": 0.72,
+   "run": "direct_32b_cal, hier_bf16head_32b_cal"
+  },
+  {
+   "id": "b200-32b.a16",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "replica": "weight-only",
+   "bf16_step_ms": 10.7,
+   "bf16_round_ms": 13.8,
+   "replica_round_ms": 9.4,
+   "round_ratio": 1.47,
+   "agreement_pct": 99.2,
+   "hier_exact_x_dflash": 0.79,
+   "run": "direct_32b_cal, hc4_a16_32b"
+  },
+  {
+   "id": "h200-32b.a16",
+   "setup": "H200 \u00b7 Qwen3-32B",
+   "replica": "weight-only (Marlin)",
+   "bf16_step_ms": 17.7,
+   "bf16_round_ms": 21.7,
+   "replica_round_ms": 13.9,
+   "round_ratio": 1.56,
+   "agreement_pct": 99.1,
+   "hier_exact_x_dflash": 0.84,
+   "run": "h200_direct, h200_hier"
+  },
+  {
+   "id": "b200-8b.a4",
+   "setup": "B200 \u00b7 Qwen3-8B",
+   "replica": "4-bit activations",
+   "bf16_step_ms": 3.1,
+   "bf16_round_ms": 4.6,
+   "replica_round_ms": 3.0,
+   "round_ratio": 1.52,
+   "agreement_pct": 97.4,
+   "hier_exact_x_dflash": 0.39,
+   "run": "m8_direct, hier_bf16head_cal2"
+  },
+  {
+   "id": "b200-8b.a16",
+   "setup": "B200 \u00b7 Qwen3-8B",
+   "replica": "weight-only",
+   "bf16_step_ms": 3.1,
+   "bf16_round_ms": 4.6,
+   "replica_round_ms": 3.9,
+   "round_ratio": 1.16,
+   "agreement_pct": 99.1,
+   "hier_exact_x_dflash": 0.52,
+   "run": "m8_direct, mix8_a16"
+  },
+  {
+   "id": "h200-8b.a16",
+   "setup": "H200 \u00b7 Qwen3-8B",
+   "replica": "weight-only (Marlin)",
+   "bf16_step_ms": 4.9,
+   "bf16_round_ms": 7.0,
+   "replica_round_ms": 5.2,
+   "round_ratio": 1.34,
+   "agreement_pct": 99.1,
+   "hier_exact_x_dflash": 0.64,
+   "run": "h200_8b"
+  },
+  {
+   "id": "h100-8b.a16",
+   "setup": "H100 \u00b7 Qwen3-8B",
+   "replica": "weight-only (Marlin)",
+   "bf16_step_ms": 6.5,
+   "bf16_round_ms": 9.1,
+   "replica_round_ms": 5.7,
+   "round_ratio": 1.59,
+   "agreement_pct": 99.0,
+   "hier_exact_x_dflash": 0.78,
+   "run": "h100_8b"
+  },
+  {
+   "id": "a100-8b.a16",
+   "setup": "A100-80GB \u00b7 Qwen3-8B",
+   "replica": "weight-only (Marlin)",
+   "bf16_step_ms": 11.3,
+   "bf16_round_ms": 16.6,
+   "replica_round_ms": 9.7,
+   "round_ratio": 1.72,
+   "agreement_pct": 99.0,
+   "hier_exact_x_dflash": 0.74,
+   "run": "a100_8b"
+  },
+  {
+   "id": "l40s-8b.a16",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "replica": "weight-only (Marlin)",
+   "bf16_step_ms": 19.1,
+   "bf16_round_ms": 27.9,
+   "replica_round_ms": 12.9,
+   "round_ratio": 2.16,
+   "agreement_pct": 99.2,
+   "hier_exact_x_dflash": 1.1,
+   "run": "l40s_8b"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "tools/summarize.py from runs/*/records.jsonl on the Modal Volume"
+  },
+  {
+   "label": "Tokens per second",
+   "value": "total completion tokens / total latency over all prompts and repetitions"
+  }
+ ]
+}

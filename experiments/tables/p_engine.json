@@ -1,0 +1,32 @@
+{
+ "rows": [
+  {
+   "id": "b200-8b.hier_one",
+   "setup": "B200 \u00b7 Qwen3-8B",
+   "two_servers_tok_s": 491.3,
+   "one_server_tok_s": 651.8,
+   "gain_pct": 33,
+   "settings": "4-bit-activation replica, buffer 32",
+   "run": "hier8_k32_try1, hier_bf16head_cal2"
+  },
+  {
+   "id": "b200-32b.hier_one",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "two_servers_tok_s": 296.9,
+   "one_server_tok_s": 325.5,
+   "gain_pct": 10,
+   "settings": "weight-only replica, buffer 64, BF16 drafter, block 16, early verification below a 0.5 gap",
+   "run": "hier32_a16_k64_m0.5, hc5_a16"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "paper.py from summarize.py's tables (runs/*/records.jsonl on the Modal Volume)"
+  },
+  {
+   "label": "Speedups",
+   "value": "tokens/s divided by the plain BF16 run measured in the same job"
+  }
+ ]
+}

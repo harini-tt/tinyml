@@ -1,0 +1,19 @@
+{
+ "rows": [
+  {
+   "id": "b200-8b.two_servers_w4a4_k32",
+   "tok_s": 491.3,
+   "run": "hier_bf16head_cal2"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "tools/summarize.py from runs/*/records.jsonl on the Modal Volume"
+  },
+  {
+   "label": "Tokens per second",
+   "value": "total completion tokens / total latency over all prompts and repetitions"
+  }
+ ]
+}
