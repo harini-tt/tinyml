@@ -454,7 +454,7 @@ def identity():
         return {"identical": sum(seen[p] == ref[p] for p in seen), "identical_total": len(seen),
                 # Of the outputs that differ: how far below BF16's best its first different token scored.
                 "near_tie": sum(x <= 0.2501 for x in g) if g else None,
-                "over_1_nat": sum(x > 1.0 for x in g) if g else None,
+                "over_1_nat": sum(x > 1.0 + 1e-4 for x in g) if g else None,
                 "max_gap_nats": round(max(g), 2) if g else None}
 
     return {

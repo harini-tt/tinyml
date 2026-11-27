@@ -160,7 +160,8 @@ def runner_up(top_two: list[list[int]], emitted: list[int]) -> list[int]:
 
 
 def trace_row(*, request: str, start: int, round_tokens: list[int], margins: list[float],
-              gaps: list[float], accepted: int, committed: int, second: bool, delta: float) -> dict:
+              gaps: list[float], accepted: int, committed: int, second: bool, delta: float,
+              argmax_matches=None, stop_mismatches=None, emitted=None, rejected_token=None) -> dict:
     """One BF16 verification, with enough to replay other acceptance rules offline.
 
     gaps[i] is BF16's best logit minus its logit for the replica's token at buffer
@@ -170,9 +171,13 @@ def trace_row(*, request: str, start: int, round_tokens: list[int], margins: lis
     margins[i] is the replica's own top-two gap there (empty unless gaps are counted).
     """
     return {
+        **({"rejected_token": rejected_token} if rejected_token is not None else {}),
+        **({"emitted": emitted} if emitted is not None else {}),
+        **({"argmax_matches": argmax_matches, "stop_mismatches": stop_mismatches}
+           if argmax_matches is not None else {}),
         "request": request, "start": start, "rounds": len(round_tokens), "round_tokens": round_tokens,
         "drafted": len(gaps), "accepted": accepted, "committed": committed, "second": bool(second),
-        "delta": delta, "gaps": [round(g, 3) for g in gaps], "margins": [round(m, 3) for m in margins],
+        "delta": delta, "gaps": list(gaps), "margins": [round(m, 3) for m in margins],
     }
 
 
@@ -201,7 +206,27 @@ def accepted_prefix(candidates: list[int], best: list[int], within: list[bool]) 
     return count
 
 
-def relaxed_predict(torch, candidates, next_token_logits, bs: int, block: int, delta: float):
+def request_stops(request):
+    return frozenset(request.sampling_params.stop_token_ids or ()) | frozenset(
+        getattr(request, "eos_token_ids", None) or ()
+    )
+
+
+def is_stop(tokens, stops):
+    return (tokens.unsqueeze(-1) == stops).any(dim=-1)
+
+
+def relaxed_matches(top, best, chosen, candidates, delta, stops):
+    matches = best == candidates
+    if delta <= 0:
+        return matches
+    near = (top - chosen) <= delta
+    if stops is not None and stops.numel():
+        near = near & ~is_stop(best, stops) & ~is_stop(candidates, stops)
+    return matches | near
+
+
+def relaxed_predict(torch, candidates, next_token_logits, bs: int, block: int, delta: float, stops=None):
     """Verifier argmax per block position, with near-misses forgiven.
 
     `candidates` is [bs, block]: the committed token, then the drafted ones. Row j of the
@@ -211,12 +236,12 @@ def relaxed_predict(torch, candidates, next_token_logits, bs: int, block: int, d
     the last row (the bonus token after a fully accepted block) is never altered.
     """
     logits = next_token_logits.view(bs, block, -1)
-    predict = logits.argmax(dim=-1)
+    top, predict = logits.max(dim=-1)
     following = candidates[:, 1:].to(torch.long)
     rows = logits[:, :-1]
-    best = rows.max(dim=-1).values
     chosen = rows.gather(-1, following.unsqueeze(-1)).squeeze(-1)
-    predict[:, :-1] = torch.where((best - chosen) <= delta, following, predict[:, :-1])
+    matches = relaxed_matches(top[:, :-1], predict[:, :-1], chosen, following, delta, stops)
+    predict[:, :-1] = torch.where(matches, following, predict[:, :-1])
     return predict
 
 
@@ -788,6 +813,8 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def __init__(self, *args, **kwargs):
             self._hier_verifier = None
+            self._relaxed_stop_sets = ()
+            self._relaxed_stop_key = self._relaxed_stop_tensor = None
             super().__init__(*args, **kwargs)
             logger.warning(
                 "tinyml_sglang: %s constructed over %s (mode=%s)",
@@ -831,9 +858,19 @@ def build_worker_class(base: type, mode: str) -> type:
         def _accept_block(self, **kwargs):
             logits = kwargs.get("next_token_logits")
             if relax_delta > 0 and logits is not None:
+                device = logits.device
+                key = (self._relaxed_stop_sets, device)
+                if key != self._relaxed_stop_key:
+                    stops = [sorted(ids) for ids in self._relaxed_stop_sets]
+                    size = max(map(len, stops), default=0)
+                    self._relaxed_stop_tensor = None
+                    if size:
+                        padded = [ids + [-1] * (size - len(ids)) for ids in stops]
+                        self._relaxed_stop_tensor = module.torch.tensor(padded, device=device)[:, None, :]
+                    self._relaxed_stop_key = key
                 kwargs["target_predict"] = relaxed_predict(
                     module.torch, kwargs["candidates"], logits, kwargs["bs"],
-                    int(self.block_size), relax_delta,
+                    int(self.block_size), relax_delta, self._relaxed_stop_tensor,
                 )
             verifier = getattr(self, "_hier_verifier", None)
             if mode == "hier" and verifier is not None and logits is not None and (
@@ -888,6 +925,8 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def forward_batch_generation(self, batch, *args, **kwargs):
             verifier = self._hier_verifier
+            if mode == "relaxed" and not batch.forward_mode.is_idle():
+                self._relaxed_stop_sets = tuple(request_stops(req) for req in batch.reqs)
             if verifier is None or mode != "hier" or batch.forward_mode.is_idle():
                 return super().forward_batch_generation(batch, *args, **kwargs)
             if batch.forward_mode.is_extend() or batch.is_extend_in_batch:
@@ -915,9 +954,7 @@ def build_worker_class(base: type, mode: str) -> type:
                 raise RuntimeError("The hierarchical worker serves one request at a time")
             request = batch.reqs[0]
             params = request.sampling_params
-            stops = frozenset(params.stop_token_ids or ()) | frozenset(
-                getattr(request, "eos_token_ids", None) or ()
-            )
+            stops = request_stops(request)
             remaining = max(1, int(params.max_new_tokens) - len(request.output_ids))
             budget = inner_budget(width, block, remaining)
 
@@ -1012,7 +1049,7 @@ def build_worker_class(base: type, mode: str) -> type:
 
                 has_stop = stop_pos < emitted
                 usable = (stop_pos + 1) if has_stop else emitted
-                take = min(usable, width - total)
+                take = min(usable, width - total, remaining - total)
                 if take > 0:
                     candidates[total : total + take].copy_(
                         result.next_token_ids.reshape(-1)[:take]
@@ -1064,18 +1101,11 @@ def build_worker_class(base: type, mode: str) -> type:
                 logits = verifier.verify(batch, start_lens, committed_cpu, ids)[0, :count]
 
             top_values, best = logits.max(dim=-1)
-            matches = best == cand
             delta = verifier.config["delta"]
+            matches = best == cand
             if delta > 0:
                 chosen = logits.gather(1, cand.unsqueeze(1)).squeeze(1)
-                within = (top_values - chosen) <= delta
-                if stops_gpu.numel() > 0:
-                    # Match decoding.py:38: never forgive a mismatch involving EOS/stop.
-                    not_stop = ~(cand.unsqueeze(1) == stops_gpu).any(dim=1) & ~(
-                        best.unsqueeze(1) == stops_gpu
-                    ).any(dim=1)
-                    within = within & not_stop
-                matches = matches | within
+                matches = relaxed_matches(top_values, best, chosen, cand, delta, stops_gpu)
             accepted = int(matches.to(torch.int32).cumprod(0).sum().item())
 
             # --- 3) Commit on GPU: positions are shared by all three KV pools, so
@@ -1130,6 +1160,10 @@ def build_worker_class(base: type, mode: str) -> type:
                     request=str(getattr(request, "rid", "")), start=int(committed_cpu.reshape(-1)[0]),
                     round_tokens=round_tokens, margins=margins, gaps=gaps.float().tolist(),
                     accepted=accepted, committed=committed, second=second, delta=delta,
+                    emitted=padded[:committed].tolist(),
+                    rejected_token=int(cand[accepted]) if accepted < count else None,
+                    argmax_matches=(best == cand).tolist(),
+                    stop_mismatches=((best != cand) & (is_stop(cand, stops_gpu) | is_stop(best, stops_gpu))).tolist(),
                 ))
             return result
 

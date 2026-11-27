@@ -758,7 +758,10 @@ def test_hier_step_scenarios_and_pipeline_equivalence(monkeypatch):
             pipeline=pipe,
         )
         assert ver._totals["rounds"] == 1
-        assert int(res.accept_lens[0]) == 3
+        assert int(res.accept_lens[0]) == 2
+        assert res.next_token_ids[:2].tolist() == [60, 61]
+        assert int(res.new_seq_lens[0]) == 12
+        assert res.next_draft_input.bonus_tokens.tolist() == [61]
 
     # 7) Early verification on unsure replica margin (< 0.5) matches pipeline=0 vs pipeline=1.
     def row_with_gap(gap: float) -> list[float]:
@@ -1017,3 +1020,15 @@ def test_a_trace_row_lets_other_acceptance_rules_be_replayed():
 def test_the_runner_up_is_never_the_emitted_token():
     # Sure token, then two exact ties where the sort listed the emitted token second or first.
     assert worker.runner_up([[5, 9], [7, 3], [3, 7]], [5, 3, 3]) == [9, 7, 7]
+
+
+def test_relaxed_stops_in_both_directions_and_tied_ids():
+    torch = pytest.importorskip("torch")
+    candidates = torch.tensor([[0, 2, 1], [0, 2, 1]])
+    logits = torch.tensor([[[0., 5., 4.5], [0., 4.5, 5.], [5., 0., 0.]]] * 2)
+    stops = torch.tensor([[[2]], [[0]]])
+    assert worker.relaxed_predict(torch, candidates, logits, 2, 3, 1., stops).tolist() == [
+        [1, 2, 0], [2, 1, 0],
+    ]
+    logits[:, 0, 2] = 5.
+    assert worker.relaxed_predict(torch, candidates, logits, 2, 3, 0., stops)[:, 0].tolist() == [1, 1]

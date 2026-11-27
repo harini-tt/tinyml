@@ -276,8 +276,13 @@ class SGLangRuntime(Runtime):
     def _metadata(self) -> dict:
         kernels = {role: k.to_dict() for role, k in self.kernels.items()}
         replica = self.kernels.get("replica")
+        env = self.options["extra_env"]
         return {
             "backend": "sglang",
+            "configured_plugin": {k: v for k, v in env.items() if k.startswith("TINYML_HIER_")},
+            "replica_checkpoint": self._checkpoint("replica", self.experiment.replica_precision)[0]
+            if self.experiment.replica_precision else None,
+            "warmup_policy": "separate_prompt" if self.study.get("warmup_prompt") else "per_prompt",
             "synthetic": False,
             # Real low-bit kernels only; unsupported precisions never get this far.
             "speedup_eligible": True,
@@ -459,7 +464,15 @@ class SGLangRuntime(Runtime):
             import pynvml
 
             pynvml.nvmlInit()
-            handle = pynvml.nvmlDeviceGetHandleByIndex(int(str(self.options["gpu"]).split(",")[0]))
+            if "SLURM_JOB_ID" in os.environ:
+                # The benchmark resolves the CUDA device UUID in an isolated preflight.
+                # Numeric ordinals alone can refer to different GPUs in Slurm and NVML.
+                uuid = os.environ.get("TINYML_GPU_UUID") or os.environ.get("CUDA_VISIBLE_DEVICES", "")
+                if not uuid.startswith(("GPU-", "MIG-")) or "," in uuid:
+                    return None
+                handle = pynvml.nvmlDeviceGetHandleByUUID(uuid)
+            else:
+                handle = pynvml.nvmlDeviceGetHandleByIndex(int(str(self.options["gpu"]).split(",")[0]))
             return int(pynvml.nvmlDeviceGetMemoryInfo(handle).used)
         except Exception:
             return None

@@ -1,0 +1,81 @@
+"""Grade Engaging code completions in fresh, network-isolated CPU containers."""
+import argparse
+import os
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from data import read_jsonl, write_json, write_jsonl
+from tools.engaging_bench import MAN, METHODS, check_records, digest
+from tools.engaging_stats import summarize
+
+
+def container_command(image):
+    return ["apptainer", "exec", "--containall", "--cleanenv", "--net", "--network", "none",
+            "--no-mount", "home,cwd,hostfs,bind-paths", "--pwd", "/tmp", str(image), "python", "-I", "-B", "-"]
+
+
+def evaluate(cmd, program, cwd, env):
+    # No captured model output is needed. The parent enforces a wall clock timeout.
+    limits = ("import resource\n"
+              "resource.setrlimit(resource.RLIMIT_CPU, (5,5))\n"
+              "resource.setrlimit(resource.RLIMIT_AS, (512*1024**2,512*1024**2))\n"
+              "resource.setrlimit(resource.RLIMIT_FSIZE,(1024**2,1024**2))\n"
+              "resource.setrlimit(resource.RLIMIT_NPROC,(1,1))\n")
+    try:
+        # A separate namespace retains the normal module-level execution semantics.
+        wrapped = (limits + "try:\n    exec(compile(" + repr(program) +
+                   ", '<answer>', 'exec'), {'__name__':'__main__'})\n"
+                   "except BaseException:\n    raise SystemExit(21)\nraise SystemExit(20)\n")
+        r = subprocess.run(cmd, input=wrapped, text=True, cwd=cwd, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+    except subprocess.TimeoutExpired:
+        return False
+    if r.returncode in (20, 21):
+        return r.returncode == 20
+    if r.returncode in (-9, -24, 137, 152):
+        return False  # The resource limit killed the isolated interpreter.
+    raise RuntimeError(f"Grader terminated outside the test harness with status {r.returncode}")
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--panel", choices=["evaluation", "confirmation"], required=True)
+    parser.add_argument("--image", type=Path, required=True)
+    args = parser.parse_args()
+    image = args.image.resolve(strict=True)
+    dest = args.run.resolve()
+    problems = {p["prompt_id"]:p for p in read_jsonl(MAN / f"{args.panel}.jsonl")}
+    # Apptainer build/run options can carry site-specific binds or environment overrides.
+    env = {k:v for k,v in os.environ.items() if not k.startswith(("APPTAINER", "SINGULARITY"))}
+    cmd = container_command(image)
+    rows = {}
+    with TemporaryDirectory() as tmp:
+        # Fail before grading if container startup or isolation is unavailable.
+        policy = ("import os,socket\n"
+                  f"assert not os.path.exists({str(dest)!r})\n"
+                  f"assert os.readlink('/proc/self/ns/net') != {os.readlink('/proc/self/ns/net')!r}\n"
+                  "assert set(os.listdir('/sys/class/net')) <= {'lo'}\n")
+        if not evaluate(cmd, policy, tmp, env) or evaluate(cmd, "raise AssertionError('control')", tmp, env):
+            raise RuntimeError("Container isolation or grading controls failed")
+        grade_dir = dest / "graded"
+        grade_dir.mkdir()
+        write_json(grade_dir / "grader.json", {"image":image.name, "sha256":digest(image),
+                                               "panel":args.panel, "manifest_sha256":digest(MAN / f"{args.panel}.jsonl")})
+        for name in METHODS:
+            chosen = read_jsonl(dest / name / "records.jsonl")
+            check_records(chosen, list(problems))
+            for r in chosen:
+                p = problems[r["prompt_id"]]
+                if p["dataset"] in {"humaneval", "mbpp"}:
+                    program = p["prompt"] + r["completion"] + "\n\n" + p["test"] + f"\ncheck({p['entry_point']})\n"
+                    r["correct"] = evaluate(cmd, program, tmp, env)
+            rows[name] = chosen
+            write_jsonl(grade_dir / f"{name}.jsonl", chosen)
+        write_json(grade_dir / "paired.json", summarize(rows))
+
+
+if __name__ == "__main__":
+    main()

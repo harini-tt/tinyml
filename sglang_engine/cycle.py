@@ -55,6 +55,7 @@ class Fill:
     server_seconds: float | None = None
     first_token_s: float | None = None  # Only a streaming client can know this.
     timing: dict = field(default_factory=dict)  # As Score.timing.
+    request_id: str | None = None
 
 
 def _add_server_timing(stages, role: str, reply) -> None:
@@ -229,6 +230,8 @@ def generate(
     stages, counters = defaultdict(float), defaultdict(int)
     output: Tokens = ()
     first_token = None
+    request_ids = []
+    ttft_source = "host_first_commit" if outer else "nonstreaming_response"
     start = perf_counter()
     while len(output) < max_new_tokens:
         history = prefix + output
@@ -251,6 +254,8 @@ def generate(
         fill_began = perf_counter()
         filled = inner.fill(history, cap, eos) if cap else Fill(())
         elapsed = perf_counter() - fill_began
+        if filled.request_id is not None:
+            request_ids.append(filled.request_id)
         buffer = truncate(filled.tokens, cap, eos)
         if cap and not buffer:
             raise RuntimeError("Inner engine returned no tokens")
@@ -306,6 +311,7 @@ def generate(
             first_token = perf_counter() - start
             if not outer and filled.first_token_s is not None:
                 first_token = fill_began - start + filled.first_token_s
+                ttft_source = "server_first_token_latency"
         output += extension[:remaining]
         if output[-1] in eos:
             break
@@ -316,4 +322,6 @@ def generate(
         len(output) == max_new_tokens and output[-1] not in eos,
         dict(counters),
         dict(stages),
+        tuple(request_ids),
+        ttft_source,
     )

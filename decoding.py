@@ -53,6 +53,8 @@ class Generation:
     cap_hit: bool
     counters: dict
     stage_seconds: dict
+    request_ids: tuple[str, ...] = ()
+    ttft_source: str = "host_first_commit"
 
 
 def generate(

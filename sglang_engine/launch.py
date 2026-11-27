@@ -18,6 +18,7 @@ tc_piecewise` is rejected (srt/model_executor/cuda_graph_config.py:183-188) and
 srt/arg_groups/fields/exec_.py:624-631).
 """
 
+import os
 import shlex
 from dataclasses import dataclass, field
 
@@ -184,6 +185,8 @@ def environment(spec: ServerSpec) -> dict[str, str]:
         # default, used by the published B200 DFlash numbers for Qwen3.5-9B.
         env["SGLANG_ENABLE_OVERLAP_PLAN_STREAM"] = "1"
     env.update({key: str(value) for key, value in options["extra_env"].items()})
+    if "SLURM_JOB_ID" in os.environ and "CUDA_VISIBLE_DEVICES" in os.environ:
+        env["CUDA_VISIBLE_DEVICES"] = os.environ["CUDA_VISIBLE_DEVICES"]
     return env
 
 

@@ -359,10 +359,19 @@ def run_replica(plan: Plan) -> None:  # UNTESTED: needs CUDA + llmcompressor.
     generation = getattr(model, "generation_config", None)
     if generation is not None:
         generation.save_pretrained(plan.output)
-    _write_provenance(
-        plan,
-        {"calibration_sequences": used, "llmcompressor": llmcompressor.__version__},
-    )
+    provenance = {"calibration_sequences": used, "llmcompressor": llmcompressor.__version__}
+    if plan.calibration:
+        import hashlib
+        from itertools import islice
+
+        with open(plan.calibration) as stream:
+            records = (json.loads(line) for line in stream if line.strip())
+            provenance["calibration_prompt_ids"] = [
+                row.get("prompt_id") if isinstance(row, dict) else None
+                for row in islice(records, used)
+            ]
+        provenance["calibration_file_sha256"] = hashlib.sha256(Path(plan.calibration).read_bytes()).hexdigest()
+    _write_provenance(plan, provenance)
 
 
 def run_drafter(plan: Plan) -> None:  # UNTESTED: needs llmcompressor.

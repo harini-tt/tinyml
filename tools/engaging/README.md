@@ -1,0 +1,70 @@
+# Engaging experiments
+
+Run commands from the repository root at the validation commit. Use a scratch directory for checkpoints, images, caches and job outputs. CPU image builds and model downloads can overlap with scheduler inspection. The GPU job binds scratch explicitly and preserves the device assigned by Slurm.
+
+## Prepare the inputs
+
+Use Python 3.12 to reconstruct the pinned public datasets and check the committed panel hashes. The first four ordinary smoke prompts use up to 96 output tokens. Two extra prompts exercise one- and two-token budgets. The separate kernel warm-up uses at most 64 tokens.
+
+```sh
+python -m tools.engaging_data
+python -m tools.engaging_bench plan
+sinfo -h -N -o '%P %G' | sort -u
+```
+
+Set the shell variable `state` to an absolute project scratch directory. The CPU jobs build from the same CUDA base and source commits as the project's Modal environments. The serve image checks its imports and runs focused tests. Use an existing compatible image if available. The driver, installed plugin source, SGLang commit and CUDA device are checked on the compute node.
+
+```sh
+mkdir -p "$state"
+serve_job=$(sbatch --parsable tools/engaging/build.sbatch serve "$state")
+sbatch --dependency="afterok:$serve_job" tools/engaging/assets.sbatch "$state"
+```
+
+An existing q276 export should contain its shards, quantization configuration and `sglang_engine_prepare.json`. The run records the shard hashes and preparation metadata. It labels a checkpoint verified q276 only when the consumed IDs match. An older export that records only a count remains identifiable by its digest.
+
+When a rebuild is needed, wait for the pinned assets and serve image. The rollout job checks short BF16 outputs against a separate teacher-forced BF16 pass before collecting all 276 sequences. The pack job exercises the GPTQ and packed-weight export on a two-layer Qwen3 fixture before quantizing the 8B model. The full rebuild explicitly uses 276 samples.
+
+```sh
+quant_job=$(sbatch --parsable tools/engaging/build.sbatch quant "$state")
+roll_job=$(sbatch --parsable tools/engaging/replica.sbatch rollouts "$state")
+sbatch --dependency="afterok:$roll_job:$quant_job" tools/engaging/replica.sbatch pack "$state"
+```
+
+The rebuilt replica lands under `$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt`. Keep it distinct from any recovered original.
+
+## Validate and measure
+
+Set `replica` to the absolute checkpoint directory. Start with one L40S smoke. Inspect the controls, GPU identity, per-method rows and trace before reserving a comparison job.
+
+```sh
+sbatch tools/engaging/bench.sbatch "$state" "$replica" smoke
+```
+
+Each comparison allocates one card, repeats the smoke in that allocation and proceeds only on success. The smoke covers BF16 AR, exact and relaxed DFlash, unverified replica+DFlash, and exact and relaxed hierarchy. Both hierarchy policies run again with the timing configuration's fast path. The independently launched BF16 scorer checks each output token against its own causal history. A 0.25-nat cross-graph tolerance is a diagnostic threshold inherited from 32B. A failure calls for examining the scores and a BF16 control. A pass does not certify bitwise equivalence.
+
+```sh
+sbatch tools/engaging/bench.sbatch "$state" "$replica" evaluation 0
+sbatch tools/engaging/bench.sbatch "$state" "$replica" evaluation 3
+sbatch tools/engaging/bench.sbatch "$state" "$replica" confirmation 0
+```
+
+Use separate launches for order checks. Substitute the GRES and partition reported by the live scheduler for A40, H100 or an actual RTX A6000. Record model names precisely. The evaluation panel reproduces the original prompt IDs. The frozen confirmation panel has 128 fresh GSM8K and 128 MBPP problems. MBPP results belong in their own column. The confirmation lock fixes the width, relaxation, metric and quality budget before observing model outputs.
+
+Results live under `$state/runs/$SLURM_JOB_ID`. Each method writes its own log, metadata and per-prompt records. The paired report gives the ratio of summed generation times, token throughput, output lengths, cap hits, prompt counts and paired bootstrap intervals. Generation time starts after tokenization and engine startup. Server TTFT is reported when available. The fallback is labeled in each record. Report per-launch variability separately from the prompt bootstrap.
+
+## Mechanism experiments
+
+Pass `timing` as the panel for synchronized phase timing on the calibration set. The hierarchy prints prefill, replica-round and BF16-check timings in its method logs. Pass `pilot` for the fixed-width and early-verification comparison. Each policy clears a traced and a fast-path smoke before the timed calibration stage. `branches` measures ordinary one- versus two-lane SGLang batches at observed second-choice corrections. It warms only the common prefix, clears caches between comparisons and records cache usage. Replica continuation costs and BF16 prefix-check costs are recorded separately. A custom tree implementation would also incur cache bookkeeping. Neither diagnostic should enter the main speed table.
+
+The smoke trace counts nonterminal full matches with a spare BF16 row. In the current worker the final candidate still needs replica/drafter KV state before the next token can be published. Charge that state update when interpreting a putative bonus-token gain.
+
+## Grade completions
+
+The grader runs on a CPU node. Give it a Python 3.12 interpreter with NumPy and a local Python 3.12 container image. Prepare the image in a CPU allocation with `apptainer pull "$state/images/grade-python.sif" docker://python:3.12-slim`. Preserve the image digest with the grade outputs. The grader requires a separate network namespace and hidden host scratch. It checks isolation and positive/negative controls before running generated code.
+
+```sh
+export TINYML_GRADER_PYTHON=/absolute/path/to/python
+sbatch tools/engaging/grade.sbatch "$state" "$completed_run" confirmation
+```
+
+The grader retains the strict continuation format of the original HumanEval implementation. Each method gets its own scored per-prompt file. The paired report includes wins, losses and a conservative 95% lower bound for the accuracy difference. With 128 tasks and zero discordances this lower bound is −2.84 percentage points, so that outcome leaves a one-point loss budget unresolved.

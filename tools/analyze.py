@@ -210,34 +210,84 @@ def trace(name: str) -> list[dict]:
 
 
 def requests(name: str) -> list[tuple[str | None, list[dict]]]:
-    """A trace as (dataset, verifications) per request, timed requests only.
-
-    A request's first verification starts at its prompt length and its committed tokens
-    add up to its answer length minus one, which identifies its row in the run's
-    records. A warm-up pass sends every prompt once more; the later copy is kept.
-    """
-    groups = []
+    """Associate trace groups with timed records. Refuse ambiguous legacy joins."""
+    groups = {}
     for row in trace(name):
-        if not groups or groups[-1][0]["request"] != row["request"]:
-            groups.append([])
-        groups[-1].append(row)
+        validate_trace_decision(row)
+        groups.setdefault(row["request"], []).append(row)
     path = RESULTS / name / "records.jsonl"
-    known = {}
-    if path.exists():
-        for line in path.open():
-            r = json.loads(line)
-            if r["status"] == "ok":
-                known[(r["prompt_tokens"], r["completion_tokens"])] = r["dataset"]
+    if not path.exists():
+        if groups:
+            raise ValueError(f"Timed records are required to identify requests in {name}")
+        return []
+    records = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    records = [row for row in records if row["status"] == "ok"]
+    if any("request_ids" in row for row in records):
+        matched = []
+        seen = set()
+        for row in records:
+            ids = row.get("request_ids")
+            if not ids or seen.intersection(ids) or len(set(ids)) != len(ids):
+                raise ValueError("Missing or duplicated timed request ID")
+            seen.update(ids)
+            for rid in ids:
+                if rid not in groups:
+                    if row["completion_tokens"] > 1:
+                        raise ValueError(f"Missing hierarchy trace for {rid}")
+                    continue  # A single prefill token has no decode cycle.
+                matched.append((row["dataset"], groups[rid]))
+        return matched
+    by_length = {}
+    for row in records:
+        key = (row["prompt_tokens"], row["completion_tokens"])
+        if key in by_length:
+            raise ValueError(f"Ambiguous legacy timing records for lengths {key}")
+        by_length[key] = row
     latest = {}
-    for group in groups:
-        key = (group[0]["start"], sum(r["committed"] for r in group) + 1)
+    for group in groups.values():
+        key = (group[0]["start"], sum(row["committed"] for row in group) + 1)
+        if key not in by_length:
+            raise ValueError(f"Unmatched legacy trace lengths {key}")
+        if key in latest:
+            def without_ids(rows):
+                return [{k: v for k, v in row.items() if k != "request"} for row in rows]
+            if without_ids(group) != without_ids(latest[key]):
+                raise ValueError(f"Ambiguous legacy trace for lengths {key}")
         latest[key] = group
-    return [(known.get(key), group) for key, group in latest.items()] if known else [(None, g) for g in groups]
+    if any(key not in latest and key[1] > 1 for key in by_length):
+        raise ValueError("Missing timed legacy trace")
+    return [(by_length[key]["dataset"], group) for key, group in latest.items()]
+
+
+def validate_trace_decision(row):
+    """Independently reproduce the actual rule when the trace contains token-ID evidence."""
+    if "argmax_matches" not in row:
+        return
+    count = row["drafted"]
+    if not all(len(row[key]) == count for key in ("argmax_matches", "stop_mismatches", "gaps")):
+        raise ValueError("Trace arrays have inconsistent lengths")
+    delta = row["delta"]
+    passed = [match or (delta > 0 and not stop and gap <= delta)
+              for match, stop, gap in zip(row["argmax_matches"], row["stop_mismatches"], row["gaps"])]
+    accepted = next((i for i, ok in enumerate(passed) if not ok), count)
+    if (accepted != row["accepted"] or row["committed"] != min(count, accepted + 1)
+            or sum(row["round_tokens"]) != count):
+        raise ValueError("Recorded verification disagrees with token-level trace")
 
 
 def kept(row, threshold):
     """Leading buffer tokens BF16 keeps when it forgives gaps up to `threshold`."""
-    return next((i for i, gap in enumerate(row["gaps"]) if gap > threshold + 1e-6), len(row["gaps"]))
+    actual = row.get("delta", 0.0)
+    if threshold == actual:
+        return row["accepted"]
+    if threshold == 0:
+        if "argmax_matches" not in row:
+            raise ValueError("Exact replay of a relaxed trace requires recorded argmax matches")
+        return next((i for i, match in enumerate(row["argmax_matches"]) if not match), row["drafted"])
+    # Historical gap-only traces can replay the historical EOS-permissive rule.
+    stops = row.get("stop_mismatches", ())
+    return next((i for i, gap in enumerate(row["gaps"])
+                 if gap > threshold or (stops and stops[i])), len(row["gaps"]))
 
 
 def gap_label(margin):

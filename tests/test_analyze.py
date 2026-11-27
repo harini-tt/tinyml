@@ -57,3 +57,12 @@ def test_checking_at_an_unsure_token_cuts_the_tail_short():
     group[0]["round_tokens"] = [4, 2]  # The unsure token now ends a round.
     # Check right after it: 4 drafted and 4 committed, then the 4 remaining tokens.
     assert analyze.simulate([group], budget=6, unsure=0.5) == (8, 2, 8)
+
+
+def test_exact_ties_and_relaxed_stops_follow_runtime_decisions():
+    analyze = load_analyze()
+    row = {"drafted": 3, "accepted": 0, "delta": 0.0, "gaps": [0., .125, 0.],
+           "argmax_matches": [False, False, True], "stop_mismatches": [False, True, False]}
+    assert analyze.kept(row, 0.0) == 0
+    assert analyze.kept(row, 1.0) == 1
+    assert analyze.kept(dict(row, accepted=1, delta=1.), 0.0) == 0

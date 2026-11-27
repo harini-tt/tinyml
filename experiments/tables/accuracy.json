@@ -87,7 +87,7 @@
    "identical": 91,
    "identical_total": 256,
    "near_tie": 78,
-   "over_1_nat": 6,
+   "over_1_nat": 2,
    "max_gap_nats": 1.25
   },
   {
@@ -105,7 +105,7 @@
    "identical": 52,
    "identical_total": 256,
    "near_tie": 69,
-   "over_1_nat": 72,
+   "over_1_nat": 66,
    "max_gap_nats": 8.25
   },
   {
@@ -123,7 +123,7 @@
    "identical": 50,
    "identical_total": 256,
    "near_tie": 78,
-   "over_1_nat": 73,
+   "over_1_nat": 66,
    "max_gap_nats": 8.87
   }
  ],
