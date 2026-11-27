@@ -1,12 +1,14 @@
 """Regression checks for the experiment scaffold."""
 
+from dataclasses import replace
+
 import pytest
 
 from analysis import lock_schedules, paired_comparison, summarize
 from config import Experiment, Schedule, Trial, build_plan, load_study
 from data import export_humaneval, import_humaneval, read_jsonl, write_jsonl
 from models import ToyRuntime, ToyVerifier, toy_runtime
-from run import _profile, run
+from run import _profile, first_divergence, run
 
 
 def prompts(split):
@@ -103,6 +105,67 @@ def test_preparation_failure_stays_in_denominator(tmp_path, monkeypatch):
     comparison = paired_comparison(reference, rows, samples=10)
     assert comparison["accuracy_loss"] == 1
     assert comparison["speedup"] is None
+
+
+def test_exact_mode_mismatch_is_a_diagnostic_not_an_error(tmp_path, monkeypatch):
+    # On real hardware a block verify pass and a separately launched BF16 decode can break
+    # near-ties differently; delta = 0 rows keep status ok and stay lockable.
+    study = load_study()
+    study.update(
+        max_new_tokens=4, timed_repetitions=2, warmup_repetitions=0, calibration_per_dataset=1
+    )
+    experiment = Experiment("toy", "direct", "bf16")
+    runtime = toy_runtime(experiment, study)
+    original_generate = runtime.generate
+
+    def generate(condition, prefix, schedule, budget):
+        result = original_generate(condition, prefix, schedule, budget)
+        if condition.mode == "direct":  # Flip the third token, as a near-tie would.
+            tokens = list(result.token_ids)
+            tokens[2] = tokens[2] + 1
+            result = replace(result, token_ids=tuple(tokens))
+        return result
+
+    runtime.generate = generate
+    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    trial = Trial(experiment, Schedule(block_size=2), "tune")
+    calibration = prompts("calibration")
+    counts = run([trial], calibration, study, "toy", tmp_path / "mismatch")
+    rows = read_jsonl(tmp_path / "mismatch/records.jsonl")
+    assert counts["error"] == 0 and all(r["status"] == "ok" for r in rows)
+    assert all(r["exact_match"] is False and r["divergence_index"] == 2 for r in rows)
+    assert lock_schedules(rows) == {experiment.key: {"block_size": 2, "buffer_cap": 32,
+                                                     "round_budget": None}}
+
+
+def test_bf16_reference_can_be_skipped_when_a_second_target_does_not_fit(tmp_path, monkeypatch):
+    study = load_study()
+    study.update(
+        max_new_tokens=4, timed_repetitions=1, warmup_repetitions=0,
+        calibration_per_dataset=1, bf16_reference=False,
+    )
+    experiment = Experiment("toy", "direct", "bf16")
+    runtime = toy_runtime(experiment, study)
+    original_generate = runtime.generate
+    modes = []
+
+    def generate(condition, prefix, schedule, budget):
+        modes.append(condition.mode)
+        return original_generate(condition, prefix, schedule, budget)
+
+    runtime.generate = generate
+    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    trial = Trial(experiment, Schedule(block_size=2), "tune")
+    counts = run([trial], prompts("calibration"), study, "toy", tmp_path / "noref")
+    rows = read_jsonl(tmp_path / "noref/records.jsonl")
+    assert counts["error"] == 0 and "bf16_ar" not in modes
+    assert all(r["exact_match"] is None and "divergence_index" not in r for r in rows)
+
+
+def test_first_divergence():
+    assert first_divergence((1, 2, 3), (1, 2, 3)) is None
+    assert first_divergence((1, 5, 3), (1, 2, 3)) == 1
+    assert first_divergence((1, 2), (1, 2, 3)) == 2
 
 
 @pytest.mark.parametrize("prompt_tokens", [6, 8])

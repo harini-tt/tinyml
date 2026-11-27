@@ -38,6 +38,9 @@ DEFAULTS = {
     "trust_remote_code": False,
     "top_k": 3,
     "strict_ties": False,
+    # When set, outer modes size each buffer from the request's own acceptance so far,
+    # between this many tokens and the schedule's buffer_cap (cycle.adaptive_cap).
+    "adaptive_buffer_min": None,
     "log_level": "warning",
     "gpu": "0",
     "extra_args": {},  # role -> list of extra CLI tokens, appended verbatim.

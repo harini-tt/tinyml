@@ -31,7 +31,8 @@ def lock_schedules(records: list[dict]) -> dict:
     for key, candidates in grouped.items():
         valid = []
         for schedule, rows in candidates.items():
-            if any(r["status"] != "ok" or r["exact_match"] is False for r in rows):
+            # exact_match is a diagnostic (near-tie flips vs. a separate BF16 run), not a gate.
+            if any(r["status"] != "ok" for r in rows):
                 continue
             if {r["prompt_id"] for r in rows} != all_prompts:
                 continue
@@ -141,11 +142,10 @@ def summarize(records: list[dict], study: dict) -> list[dict]:
             baseline, rows, study["analysis"]["bootstrap_samples"], study["seed"]
         )
         eligible = all(
-            r["backend"].get("speedup_eligible", False)
-            and r["status"] == "ok"
-            and r["exact_match"] is not False
+            r["backend"].get("speedup_eligible", False) and r["status"] == "ok"
             for r in rows + baseline
         )
+        checked = [r["exact_match"] for r in rows if r.get("exact_match") is not None]
         entry = {
             "experiment_id": experiment_id,
             "model": experiment.model,
@@ -154,6 +154,8 @@ def summarize(records: list[dict], study: dict) -> list[dict]:
             "delta": experiment.delta,
             **comparison,
             "speedup_eligible": eligible,
+            # Share of BF16-verified rows token-identical to the in-run BF16 reference.
+            "exact_match_rate": mean(checked) if checked else None,
             "failure_rate": mean(r["status"] != "ok" for r in rows),
             "cap_hit_rate": mean(r["cap_hit"] for r in rows),
             # Weights read per verification pass: the memory-bound cost a speedup must explain.

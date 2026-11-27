@@ -173,6 +173,7 @@ class SGLangRuntime(Runtime):
         self._launcher = launcher or _default_launcher
         self._tokenizer, self._eos, self._vocab = tokenizer, eos_token_ids, vocab_size
         self._servers: dict[tuple, tuple[launch.ServerSpec, object, SGLangClient]] = {}
+        self._launch_failures: dict[tuple, str] = {}
         self.kernels = self._resolve_kernels()
         super().__init__(
             target=ServerVerifier(self, "target"),
@@ -309,6 +310,10 @@ class SGLangRuntime(Runtime):
         if spec.key in self._servers:
             self._servers[spec.key] = self._servers.pop(spec.key)  # Most recently used.
             return self._servers[spec.key][2]
+        if spec.key in self._launch_failures:
+            # A launch loads the weights before it can fail. run.py records an error per
+            # row and carries on, so never repeat a failed launch for every prompt.
+            raise RuntimeError(self._launch_failures[spec.key])
         same_role = [key for key, (other, _, _) in self._servers.items() if other.role == role]
         while len(same_role) >= max(1, int(self.options["live_servers_per_role"])):
             self._close(same_role.pop(0))
@@ -321,7 +326,14 @@ class SGLangRuntime(Runtime):
                 )
             transport = HttpTransport(url)
         else:
-            transport = self._launcher(spec)
+            try:
+                transport = self._launcher(spec)
+            except Exception as error:
+                self._launch_failures[spec.key] = (
+                    f"The {role} server failed to start earlier in this run "
+                    f"({type(error).__name__}: {error})"
+                )
+                raise
         self._servers[spec.key] = (spec, transport, SGLangClient(transport, role))
         info = getattr(transport, "server_info", None) or {}
         self.metadata["servers"][role] = {
@@ -434,6 +446,7 @@ class SGLangRuntime(Runtime):
             top_k=self.top_k,
             strict_ties=self.strict_ties,
             max_seq_len=self.study.get("max_seq_len"),
+            adaptive_min=self.options["adaptive_buffer_min"],
         )
 
     def synchronize(self) -> None:
