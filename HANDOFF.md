@@ -16,7 +16,7 @@ after any section:
    [pitfalls](#11-pitfalls).
 
 The one-line-per-experiment record, including everything that did not work, is
-`experiments/LOG.md` (62 entries; "LOG 34" below means entry 34).
+`experiments/LOG.md` (65 entries; "LOG 34" below means entry 34).
 
 ## 1. Summary
 
@@ -29,7 +29,8 @@ verifies the whole buffer in one pass.
 the replica was not quantized on:
 
 - It wins in one regime: a GPU with slow memory (L40S) on math and code prompts.
-  Exact check **1.09x to 1.14x**, relaxed check **1.32x**, with BF16's accuracy.
+  Exact check **1.09x to 1.16x** depending on how the replica was quantized, relaxed
+  check **1.34x**, with BF16's accuracy.
 - With a relaxed check it is also ahead on chat (1.15x) and translation (1.18x) on the
   L40S, and level on the B200 with Qwen3-32B (1.02x).
 - With an exact check it loses everywhere else: fast-memory GPUs (0.52x to 0.84x), small
@@ -43,8 +44,8 @@ the replica was not quantized on:
 2. The replica is not cheap enough. A draft round checked by the replica costs about
    half of one checked by BF16 on the L40S and about three quarters on the B200,
    because the drafter and per-round overhead do not shrink with 4-bit weights. That
-   caps the gain at about 1.4x on the L40S and about 1.1x on the B200 even if BF16
-   never rejected a token (Study 1).
+   caps the gain at about 1.4x to 1.6x on the L40S and 1.0x to 1.1x on the B200 even if
+   BF16 never rejected a token (Studies 1 and 12).
 3. One rejection discards the rest of the buffer. BF16 agrees with about 98.5% of
    replica tokens on held-out prompts, yet keeps only 71% of each 52-token buffer and
    keeps barely half of all buffers whole (Study 3). That takes the L40S from its
@@ -109,9 +110,10 @@ those as upper bounds.**
 | L40S, Qwen3-8B, one server | exact | **1.09x** on 255 held-out prompts (95% interval 1.05x to 1.12x) | solid: both methods in one job (`evalL_pair`). On the 31 calibration prompts the same comparison gives 1.31x. |
 | L40S, Qwen3-8B, one server, replica quantized on 276 other prompts | exact | **1.14x** on 255 held-out prompts (1.11x to 1.16x) | solid: both methods in one job (`evalL_pair_q276`). GSM8K 1.18x, HumanEval 1.01x. The replica is `qwen3_8b-replica-nvfp4-a16-q276`. |
 | L40S, Qwen3-8B, one server, optimized plugin (commit `e30ffb4`) | exact | 1.21x on the 31 calibration prompts (223.1 against 183.7 tokens/s; GSM8K 1.27x, HumanEval 1.08x) | reported by the plugin's author on one machine; calibration prompts only, not yet run on held-out prompts |
+| The same, replica quantized on 1,044 other prompts (256 of them code) | exact | **1.16x** on 255 held-out prompts (1.13x to 1.19x) | solid: one job (`evalL_pair_q1k`). GSM8K 1.20x, HumanEval 1.04x. The replica is `qwen3_8b-replica-nvfp4-a16-q1k`. |
 | The same with GPTQ dampening 0.05 | exact | 1.15x on 255 held-out prompts (1.12x to 1.18x) | no real change from the row above (`evalL_pair_q276d5`) |
 | L40S, Qwen3-8B, two servers | exact | 0.90x on 245 held-out prompts (0.86x to 0.94x) | a loss (`evalL_main2`, cut short); it was 1.10x on the calibration prompts. Only the one-server engine wins held-out. |
-| L40S, Qwen3-8B, one server | relaxed | **1.32x** relaxed DFlash on 255 held-out prompts (1.28x to 1.35x) | solid; separate jobs, each over its own BF16. GSM8K accuracy equals BF16's (117 of 127); relaxed DFlash gets 116. |
+| L40S, Qwen3-8B, one server, 276-prompt replica | relaxed | **1.34x** relaxed DFlash on 255 held-out prompts (1.31x to 1.38x) | solid: both methods in one job (`evalL_relaxed_pair`). GSM8K 1.40x, HumanEval 1.17x. GSM8K correct: hierarchy 118, relaxed DFlash 116, BF16 117 of 127. Separate jobs with the older replica gave 1.32x. |
 | B200, Qwen3-32B, two servers | relaxed | 1.02x relaxed DFlash on 255 held-out prompts (0.96x to 1.08x) | parity. GSM8K 1.15x, HumanEval 0.79x. Accuracy 118 of 127 (= BF16) against 115 for relaxed DFlash. |
 | B200, Qwen3-32B | exact | 0.78x (one server), 0.53x to 0.62x (two servers), held-out | a loss |
 | H200 32B; H100, A100, H200, B200 8B | exact | 0.52x to 0.84x, calibration prompts only | losses |
@@ -159,7 +161,7 @@ Each row is one direction, its outcome, and where the detail is.
 | Quantizing on 276 prompts outside both test sets, not 32 | Helps: 1.09x to 1.14x held-out. GSM8K gains, HumanEval does not (only 20 code prompts were in the set) | LOG 51 |
 | Data-free rounding (RTN) for the weight-only replica, not on-policy GPTQ | Worse: agreement about 98.3% to 98.6% and 0.97x DFlash on the L40S; on-policy GPTQ gives about 99.35% and 29% fewer BF16 checks | commit `8c48f90` |
 | Stronger GPTQ dampening (0.05, default 0.01) | No measurable change: 1.15x against 1.14x | LOG 61 |
-| Quantizing on 1,044 prompts, 256 of them code (MBPP) | Running (section 10) | |
+| Quantizing on 1,044 prompts, 256 of them code (MBPP) | A little more: 1.16x, and HumanEval moves for the first time (1.01x to 1.04x). Returns are shrinking: 1.09x, 1.14x, 1.16x for 32, 276, 1,044 | LOG 64 |
 | Marlin weight-only kernel on the B200 | Slower than the default kernel there (9.6 against 8.0 ms a step) | LOG 12 |
 
 **Buffer policy**
@@ -171,7 +173,7 @@ Each row is one direction, its outcome, and where the detail is.
 | Verifying early when the replica is unsure (top-two gap under 0.5) | Helps the 4-bit-activation replica on the B200 (317 against 270 tokens/s); no gain on the L40S (1.07x against 1.09x), because every extra BF16 pass costs about two BF16 steps | LOG 34, 41 |
 | Verifying early on accumulated risk (`TINYML_HIER_RISK_CAP`): each token adds `1 - gap / margin`, check when the sum passes a cap | Built and CPU-tested in commit `e30ffb4`; not yet measured on a GPU. Study 12's replay is the cheap way to pick the cap first | section 9 |
 | Re-using the rest of a buffer after BF16 corrects a token | Ruled out without building it: the continuation changes after a correction (Study 8) | LOG 59 |
-| Branching at unsure tokens, so BF16 can switch branch | Not built. Measured first: it could survive most rejections (Study 5), and if the branch were free to draft it models at 1.37x to 1.45x on the L40S but only 0.96x to 1.02x on the B200 (Study 12). Design in section 6 | LOG 58, 60 |
+| Branching at unsure tokens, so BF16 can switch branch | Not built. Measured first: it could survive most rejections (Study 5), and if the branch were free to draft it models at 1.37x to 1.44x on the L40S but only 0.90x to 0.96x on the B200 (Study 12). Design in section 6 | LOG 58, 60 |
 
 **Engine**
 
@@ -209,7 +211,7 @@ Each row is one direction, its outcome, and where the detail is.
 What the studies below say, in order of how much each matters:
 
 - **The ceiling is low (Studies 1 and 12).** If BF16 never rejected a token, the exact
-  hierarchy would be 1.4x to 1.6x DFlash on the GDDR cards (L4, A10G, L40S), 1.1x to
+  hierarchy would be 1.4x to 1.6x DFlash on the GDDR cards (L4, A10G, L40S), 1.0x to
   1.2x at Qwen3-32B on the H200 and B200, and 1.0x with Qwen3-8B on the A100 and H100. On
   those last four nothing done to the replica or the buffer can produce an exact-check
   win; only a cheaper replica round can.
@@ -236,12 +238,15 @@ What the studies below say, in order of how much each matters:
   and the replica differ, the next token is still the same in only 12% to 24% of cases.
   So the tail must be redrafted, or the alternative must already exist (branching).
 - **What a better schedule or a branch could give (Study 12).** Replayed on the L40S
-  trace with a cost model: the schedule that ran is 1.18x (measured 1.14x); checking
-  right after an unsure token once the buffer holds 16 is 1.23x; a two-way branch at
-  unsure tokens, if it were free to draft, 1.37x to 1.45x; no rejections 1.59x. At 32B on
-  the B200 the same rows are 0.79x, 0.87x, 0.96x to 1.02x and 1.10x. The model is a few
-  percent optimistic about extra checks: the one such schedule that was run on the L40S
-  (no minimum buffer) measured no gain (LOG 34).
+  trace with a cost model: the schedule that ran is 1.19x (measured 1.14x with a
+  smaller buffer); checking right after an unsure token once the buffer holds 16 is
+  1.26x; a two-way branch at unsure tokens, if it were free to draft, 1.37x to 1.44x; no
+  rejections 1.57x. At 32B on the B200 the same rows are 0.75x (measured 0.78x), 0.82x,
+  0.90x to 0.96x and 1.03x. The model is a few percent optimistic about extra checks:
+  the one such schedule that was run on the L40S (no minimum buffer) measured no gain
+  (LOG 34).
+- **A BF16 check costs 1.8 replica rounds on the L40S (LOG 65).** Median times in the
+  one-server engine: a round 14.6 ms, a check 26.6 ms, BF16's prompt pass 27.1 ms.
 - **The win is on long answers (Studies 9 and 10).** Held-out on the L40S the hierarchy
   is faster on 90% of GSM8K prompts (234-token answers, 1.18x) but 60% of HumanEval
   prompts (67 tokens, 1.01x). Its median HumanEval prompt is 1.14x faster; a minority of
@@ -441,30 +446,30 @@ Runs: `trace32b`, `traceL2_q276`.
 
 ### Study 12. Other check schedules and branching, replayed on the same token streams
 
-Exact check. A trace fixes what the replica drafts and where BF16 rejects, so any rule for *when* to check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the measured time of a replica round plus checks times the measured time of a BF16 check (`COSTS`), and compared with DFlash's measured time per token on the same prompts. It leaves out each request's start-up, so read the rows against the first one, which replays the schedule that actually ran. The branch rows assume the second branch costs nothing to draft: they are the most a two-way branch could give, not a forecast.
+Exact check. A trace fixes what the replica drafts and where BF16 rejects, so any rule for *when* to check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the measured time of a replica round plus checks times the measured time of a BF16 check (`COSTS`), and plus each request's two prompt passes, and compared with DFlash's measured time per token on the same prompts. Read the rows against the first one, which replays the schedule that actually ran. The branch rows assume the second branch costs nothing to draft: they are the most a two-way branch could give, not a forecast.
 
 | Run | Schedule | Sent per check | Committed per check | Discarded | Modelled time per token | Modelled vs DFlash |
 | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | As run: check at the buffer target | 47.6 | 35.0 | 26.4% | 4.48 ms | 1.18x |
-| L40S · Qwen3-8B, math and code, exact | Buffer target 17 | 20.4 | 18.1 | 11.3% | 4.82 ms | 1.1x |
-| L40S · Qwen3-8B, math and code, exact | Buffer target 33 | 34.1 | 27.5 | 19.3% | 4.45 ms | 1.19x |
-| L40S · Qwen3-8B, math and code, exact | Buffer target 97 | 83.3 | 48.0 | 42.4% | 5.19 ms | 1.02x |
-| L40S · Qwen3-8B, math and code, exact | Also check after a token with replica gap under 0.5 | 26.5 | 23.5 | 11.2% | 4.37 ms | 1.21x |
-| L40S · Qwen3-8B, math and code, exact | The same, once the buffer holds 16 | 31.5 | 26.9 | 14.5% | 4.3 ms | 1.23x |
-| L40S · Qwen3-8B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 39.1 | 31.2 | 20.0% | 4.33 ms | 1.22x |
-| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 46.7 | 40.1 | 14.2% | 3.86 ms | 1.37x |
-| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 46.4 | 42.1 | 9.2% | 3.66 ms | 1.45x |
-| L40S · Qwen3-8B, math and code, exact | No rejections at all (the ceiling) | 46.0 | 46.0 | 0.0% | 3.33 ms | 1.59x |
-| B200 · Qwen3-32B, math and code, exact | As run: check at the buffer target | 46.9 | 33.5 | 28.7% | 3.38 ms | 0.79x |
-| B200 · Qwen3-32B, math and code, exact | Buffer target 17 | 19.7 | 17.4 | 11.9% | 3.23 ms | 0.83x |
-| B200 · Qwen3-32B, math and code, exact | Buffer target 33 | 33.3 | 26.6 | 20.2% | 3.18 ms | 0.84x |
-| B200 · Qwen3-32B, math and code, exact | Buffer target 97 | 83.3 | 45.1 | 45.8% | 4.19 ms | 0.64x |
-| B200 · Qwen3-32B, math and code, exact | Also check after a token with replica gap under 0.5 | 22.5 | 20.1 | 10.3% | 3.07 ms | 0.87x |
-| B200 · Qwen3-32B, math and code, exact | The same, once the buffer holds 16 | 28.6 | 24.4 | 14.8% | 3.07 ms | 0.87x |
-| B200 · Qwen3-32B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 36.2 | 29.1 | 19.6% | 3.11 ms | 0.86x |
-| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 45.9 | 39.8 | 13.2% | 2.78 ms | 0.96x |
-| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 45.7 | 42.2 | 7.6% | 2.62 ms | 1.02x |
-| B200 · Qwen3-32B, math and code, exact | No rejections at all (the ceiling) | 45.4 | 45.4 | 0.0% | 2.42 ms | 1.1x |
+| L40S · Qwen3-8B, math and code, exact | As run: check at the buffer target | 47.6 | 35.0 | 26.4% | 4.45 ms | 1.19x |
+| L40S · Qwen3-8B, math and code, exact | Buffer target 17 | 20.4 | 18.1 | 11.3% | 4.58 ms | 1.16x |
+| L40S · Qwen3-8B, math and code, exact | Buffer target 33 | 34.1 | 27.5 | 19.3% | 4.36 ms | 1.21x |
+| L40S · Qwen3-8B, math and code, exact | Buffer target 97 | 83.3 | 48.0 | 42.4% | 5.21 ms | 1.02x |
+| L40S · Qwen3-8B, math and code, exact | Also check after a token with replica gap under 0.5 | 26.5 | 23.5 | 11.2% | 4.24 ms | 1.25x |
+| L40S · Qwen3-8B, math and code, exact | The same, once the buffer holds 16 | 31.5 | 26.9 | 14.5% | 4.2 ms | 1.26x |
+| L40S · Qwen3-8B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 39.1 | 31.2 | 20.0% | 4.27 ms | 1.24x |
+| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 46.7 | 40.1 | 14.2% | 3.87 ms | 1.37x |
+| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 46.4 | 42.1 | 9.2% | 3.68 ms | 1.44x |
+| L40S · Qwen3-8B, math and code, exact | No rejections at all (the ceiling) | 46.0 | 46.0 | 0.0% | 3.36 ms | 1.57x |
+| B200 · Qwen3-32B, math and code, exact | As run: check at the buffer target | 46.9 | 33.5 | 28.7% | 3.55 ms | 0.75x |
+| B200 · Qwen3-32B, math and code, exact | Buffer target 17 | 19.7 | 17.4 | 11.9% | 3.4 ms | 0.78x |
+| B200 · Qwen3-32B, math and code, exact | Buffer target 33 | 33.3 | 26.6 | 20.2% | 3.35 ms | 0.8x |
+| B200 · Qwen3-32B, math and code, exact | Buffer target 97 | 83.3 | 45.1 | 45.8% | 4.35 ms | 0.61x |
+| B200 · Qwen3-32B, math and code, exact | Also check after a token with replica gap under 0.5 | 22.5 | 20.1 | 10.3% | 3.24 ms | 0.82x |
+| B200 · Qwen3-32B, math and code, exact | The same, once the buffer holds 16 | 28.6 | 24.4 | 14.8% | 3.24 ms | 0.82x |
+| B200 · Qwen3-32B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 36.2 | 29.1 | 19.6% | 3.28 ms | 0.81x |
+| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 45.9 | 39.8 | 13.2% | 2.95 ms | 0.9x |
+| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 45.7 | 42.2 | 7.6% | 2.79 ms | 0.96x |
+| B200 · Qwen3-32B, math and code, exact | No rejections at all (the ceiling) | 45.4 | 45.4 | 0.0% | 2.59 ms | 1.03x |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -490,19 +495,20 @@ B200 at 32B, before comparing anything else against the numbers above.
 
 1. **Lose less of the buffer to rejections** (the waste factor; worth up to 1.14x to
    1.44x).
-   - *Relaxed check.* Done: 1.32x at delta 1.0 with BF16's accuracy. The output is no
+   - *Relaxed check.* Done: 1.34x at delta 1.0 with BF16's accuracy. The output is no
      longer BF16's exact output.
    - *A more faithful replica.* Each rejection costs about half a buffer, so agreement
      is worth far more than its size suggests: 25.2 to 26.9 tokens kept per check came
-     from a larger quantization set alone. GPTQ dampening made no difference (LOG 61).
-     Next: a set with real code coverage (running), the same for the 4B and 32B
-     replicas, keeping the few most sensitive layers at higher precision, and
-     fine-tuning the replica's logits towards BF16's on BF16's own outputs.
+     from a larger quantization set alone, and 27.7 with 1,044 prompts (1.16x). GPTQ
+     dampening made no difference (LOG 61). More data of the same kind is running out
+     of return; next are the same larger set for the 4B and 32B replicas, keeping the
+     few most sensitive layers at higher precision, and fine-tuning the replica's
+     logits towards BF16's on BF16's own outputs.
    - *Branching at unsure tokens.* When the replica's top two choices are close, also
      draft the continuation of its second choice, and let BF16 pick the branch. A branch
      at gaps under 0.5 would meet 60% of rejections and survive about 90% of those
      (Study 5); Study 8 shows why nothing cheaper works; Study 12 puts the most it could
-     give at 1.37x to 1.45x on the L40S and about 1.0x on the B200. It only pays if the
+     give at 1.37x to 1.44x on the L40S and under 1.0x on the B200. It only pays if the
      second branch is drafted in the same rounds as the first
      (a batch of two through the replica, which is nearly free while the replica is
      memory-bound): drafted in extra rounds, a branch costs a full tail and is used only
@@ -511,7 +517,7 @@ B200 at 32B, before comparing anything else against the numbers above.
      score both (SGLang's tree verification for EAGLE does this with an attention mask).
    - *A check schedule that follows the replica's confidence.* Verifying at every unsure
      token costs too many BF16 passes; never doing it loses long tails. Checking after an
-     unsure token only once the buffer holds 16 models at +4% on the L40S and +10% on the
+     unsure token only once the buffer holds 16 models at +6% on the L40S and +9% on the
      B200 (Study 12), and a short buffer right after a rejection follows from Study 4.
      `TINYML_HIER_RISK_CAP` implements a schedule of this kind; pick its cap by replaying
      a trace with `simulate` before spending GPU time on it.
@@ -669,11 +675,10 @@ before commit `e30ffb4`. `tools/status.sh` lists what is still running; `tools/s
 
 | Run | GPU | Question it answers |
 | --- | --- | --- |
-| `evalL_relaxed_pair`, `evalL_relaxed_pair_d05`, `evalL_relaxed_pair_d025` | L40S | The relaxed comparison at thresholds 1.0, 0.5 and 0.25, each in one job with relaxed DFlash, using the replica quantized on 276 other prompts. The 1.32x above comes from separate jobs and the older replica. |
+| `evalL_relaxed_pair_d05`, `evalL_relaxed_pair_d025` | L40S | The relaxed comparison at thresholds 0.5 and 0.25, each in one job with relaxed DFlash, using the replica quantized on 276 other prompts (1.0 gave 1.34x). |
 | `eval4_l4` | L4 | Qwen3-4B through the one-server engine on held-out prompts (the A10G gave 0.94x). |
-| `evalL_pair_q1k` | L40S | DFlash against the hierarchy with a replica quantized on 1,044 prompts, 256 of them code (`qwen3_8b-replica-nvfp4-a16-q1k`, already built). |
 | `eval32a4_d025`, `eval32a4_d05`, `eval32a4_d1`, `eval32a4_d1_k128` | B200 | Qwen3-32B with the 4-bit-activation replica (the cheap one) and a relaxed check, one server, each in one job with relaxed DFlash. |
-| `trace32_a4`, `traceL2_nl`, `timingL_q276` | B200, L40S | A trace of the 4-bit-activation replica at 32B, a trace of the natural-language sets, and phase timings on the L40S for the cost model in Study 12. |
+| `trace32_a4`, `traceL2_nl` | B200, L40S | A trace of the 4-bit-activation replica at 32B and a trace of the natural-language sets, for the studies in section 5. |
 
 Two earlier runs were cut short when the Modal workspace reached its spend limit (since
 raised). Their rows are on the Volume and in `.results/part/`:

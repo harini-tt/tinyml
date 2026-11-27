@@ -34,6 +34,11 @@ while :; do
 import json, sys
 print(next((a['state'] for a in json.load(sys.stdin) if a['app_id'] == '$app'), 'unknown'))" 2>/dev/null)
   if [ "$state" = "stopped" ]; then
+    sleep 20  # The summary can appear on the Volume a moment after the app stops.
+    if uv run --locked modal volume ls tinyml-experiments "/runs/$1" 2>/dev/null | grep -q "summary.json"; then
+      echo "$1: finished $(LC_ALL=C grep -aE '^\{"ok"' "$log" | tail -1)"
+      exit 0
+    fi
     echo "$1: the app stopped without finishing; see $log"
     exit 1
   fi

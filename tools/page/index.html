@@ -28,10 +28,10 @@
     <h1 class="hs-title" id="title">Hierarchical speculative decoding: results</h1>
     <p class="hs-take" id="abstract">
       Hierarchical speculative decoding puts a 4-bit copy of the model between a block drafter (DFlash) and the full-precision BF16 model. The drafter proposes tokens, the 4-bit replica checks them cheaply and fills a buffer, and BF16 verifies the whole buffer in one pass. With an exact check, Qwen3-8B on an L40S runs
-      <b data-draw="fig" data-source="p_main" data-field="ours_vs_dflash" data-where="id=l40s-8b.exact.one-q276" data-format="x">—</b>
+      <b data-draw="fig" data-source="p_main" data-field="ours_vs_dflash" data-where="id=l40s-8b.exact.one-q1k" data-format="x">—</b>
       as fast as DFlash on 255 held-out prompts, and about twice as fast as a QuantSpec-style scheme on every GPU tried. With the same relaxed check given to both methods it runs
-      <b data-draw="fig" data-source="p_main" data-field="ours_vs_dflash" data-where="id=l40s-8b.relaxed.one" data-format="x">—</b>
-      as fast as DFlash on those prompts, with the same GSM8K accuracy as BF16. With the exact check, Qwen3-32B's output matches BF16 token for token on
+      <b data-draw="fig" data-source="p_main" data-field="ours_vs_dflash" data-where="id=l40s-8b.relaxed.one-q276" data-format="x">—</b>
+      as fast as DFlash on those prompts, with GSM8K accuracy that matches BF16 (118 and 117 of 127). With the exact check, Qwen3-32B's output matches BF16 token for token on
       <b data-draw="fig" data-source="p_fidelity" data-field="identical" data-where="id=hier-0" data-format="int">—</b>
       of 256 held-out prompts. Two BF16 runs match each other on
       <b data-draw="fig" data-source="p_fidelity" data-field="identical" data-where="id=bf16" data-format="int">—</b>,
@@ -44,7 +44,7 @@
     <h2 class="hs-h">1. Speed against DFlash under the same acceptance rule</h2>
     <p class="hs-text">Each row compares the two methods under one acceptance rule. An exact check accepts a token only if it is BF16's own top choice. A relaxed check also accepts a token that BF16 scores within delta of its top choice, and is applied to DFlash in the same way.</p>
     <div class="hs-card">
-      <p class="hs-caption"><b>Table 1.</b> The hierarchy's speed divided by DFlash's on math and code prompts (GSM8K and HumanEval), batch size 1, greedy decoding, with a 95% interval over prompts. Held-out prompts are the ones to quote: the replica is quantized using BF16's outputs on the calibration prompts, so BF16 agrees with it more often there and speeds measured on them are optimistic. The exact L40S row uses a replica quantized on BF16's outputs for 276 other prompts (256 from GSM8K, 20 from HumanEval) that are in neither set; with the replica quantized on the calibration prompts the same comparison gives 1.09× (1.05 to 1.12). An interval that includes 1.00 means no measurable difference. In the relaxed rows the two methods ran in separate jobs and each is measured as a speed-up over the BF16 run in its own job.</p>
+      <p class="hs-caption"><b>Table 1.</b> The hierarchy's speed divided by DFlash's on math and code prompts (GSM8K and HumanEval), batch size 1, greedy decoding, with a 95% interval over prompts. Held-out prompts are the ones to quote: the replica is quantized using BF16's outputs on the calibration prompts, so BF16 agrees with it more often there and speeds measured on them are optimistic. The L40S rows use replicas quantized on BF16's outputs for other prompts that are in neither set: 1,044 for the exact row (768 from GSM8K, 20 from HumanEval, 256 from MBPP) and 276 for the relaxed row. With the replica quantized on the calibration prompts the exact comparison gives 1.09× (1.05 to 1.12). An interval that includes 1.00 means no measurable difference. In the L40S rows both methods ran in one job. In the B200 row they ran in separate jobs and each is measured as a speed-up over the BF16 run in its own job.</p>
       <div class="hs-scroll dash-skeleton" id="main-box">
         <table class="hs-table" id="main-table" data-source="p_main" data-row-key="id">
           <thead>
@@ -136,9 +136,9 @@
   <section class="hs-section" id="gsm8k">
     <h2 class="hs-h">5. The lead is larger on GSM8K</h2>
     <p class="hs-text">The tables above average over two benchmarks. On GSM8K alone, where answers are worked solutions of about 190 tokens against about 70 for a HumanEval function body, the hierarchy's lead over DFlash is larger. The held-out run of Table 1 shows the same pattern:
-      <b data-draw="fig" data-source="p_main" data-field="gsm8k" data-where="id=l40s-8b.exact.one-q276" data-format="x">—</b>
+      <b data-draw="fig" data-source="p_main" data-field="gsm8k" data-where="id=l40s-8b.exact.one-q1k" data-format="x">—</b>
       on GSM8K and
-      <b data-draw="fig" data-source="p_main" data-field="humaneval" data-where="id=l40s-8b.exact.one-q276" data-format="x">—</b>
+      <b data-draw="fig" data-source="p_main" data-field="humaneval" data-where="id=l40s-8b.exact.one-q1k" data-format="x">—</b>
       on HumanEval.</p>
     <div class="hs-card">
       <p class="hs-caption"><b>Table 5.</b> GSM8K calibration prompts only. Speed-up over plain BF16 on the same prompts, and the hierarchy's speed divided by DFlash's.</p>
@@ -214,7 +214,7 @@
       <li><b>Replica.</b> The same model with NVFP4 4-bit weights. Its activations either stay in BF16 or are quantized to 4 bits as well; the second form runs only on the B200. Each speed row uses the faster of the two under its acceptance rule. Table 3 uses the replica with 4-bit activations.</li>
       <li><b>Baselines.</b> Plain BF16 greedy decoding; DFlash drafting directly for BF16, with the faster of a BF16 and an NVFP4 drafter; a QuantSpec-style scheme in which the replica drafts for BF16.</li>
       <li><b>Serving.</b> SGLang at one pinned commit for every method, batch size 1, greedy decoding.</li>
-      <li><b>Prompts.</b> Two sets. The calibration set (16 GSM8K and 16 HumanEval prompts) is used to quantize the replica and to tune buffer sizes; speeds measured on it favour the hierarchy. The held-out set (128 further prompts from each benchmark) is used for accuracy, output identity and the held-out rows of Table 1. A third set of 276 prompts, disjoint from both, is used only to quantize the replica of the first row of Table 1. The first prompt of every run is discarded for every method, because it can pay a server cold start.</li>
+      <li><b>Prompts.</b> Two sets. The calibration set (16 GSM8K and 16 HumanEval prompts) is used to quantize the replica and to tune buffer sizes; speeds measured on it favour the hierarchy. The held-out set (128 further prompts from each benchmark) is used for accuracy, output identity and the held-out rows of Table 1. Further prompts, disjoint from both (up to 1,044, including 256 MBPP problems rewritten in HumanEval's form), are used only to quantize the replicas of the L40S rows of Table 1. The first prompt of every run is discarded for every method, because it can pay a server cold start.</li>
       <li><b>Speed-ups.</b> Tokens per second divided by the plain BF16 run measured in the same job.</li>
     </ul>
   </section>

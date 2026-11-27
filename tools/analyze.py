@@ -244,12 +244,13 @@ def gap_label(margin):
     return next(text for low, high, text in GAP_EDGES if low <= margin < high)
 
 
-# One-server costs for the schedule model: ms per replica round, ms per BF16 check, and
-# DFlash's measured ms per token on the same prompts (same-job run where there is one).
+# One-server costs for the schedule model: ms per replica round, ms per BF16 check, ms per
+# request for the two prompt passes, and DFlash's measured ms per token on the same
+# prompts (same-job run where there is one).
 COSTS = {
-    "traceL2_q276": {"round_ms": 14.8, "check_ms": 34.8, "dflash_ms_token": 1000 / 188.9,
-                     "source": "two-server round and check times (l40s_8b); DFlash from evalL_pair_q276"},
-    "trace32b": {"round_ms": 10.2, "check_ms": 14.9, "dflash_ms_token": 1000 / 374.9,
+    "traceL2_q276": {"round_ms": 14.6, "check_ms": 26.6, "request_ms": 27.1 + 13.6, "dflash_ms_token": 1000 / 188.9,
+                     "source": "one-server phase timing (timingL_q276, medians); DFlash from evalL_pair_q276"},
+    "trace32b": {"round_ms": 10.2, "check_ms": 14.9, "request_ms": 14.8 + 11.6, "dflash_ms_token": 1000 / 374.9,
                  "source": "one-server phase timing (LOG 44); DFlash from eval32_direct"},
 }
 BLOCK = 16
@@ -430,7 +431,8 @@ def trace_studies():
                             row["second"] = True
                 result = simulate(groups, **{"budget": target, "mean_round": mean_round, **options})
                 drafted, checks, committed = result
-                ms = (drafted / mean_round * cost["round_ms"] + checks * cost["check_ms"]) / committed
+                ms = (drafted / mean_round * cost["round_ms"] + checks * cost["check_ms"]
+                      + len(groups) * cost["request_ms"]) / committed
                 schedules.append({"setup": setup, "schedule": label, "sent_per_check": round(drafted / checks, 1),
                                   "committed_per_check": round(committed / checks, 1),
                                   "discarded_pct": pct(drafted - committed, drafted) if drafted > committed else 0.0,
@@ -540,8 +542,8 @@ STUDIES = [  # table name, heading, how to read it, columns
      "Exact check. A trace fixes what the replica drafts and where BF16 rejects, so any rule for *when* to "
      "check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the "
      "measured time of a replica round plus checks times the measured time of a BF16 check (`COSTS`), and "
-     "compared with DFlash's measured time per token on the same prompts. It leaves out each request's "
-     "start-up, so read the rows against the first one, which replays the schedule that actually ran. "
+     "plus each request's two prompt passes, and compared with DFlash's measured time per token on the same "
+     "prompts. Read the rows against the first one, which replays the schedule that actually ran. "
      "The branch rows assume the second branch costs nothing to draft: they are the most a two-way "
      "branch could give, not a forecast.",
      [("setup", "Run"), ("schedule", "Schedule"), ("sent_per_check", "Sent per check"),

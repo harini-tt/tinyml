@@ -814,8 +814,8 @@
    "sent_per_check": 47.6,
    "committed_per_check": 35.0,
    "discarded_pct": 26.4,
-   "ms_token": 4.48,
-   "vs_dflash": 1.18,
+   "ms_token": 4.45,
+   "vs_dflash": 1.19,
    "trace": "traceL2_q276"
   },
   {
@@ -824,8 +824,8 @@
    "sent_per_check": 20.4,
    "committed_per_check": 18.1,
    "discarded_pct": 11.3,
-   "ms_token": 4.82,
-   "vs_dflash": 1.1,
+   "ms_token": 4.58,
+   "vs_dflash": 1.16,
    "trace": "traceL2_q276"
   },
   {
@@ -834,8 +834,8 @@
    "sent_per_check": 34.1,
    "committed_per_check": 27.5,
    "discarded_pct": 19.3,
-   "ms_token": 4.45,
-   "vs_dflash": 1.19,
+   "ms_token": 4.36,
+   "vs_dflash": 1.21,
    "trace": "traceL2_q276"
   },
   {
@@ -844,7 +844,7 @@
    "sent_per_check": 83.3,
    "committed_per_check": 48.0,
    "discarded_pct": 42.4,
-   "ms_token": 5.19,
+   "ms_token": 5.21,
    "vs_dflash": 1.02,
    "trace": "traceL2_q276"
   },
@@ -854,8 +854,8 @@
    "sent_per_check": 26.5,
    "committed_per_check": 23.5,
    "discarded_pct": 11.2,
-   "ms_token": 4.37,
-   "vs_dflash": 1.21,
+   "ms_token": 4.24,
+   "vs_dflash": 1.25,
    "trace": "traceL2_q276"
   },
   {
@@ -864,8 +864,8 @@
    "sent_per_check": 31.5,
    "committed_per_check": 26.9,
    "discarded_pct": 14.5,
-   "ms_token": 4.3,
-   "vs_dflash": 1.23,
+   "ms_token": 4.2,
+   "vs_dflash": 1.26,
    "trace": "traceL2_q276"
   },
   {
@@ -874,8 +874,8 @@
    "sent_per_check": 39.1,
    "committed_per_check": 31.2,
    "discarded_pct": 20.0,
-   "ms_token": 4.33,
-   "vs_dflash": 1.22,
+   "ms_token": 4.27,
+   "vs_dflash": 1.24,
    "trace": "traceL2_q276"
   },
   {
@@ -884,7 +884,7 @@
    "sent_per_check": 46.7,
    "committed_per_check": 40.1,
    "discarded_pct": 14.2,
-   "ms_token": 3.86,
+   "ms_token": 3.87,
    "vs_dflash": 1.37,
    "trace": "traceL2_q276"
   },
@@ -894,8 +894,8 @@
    "sent_per_check": 46.4,
    "committed_per_check": 42.1,
    "discarded_pct": 9.2,
-   "ms_token": 3.66,
-   "vs_dflash": 1.45,
+   "ms_token": 3.68,
+   "vs_dflash": 1.44,
    "trace": "traceL2_q276"
   },
   {
@@ -904,8 +904,8 @@
    "sent_per_check": 46.0,
    "committed_per_check": 46.0,
    "discarded_pct": 0.0,
-   "ms_token": 3.33,
-   "vs_dflash": 1.59,
+   "ms_token": 3.36,
+   "vs_dflash": 1.57,
    "trace": "traceL2_q276"
   },
   {
@@ -914,8 +914,8 @@
    "sent_per_check": 46.9,
    "committed_per_check": 33.5,
    "discarded_pct": 28.7,
-   "ms_token": 3.38,
-   "vs_dflash": 0.79,
+   "ms_token": 3.55,
+   "vs_dflash": 0.75,
    "trace": "trace32b"
   },
   {
@@ -924,8 +924,8 @@
    "sent_per_check": 19.7,
    "committed_per_check": 17.4,
    "discarded_pct": 11.9,
-   "ms_token": 3.23,
-   "vs_dflash": 0.83,
+   "ms_token": 3.4,
+   "vs_dflash": 0.78,
    "trace": "trace32b"
   },
   {
@@ -934,8 +934,8 @@
    "sent_per_check": 33.3,
    "committed_per_check": 26.6,
    "discarded_pct": 20.2,
-   "ms_token": 3.18,
-   "vs_dflash": 0.84,
+   "ms_token": 3.35,
+   "vs_dflash": 0.8,
    "trace": "trace32b"
   },
   {
@@ -944,8 +944,8 @@
    "sent_per_check": 83.3,
    "committed_per_check": 45.1,
    "discarded_pct": 45.8,
-   "ms_token": 4.19,
-   "vs_dflash": 0.64,
+   "ms_token": 4.35,
+   "vs_dflash": 0.61,
    "trace": "trace32b"
   },
   {
@@ -954,8 +954,8 @@
    "sent_per_check": 22.5,
    "committed_per_check": 20.1,
    "discarded_pct": 10.3,
-   "ms_token": 3.07,
-   "vs_dflash": 0.87,
+   "ms_token": 3.24,
+   "vs_dflash": 0.82,
    "trace": "trace32b"
   },
   {
@@ -964,8 +964,8 @@
    "sent_per_check": 28.6,
    "committed_per_check": 24.4,
    "discarded_pct": 14.8,
-   "ms_token": 3.07,
-   "vs_dflash": 0.87,
+   "ms_token": 3.24,
+   "vs_dflash": 0.82,
    "trace": "trace32b"
   },
   {
@@ -974,8 +974,8 @@
    "sent_per_check": 36.2,
    "committed_per_check": 29.1,
    "discarded_pct": 19.6,
-   "ms_token": 3.11,
-   "vs_dflash": 0.86,
+   "ms_token": 3.28,
+   "vs_dflash": 0.81,
    "trace": "trace32b"
   },
   {
@@ -984,8 +984,8 @@
    "sent_per_check": 45.9,
    "committed_per_check": 39.8,
    "discarded_pct": 13.2,
-   "ms_token": 2.78,
-   "vs_dflash": 0.96,
+   "ms_token": 2.95,
+   "vs_dflash": 0.9,
    "trace": "trace32b"
   },
   {
@@ -994,8 +994,8 @@
    "sent_per_check": 45.7,
    "committed_per_check": 42.2,
    "discarded_pct": 7.6,
-   "ms_token": 2.62,
-   "vs_dflash": 1.02,
+   "ms_token": 2.79,
+   "vs_dflash": 0.96,
    "trace": "trace32b"
   },
   {
@@ -1004,8 +1004,8 @@
    "sent_per_check": 45.4,
    "committed_per_check": 45.4,
    "discarded_pct": 0.0,
-   "ms_token": 2.42,
-   "vs_dflash": 1.1,
+   "ms_token": 2.59,
+   "vs_dflash": 1.03,
    "trace": "trace32b"
   }
  ]
