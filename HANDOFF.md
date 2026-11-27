@@ -63,6 +63,28 @@ The results page (a private Claude artifact owned by the repository owner; ask t
 the link) shows only the favourable results, as a paper would. Its source is
 `tools/page/index.html` and its data is `experiments/tables/p_*.json`.
 
+### Updates since initial handoff
+
+- **Same-machine L40S one-server exact (`K=48`, on-policy GPTQ `NVFP4A16` replica,
+  optimized plugin):** Confirmed **1.21x DFlash** (223.1 vs 183.7 tokens/s on 31 warm
+  calibration prompts; 1.27x GSM8K, 1.08x HumanEval; 1.20x with `TINYML_HIER_PIPELINE=0`;
+  16/16 GSM8K accuracy, 26/32 token-identical to DFlash). Data-free RTN `NVFP4A16`
+  dropped agreement to ~98.3%–98.6% (0.97x DFlash), whereas on-policy GPTQ calibration
+  restored ~99.35% agreement and cut BF16 verify calls by 29% (185 to 131).
+- **B200 CUDA-graph GEMM benchmark (`gemm_bench/b200_graph.json`):** Inside CUDA graphs,
+  `nvfp4_a4` (`mm_fp4` + `fp4_quantize`) is HBM bandwidth-bound on 32B decode/draft
+  shapes (5.95–6.36 TB/s vs BF16 5.73–5.94 TB/s), whereas `nvfp4_a16` (`mm_bf16_fp4`)
+  collapses on large-K `mlp down` (1.70–1.74 TB/s on 32B; 1.26–1.29 TB/s on 8B — slower
+  than BF16), explaining the 2.6 TB/s server-level ceiling for W4A16 on B200.
+- **One-server plugin (`sglang_plugin/tinyml_sglang/worker.py`):** Added tile-aligned
+  verify width (`width = K` instead of `K + 1`), tighter `inner_budget`
+  (`width - min(block, 8)`), `TINYML_HIER_PREFILL_GRAPH` default `0`, GPU-resident
+  verify/commit (one scalar sync, zero H2D copies), native BF16 `topk(2)`, EOS exemption
+  under `delta > 0`, SGLang `on_publish` mid-step overlap (`TINYML_HIER_PIPELINE=1`),
+  and cumulative-risk early verification (`TINYML_HIER_RISK_CAP` and
+  `TINYML_HIER_RISK_MIN_TOKENS`, packed into the 16-byte async metadata transfer with
+  zero extra syncs; CPU-tested and ready for L40S validation).
+
 ## How to read a number
 
 Three rules were learned the hard way. `tools/summarize.py` applies all of them.
@@ -97,7 +119,7 @@ earlier set of "per generated token" numbers came from that and was withdrawn.
 | `sglang_engine/gemm_bench.py` | Times one linear layer's matmul for BF16 and the 4-bit kernels |
 | `modal_b200.py` | Runs everything on Modal GPUs; grades HumanEval in an isolated container |
 | `tools/` | Scripts to make variants and plans, launch, download, summarize |
-| `tests/` | 365 CPU tests; `uv run --locked python -m pytest -q` |
+| `tests/` | 375 CPU tests; `uv run --locked python -m pytest -q` |
 
 Raw run records are not in git. They are on the Modal Volume `tinyml-experiments`
 (environment `main`) under `runs/NAME/`, in the owner's Modal workspace. Each holds
@@ -149,9 +171,13 @@ Set these in a study's `[sglang.extra_env]` (see `experiments/studies/study.hc.l
 | --- | --- |
 | `TINYML_HIER_MODE` | `hier` (the hierarchy), `relaxed` (relaxed DFlash baseline), `passthrough`, `build` |
 | `TINYML_HIER_TARGET` | The BF16 checkpoint to verify with |
-| `TINYML_HIER_BUFFER` | Buffer size K; the BF16 pass covers K + 1 positions |
+| `TINYML_HIER_BUFFER` | Buffer size K; the BF16 pass covers K positions (tile-aligned) |
 | `TINYML_HIER_DELTA` | Acceptance threshold; 0 is exact. In `hier` mode with a threshold above 0, a server that runs DFlash straight onto the BF16 target gets the same relaxed test, so one job measures the relaxed hierarchy and relaxed DFlash. |
-| `TINYML_HIER_MARGIN` | Verify early when the replica's top-two logit gap is below this |
+| `TINYML_HIER_MARGIN` | Verify early when the replica's top-two logit gap is below this (`0` logs gaps only) |
+| `TINYML_HIER_RISK_CAP` | Cumulative-risk cap (`> 0`, requires `TINYML_HIER_MARGIN > 0`); each emitted token adds `clamp(1 - gap / margin, 0)` (CPU-tested, ready for L40S validation) |
+| `TINYML_HIER_RISK_MIN_TOKENS` | Minimum buffered tokens before cumulative-risk early verification triggers (default `16`) |
+| `TINYML_HIER_PIPELINE` | `1` (default) overlaps round metadata D2H and next-round host prep via `on_publish`; `0` syncs after each round |
+| `TINYML_HIER_PREFILL_GRAPH` | `1` captures a verifier prefill CUDA graph; `0` (default) keeps verifier prefill eager |
 | `TINYML_HIER_TIMING` | `1` logs time per phase (slows the run; diagnosis only) |
 
 The inner server also needs `--disable-overlap-schedule` and a `--context-length` above
@@ -211,18 +237,23 @@ on a new GPU is to time BF16 and the replica alone and look for a ratio near 2.5
 
 In rough order of value:
 
-1. **Quantize the replica on more prompts.** Going from 32 calibration sequences to 276
+1. **Validate `K=64`, cumulative-risk early verification (`TINYML_HIER_RISK_CAP`), and
+   the optimized plugin on held-out prompts.** Re-benchmark the pipelined one-server
+   worker (`TINYML_HIER_PIPELINE=1`) on L40S calibration (`calL_pair_plan`, `K=64` +
+   risk cap) and held-out 256-prompt `evalL_pair_q276`, plus B200 32B (especially
+   relaxed `K=128` and exact `K=64`).
+2. **Quantize the replica on more prompts.** Going from 32 calibration sequences to 276
    other prompts raised the held-out exact-check lead on the L40S from 1.09x to 1.14x
    (`tools/build_quantcal.py`, manifest `quantcal`). Not yet tried: more prompts still,
    prompts closer to the test mix (HumanEval gains nothing: 1.01x), the same for the
    32B replica, and the relaxed rule with the new replica.
-2. **Keep the buffer after a rejection.** One BF16 rejection discards the rest of the
+3. **Keep the buffer after a rejection.** One BF16 rejection discards the rest of the
    buffer, which is the gap between 1.14x and the 1.44x ceiling on the L40S. The idea:
    where the replica is unsure, also carry its second choice as a branch, so that BF16
    can switch branch instead of discarding. Not built yet.
-3. **Finish the two runs cut short** (table above) if the QuantSpec-style scheme and the
+4. **Finish the two runs cut short** (table above) if the QuantSpec-style scheme and the
    two-server relaxed hierarchy are wanted on held-out prompts.
-4. **Make the weight-only replica as fast as the other one on the B200.** The kernel
+5. **Make the weight-only replica as fast as the other one on the B200.** The kernel
    benchmark (`experiments/tables/gemm_bench_b200.json`) shows the 4-bit-activation
    matmul already reads weights at memory speed (6 TB/s), while the weight-only matmul
    drops to 1.7 TB/s on the tall MLP down projection. Two things were tried and did not
@@ -230,8 +261,6 @@ In rough order of value:
    98.65%, 0.86x to 0.88x DFlash) and re-laying the weight out (1.25x at 16 rows). What
    is left is a kernel change that splits the work along the input width. Tree attention
    was discussed and deliberately not started.
-5. **Remove the per-round wait in the one-server fill loop.** It returns to Python after
-   every replica round (10.4 ms a round against about 9.2 ms in stock DFlash at 32B).
 6. **A second model family.** A DFlash drafter exists for Llama-3.1-8B, but the base
    model is gated on Hugging Face and needs an access token.
 7. **A task where 4-bit quantization visibly hurts accuracy** would strengthen the case
@@ -239,6 +268,9 @@ In rough order of value:
 
 ## Pitfalls
 
+- **Preparing a W4A16 replica.** `sglang_engine.prepare replica` needs
+  `--nvfp4-activations bf16` explicitly for W4A16 and `--calibration` (on-policy GPTQ):
+  data-free RTN loses ~0.8% agreement and erases the exact-check speedup on L40S.
 - **Jobs and the local client.** `tools/launch.sh` launches detached, so a job keeps
   running on Modal if this machine sleeps or loses its connection (before that, a
   connection drop stopped every in-flight job). The local log stops at a disconnect;
