@@ -2,6 +2,7 @@
 unless enabled, hooks only the DFlash worker, and the subclass adds nothing to it."""
 
 import logging
+import json
 import sys
 import types
 from pathlib import Path
@@ -101,7 +102,7 @@ def test_verifier_settings_and_graph_width():
     assert config == {
         "target": "Qwen/Qwen3-32B", "revision": None, "buffer": 64,
         "width": 64, "attention": None, "delta": 0.0, "margin": None,
-        "risk_cap": None, "risk_min_tokens": 16, "pipeline": True,
+        "risk_cap": None, "risk_min_tokens": 16, "pipeline": True, "trace": None,
     }
     assert worker.settings({worker.TARGET_ENV: "p"})["buffer"] == 32
     assert worker.settings({worker.TARGET_ENV: "p", worker.PIPELINE_ENV: "0"})["pipeline"] is False
@@ -983,3 +984,36 @@ def test_k64_buffer_boundaries_and_pipeline_equivalence(monkeypatch):
         pair_trunc.append((res.next_token_ids.tolist(), int(res.accept_lens[0])))
     assert pair_trunc[0] == pair_trunc[1]
 
+
+def test_rejections_are_counted_by_gap_with_the_second_choice_and_the_discarded_tail():
+    logged = []
+    verifier = worker.Verifier.__new__(worker.Verifier)
+    verifier.log = lambda message, *args: logged.append(message % args)
+    verifier.graph_replays = 0
+    verifier._watch = worker.Stopwatch(None, enabled=False)
+    # 6 drafted, BF16 accepts 2 and rejects the third (gap 0.3) for the replica's second choice.
+    record = lambda **extra: worker.Verifier.record(verifier, rounds=1, **extra)  # noqa: E731
+    record(drafted=6, committed=3, margins=[5.0, 3.0, 0.3, 9.0, 9.0, 9.0], accepted=2, second=True)
+    record(drafted=4, committed=2, margins=[5.0, 1.5, 9.0, 9.0], accepted=1, second=False)
+    record(drafted=3, committed=3, margins=[5.0, 5.0, 5.0], accepted=3)  # Nothing rejected.
+    by_label = dict(zip(worker.MARGIN_LABELS, verifier._rejections))
+    assert by_label["0.25"] == [1, 1, 3]  # One rejection, second choice, three tokens discarded.
+    assert by_label["1-2"] == [1, 0, 2]
+    assert sum(row[0] for row in verifier._rejections) == 2
+
+
+def test_a_trace_row_lets_other_acceptance_rules_be_replayed():
+    row = worker.trace_row(
+        request="r1", start=120, round_tokens=[3, 2], margins=[4.0, 0.3, 2.0, 1.0, 5.0],
+        gaps=[0.0, 0.25, 0.0, 1.5, 0.0], accepted=1, committed=2, second=True, delta=0.0,
+    )
+    assert row["drafted"] == 5 and row["rounds"] == 2 and row["second"] is True
+    kept = lambda d: next((i for i, gap in enumerate(row["gaps"]) if gap > d), len(row["gaps"]))  # noqa: E731
+    # Exact keeps one token, a threshold of 0.25 keeps three, 1.5 keeps the whole buffer.
+    assert [kept(d) for d in (0.0, 0.25, 1.0, 1.5)] == [1, 3, 3, 5]
+    assert json.loads(json.dumps(row)) == row
+
+
+def test_the_runner_up_is_never_the_emitted_token():
+    # Sure token, then two exact ties where the sort listed the emitted token second or first.
+    assert worker.runner_up([[5, 9], [7, 3], [3, 7]], [5, 3, 3]) == [9, 7, 7]

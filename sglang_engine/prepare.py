@@ -108,6 +108,9 @@ class Plan:
     # Mixed NVFP4 replica: module-name suffixes whose input activations stay BF16
     # (NVFP4A16) while every other linear layer uses 4-bit activations (NVFP4).
     a16_modules: tuple[str, ...] = ()
+    # GPTQ's Hessian dampening as a fraction of its mean diagonal; None = the library's
+    # default (0.01).
+    dampening: float | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -134,6 +137,7 @@ def replica_plan(
     algorithm: str | None = None,
     a16_modules: tuple[str, ...] = (),
     tag: str | None = None,
+    dampening: float | None = None,
 ) -> Plan:
     kernel(precision, nvfp4_activations)  # Raises for precisions without a kernel.
     a16_modules = tuple(a16_modules)
@@ -165,6 +169,8 @@ def replica_plan(
             f"{scheme} with {algorithm} needs calibration token IDs (--calibration); "
             "weight-only schemes can use --algorithm rtn without data"
         )
+    if dampening is not None and (algorithm != "gptq" or not 0 < dampening < 1):
+        raise ValueError("--dampening is a GPTQ setting between 0 and 1")
     variant = "a16" if scheme == "NVFP4A16" else ""
     if a16_modules:
         variant = f"mix-{tag}"
@@ -187,6 +193,7 @@ def replica_plan(
         spec.get("model_class"),
         "--quantization compressed-tensors",
         a16_modules,
+        dampening,
     )
 
 
@@ -327,12 +334,13 @@ def run_replica(plan: Plan) -> None:  # UNTESTED: needs CUDA + llmcompressor.
         model = model_class.from_pretrained(plan.source, revision=plan.revision, dtype="auto")
     tokenizer = transformers.AutoTokenizer.from_pretrained(plan.source, revision=plan.revision)
     modifier = GPTQModifier if plan.algorithm == "gptq" else QuantizationModifier
+    options = {} if plan.dampening is None else {"dampening_frac": plan.dampening}
     if plan.a16_modules:
         recipe = modifier(
-            config_groups=mixed_config_groups(plan.a16_modules), ignore=list(plan.ignore)
+            config_groups=mixed_config_groups(plan.a16_modules), ignore=list(plan.ignore), **options
         )
     else:
-        recipe = modifier(targets="Linear", scheme=plan.scheme, ignore=list(plan.ignore))
+        recipe = modifier(targets="Linear", scheme=plan.scheme, ignore=list(plan.ignore), **options)
     arguments = {"model": model, "recipe": recipe, "tokenizer": tokenizer}
     used = 0
     if plan.calibration:
@@ -395,6 +403,7 @@ def main(argv=None):
     replica.add_argument("--samples", type=int, default=256)
     replica.add_argument("--max-seq-length", type=int, help="Defaults to the study max_seq_len")
     replica.add_argument("--algorithm", choices=["gptq", "rtn"])
+    replica.add_argument("--dampening", type=float, help="GPTQ Hessian dampening fraction (library default 0.01)")
     replica.add_argument(
         "--mixed-a16",
         help="Comma-separated module names (e.g. down_proj,o_proj) that keep BF16 input "
@@ -456,6 +465,7 @@ def main(argv=None):
             algorithm=args.algorithm,
             a16_modules=tuple(filter(None, (args.mixed_a16 or "").split(","))),
             tag=args.tag,
+            dampening=args.dampening,
         )
     else:
         plan = drafter_plan(

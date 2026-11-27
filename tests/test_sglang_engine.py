@@ -746,15 +746,13 @@ def test_launch_argv_per_role():
     options = launch.settings({"max_seq_len": 1024})
     limited = launch.ServerSpec("target", "Qwen/Qwen3-8B", options=options)
     limited_args = launch.argv(limited)
-    assert limited_args[limited_args.index("--context-length") + 1] == "1024"
-    # A drafted server refuses inputs near its context length, so it gets headroom.
+    # A server refuses inputs near its context length, so every server gets headroom.
+    assert limited_args[limited_args.index("--context-length") + 1] == str(1024 + launch.CONTEXT_HEADROOM)
     drafted = launch.ServerSpec(
         "target_drafted", "Qwen/Qwen3-8B", drafter_path="z-lab/d", block_size=16, options=options
     )
     drafted_args = launch.argv(drafted)
-    assert drafted_args[drafted_args.index("--context-length") + 1] == str(
-        1024 + launch.DRAFTED_CONTEXT_HEADROOM
-    )
+    assert drafted_args[drafted_args.index("--context-length") + 1] == str(1024 + launch.CONTEXT_HEADROOM)
     inner = launch.ServerSpec(
         "inner", "ckpt/q", None, "compressed-tensors", "z-lab/d", None, None, 16, hybrid=True
     )
@@ -985,6 +983,15 @@ def test_a_tagged_replica_gets_its_own_directory():
     assert full.output.endswith("qwen3_8b-replica-nvfp4-q276")
     with pytest.raises(ValueError, match="alphanumeric"):
         prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", calibration="c.jsonl", tag="../x")
+    # GPTQ dampening is recorded in the plan; it is not an option for data-free rounding.
+    assert plain.dampening is None
+    damped = prepare.replica_plan(
+        spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", calibration="c.jsonl", dampening=0.05
+    )
+    assert damped.dampening == 0.05 and damped.to_dict()["dampening"] == 0.05
+    for bad in (dict(calibration="c.jsonl", dampening=0.0), dict(algorithm="rtn", dampening=0.05)):
+        with pytest.raises(ValueError, match="dampening"):
+            prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", **bad)
 
 
 def test_mixed_replica_targets_also_name_sglangs_fused_layers():

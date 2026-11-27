@@ -12,6 +12,7 @@ pattern for extra runners (speculative/draft_worker_common.py:72-121).
 """
 
 import inspect
+import json
 import logging
 import os
 import sys
@@ -36,6 +37,9 @@ RISK_MIN_TOKENS_ENV = "TINYML_HIER_RISK_MIN_TOKENS"
 # Overlap the next replica round's host prep + attention plan with the trailing
 # context-KV append via DFlashWorkerV2's on_publish hook. "0" syncs after each round.
 PIPELINE_ENV = "TINYML_HIER_PIPELINE"
+# Write one JSON line per BF16 verification to this file (see trace_row). For analysis
+# runs only: it reads logits back from the GPU, so speeds measured with it are not quoted.
+TRACE_ENV = "TINYML_HIER_TRACE"
 
 
 def _flag(text: str, *, default: bool) -> bool:
@@ -73,6 +77,7 @@ def settings(environ=os.environ) -> dict:
         "risk_cap": risk_cap,
         "risk_min_tokens": _risk_min_tokens(environ.get(RISK_MIN_TOKENS_ENV, "")),
         "pipeline": _flag(environ.get(PIPELINE_ENV, "1"), default=True),
+        "trace": environ.get(TRACE_ENV, "").strip() or None,
     }
 
 
@@ -143,6 +148,32 @@ def unsure(margins: list[float], threshold) -> bool:
     one keeps a rejection from costing the rest of a long buffer.
     """
     return bool(threshold) and any(margin < threshold for margin in margins)
+
+
+def runner_up(top_two: list[list[int]], emitted: list[int]) -> list[int]:
+    """The replica's second choice for each emitted token.
+
+    At an exact tie the sort that produced `top_two` may list the emitted token second,
+    so the runner-up is whichever of the two is not the token that was emitted.
+    """
+    return [second if first == token else first for (first, second), token in zip(top_two, emitted)]
+
+
+def trace_row(*, request: str, start: int, round_tokens: list[int], margins: list[float],
+              gaps: list[float], accepted: int, committed: int, second: bool, delta: float) -> dict:
+    """One BF16 verification, with enough to replay other acceptance rules offline.
+
+    gaps[i] is BF16's best logit minus its logit for the replica's token at buffer
+    position i (0 where they agree), computed with the replica's tokens before it as
+    context. The prefix accepted under any threshold d is the positions before the first
+    gap above d, so one exact run answers "how much would a relaxed check have kept".
+    margins[i] is the replica's own top-two gap there (empty unless gaps are counted).
+    """
+    return {
+        "request": request, "start": start, "rounds": len(round_tokens), "round_tokens": round_tokens,
+        "drafted": len(gaps), "accepted": accepted, "committed": committed, "second": bool(second),
+        "delta": delta, "gaps": [round(g, 3) for g in gaps], "margins": [round(m, 3) for m in margins],
+    }
 
 
 def tally_margins(histogram: list, margins: list[float], accepted: int, rejected: bool) -> None:
@@ -414,12 +445,21 @@ class Verifier:
 
     # --- Runtime (mode "hier") -------------------------------------------------------
 
-    def record(self, *, rounds: int, drafted: int, committed: int, margins=(), accepted: int = 0) -> None:
+    def record(self, *, rounds: int, drafted: int, committed: int, margins=(), accepted: int = 0,
+               second: bool = False) -> None:
         """Running totals, logged every 500 verifications (warning level is visible)."""
         totals = self.__dict__.setdefault("_totals", {"cycles": 0, "rounds": 0, "drafted": 0, "committed": 0})
         if margins:
             histogram = self.__dict__.setdefault("_margins", [[0, 0] for _ in MARGIN_LABELS])
             tally_margins(histogram, list(margins), accepted, rejected=accepted < drafted)
+            if accepted < drafted and accepted < len(margins):
+                # Per gap bucket: [rejections, rejections where BF16 chose the replica's
+                # second choice, replica tokens discarded after them].
+                lost = self.__dict__.setdefault("_rejections", [[0, 0, 0] for _ in MARGIN_LABELS])
+                row = lost[margin_bucket(margins[accepted])]
+                row[0] += 1
+                row[1] += int(second)
+                row[2] += drafted - accepted - 1
         totals["cycles"] += 1
         totals["rounds"] += rounds
         totals["drafted"] += drafted
@@ -446,8 +486,25 @@ class Verifier:
                     for label, (agreed, refused) in zip(MARGIN_LABELS, self._margins)
                 ),
             )
+        if "_rejections" in self.__dict__ and totals["cycles"] % 500 == 0:
+            self.log(
+                "rejections by replica top-two gap, rejected/BF16 chose the replica's second choice/tokens discarded: %s",
+                ", ".join(
+                    f"{label}: {count}/{chose}/{discarded}"
+                    for label, (count, chose, discarded) in zip(MARGIN_LABELS, self._rejections)
+                ),
+            )
         if self.watch.enabled and (totals["cycles"] in (50, 200) or totals["cycles"] % 250 == 0):
             self.log("timing per call: %s", self.watch.summary())
+
+    def trace(self, row: dict) -> None:
+        """Append one verification to the trace file (TINYML_HIER_TRACE)."""
+        handle = self.__dict__.get("_trace_file")
+        if handle is None:
+            path = self.config["trace"]
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            handle = self._trace_file = open(path, "a", buffering=1)
+        handle.write(json.dumps(row) + "\n")
 
     @property
     def watch(self) -> "Stopwatch":
@@ -785,12 +842,10 @@ def build_worker_class(base: type, mode: str) -> type:
                 # Row i scores the i-th token this round emits (accepted drafts, then
                 # the replica's own next token), so its top-two gap is that token's.
                 # Run topk(2) in native dtype (BF16) and cast only the 2 values to FP32.
-                top = (
-                    logits.view(kwargs["bs"], int(self.block_size), -1)
-                    .topk(2, dim=-1)
-                    .values.float()
-                )
+                top_two = logits.view(kwargs["bs"], int(self.block_size), -1).topk(2, dim=-1)
+                top = top_two.values.float()
                 self._hier_margins = (top[..., 0] - top[..., 1])[0]
+                self._hier_top_two = top_two.indices[0]  # [block, 2] token ids, best first.
             out = super()._accept_block(**kwargs)
             if mode == "hier" and verifier is not None:
                 # Tuple layout (dflash_worker_v2.py:2925):
@@ -892,6 +947,7 @@ def build_worker_class(base: type, mode: str) -> type:
             # Only copy per-token margins to host when logging histograms (MARGIN without
             # RISK_CAP); cumulative-risk folds risk_milli into the 16-byte _meta_gpu tensor.
             log_margins = threshold is not None and risk_cap is None
+            tracing = bool(verifier.config.get("trace"))
             use_pipeline = verifier.config["pipeline"] and supports_on_publish
 
             # --- 1) Fill: stock replica + drafter rounds, keeping tokens GPU-resident.
@@ -900,7 +956,7 @@ def build_worker_class(base: type, mode: str) -> type:
             # DFlash's context-KV append), overlapping the next round's host prep and
             # attention plan with the trailing context-KV append on GPU.
             total, raw_emitted, rounds, cycle_risk_milli, result = 0, 0, 0, 0, None
-            margins = []
+            margins, runners_up, round_tokens = [], [], []
             while True:
                 self._hier_margins = None
                 self._hier_round_out = None
@@ -962,6 +1018,13 @@ def build_worker_class(base: type, mode: str) -> type:
                         result.next_token_ids.reshape(-1)[:take]
                     )
                 total += take
+                round_tokens.append(max(take, 0))
+                if log_margins and self._hier_margins is not None:
+                    # Diagnostics only (two host copies): the replica's second choice.
+                    runners_up.extend(runner_up(
+                        self._hier_top_two[:emitted].tolist(),
+                        result.next_token_ids.reshape(-1)[:emitted].tolist(),
+                    ))
                 raw_emitted += emitted
                 cycle_risk_milli += risk_milli
                 hit_risk = (
@@ -987,6 +1050,7 @@ def build_worker_class(base: type, mode: str) -> type:
 
             count = total
             margins = margins[:count] if len(margins) >= count else []
+            runners_up = runners_up[:count]
             cand = candidates[:count]
 
             # --- 2) One BF16 pass over [last committed token, the replica's tokens].
@@ -1052,9 +1116,21 @@ def build_worker_class(base: type, mode: str) -> type:
             result.next_draft_input = following
             result.block_accept_lens = None
             result.cap_lens = None
+            # At a rejection: did BF16 pick the token the replica ranked second there?
+            second = False
+            if accepted < count and len(runners_up) > accepted:
+                second = int(best[accepted]) == runners_up[accepted]
             verifier.record(
-                rounds=rounds, drafted=count, committed=committed, margins=margins, accepted=accepted
+                rounds=rounds, drafted=count, committed=committed, margins=margins,
+                accepted=accepted, second=second,
             )
+            if tracing:
+                gaps = top_values - logits.gather(1, cand.unsqueeze(1)).squeeze(1)
+                verifier.trace(trace_row(
+                    request=str(getattr(request, "rid", "")), start=int(committed_cpu.reshape(-1)[0]),
+                    round_tokens=round_tokens, margins=margins, gaps=gaps.float().tolist(),
+                    accepted=accepted, committed=committed, second=second, delta=delta,
+                ))
             return result
 
     HierDFlashWorker.__qualname__ = HierDFlashWorker.__name__
