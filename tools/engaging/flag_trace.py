@@ -1,15 +1,26 @@
 """Locate independent BF16 replay discrepancies inside actual hierarchy decisions."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import os
 from pathlib import Path
 
 from data import read_jsonl, write_json
-from run import run
+from run import run, validate_manifest
 from tools.engaging.development import invoke
 from tools.engaging_bench import METHODS, check_records, check_trace, configuration, digest, identity, panel
+
+
+def flagged_prompts(study, rows, requested):
+    """Bind a diagnostic run to precisely the adjudicated subset of the original panel."""
+    chosen = [r for r in rows if r["prompt_id"] in requested]
+    if not requested or {r["prompt_id"] for r in chosen} != requested:
+        raise ValueError("Adjudication requests an empty or unknown prompt subset")
+    counts = Counter(r["dataset"] for r in chosen)
+    study.update(datasets=list(counts), evaluation_per_dataset=dict(counts))
+    validate_manifest(chosen, "evaluation", study)
+    return chosen
 
 
 def locate(row, cycles, event, original_ids):
@@ -79,8 +90,8 @@ def main():
     if args.method:
         method = args.method
         wanted = {e["prompt_id"] for e in events[method]}
-        prompts = [p for p in panel(args.panel) if p["prompt_id"] in wanted]
         study, trial = configuration(method, args.panel, args.replica, doc["device"], out)
+        prompts = flagged_prompts(study, panel(args.panel), wanted)
         study["sglang"]["extra_env"].update(
             TINYML_HIER_TRACE=str(out / method / "cycles.jsonl"), TINYML_HIER_MARGIN="0"
         )

@@ -10,7 +10,7 @@ from data import read_jsonl, write_json
 from run import run
 from tinyml_sglang.causality import prompt_key
 from tools.engaging.development import invoke
-from tools.engaging.flag_trace import locate
+from tools.engaging.flag_trace import flagged_prompts, locate
 from tools.engaging_bench import (
     METHODS,
     check_records,
@@ -170,7 +170,7 @@ def main():
             TINYML_HIER_MARGIN="0",
         )
         requested = {e["prompt_id"] for e in doc["events"] if e["method"] == m}
-        prompts = [r for r in panel(phase) if r["prompt_id"] in requested]
+        prompts = flagged_prompts(study, panel(phase), requested)
         counts = run([trial], prompts, study, "sglang", str(dest / "method"))
         if counts != {"ok": len(prompts), "unsupported": 0, "error": 0}:
             raise ValueError(counts)

@@ -210,3 +210,16 @@ def test_study_variants_replay_with_native_method_names(monkeypatch):
         "first": 1, "second": 2, "third": 1,
     }
     assert calls == [(methods[key], values, "engine", "tasks") for key, values in rows.items()]
+
+
+def test_only_adjudicated_evaluation_prompts_enter_trace():
+    import pytest
+    from tools.engaging.flag_trace import flagged_prompts
+
+    rows = [dict(prompt_id=k, dataset=d, split="evaluation") for k, d in
+            (("a", "gsm8k"), ("b", "humaneval"), ("c", "gsm8k"))]
+    study = {"evaluation_per_dataset": 128}
+    assert flagged_prompts(study, rows, {"a", "c"}) == [rows[0], rows[2]]
+    assert study["evaluation_per_dataset"] == {"gsm8k": 2}
+    with pytest.raises(ValueError, match="unknown"):
+        flagged_prompts(study, rows, {"missing"})
