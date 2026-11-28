@@ -269,3 +269,21 @@ def test_promoted_risk_arm_keeps_matched_scheduler(tmp_path):
     }
     with pytest.raises(ValueError, match="W8 exact hierarchy"):
         configure("dflash", "confirmation", "matched-risk", *args)
+
+
+def test_prefill_arm_is_declared_in_server_options(monkeypatch, tmp_path):
+    import os
+    import pytest
+    from tools.engaging_bench import configuration
+
+    for arm, values in (("ordinary", ("0", "0")), ("seeded-checked", ("1", "1")), ("seeded", ("1", "0"))):
+        monkeypatch.setenv("TINYML_PREFILL_STUDY_ARM", arm)
+        study, _ = configuration("hier-exact", "smoke", tmp_path, "fixture", tmp_path)
+        env = study["sglang"]["extra_env"]
+        assert (env["TINYML_HIER_SHARED_PREFILL"], env["TINYML_HIER_CHECK_PREFILL_KV"]) == values
+        assert "TINYML_HIER_SHARED_PREFILL" not in os.environ
+        direct, _ = configuration("dflash", "smoke", tmp_path, "fixture", tmp_path)
+        assert "TINYML_HIER_SHARED_PREFILL" not in direct["sglang"]["extra_env"]
+    monkeypatch.setenv("TINYML_PREFILL_STUDY_ARM", "typo")
+    with pytest.raises(ValueError, match="Unknown"):
+        configuration("hier-exact", "smoke", tmp_path, "fixture", tmp_path)

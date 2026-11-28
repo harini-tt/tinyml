@@ -58,7 +58,7 @@ def main():
     out.mkdir(parents=True)
     quick = out / "loader"
     quick.mkdir()
-    os.environ.update(TINYML_HIER_SHARED_PREFILL="1", TINYML_HIER_CHECK_PREFILL_KV="1")
+    os.environ["TINYML_PREFILL_STUDY_ARM"] = "seeded-checked"
     invoke(
         [
             "tools.engaging_bench",
@@ -85,8 +85,7 @@ def main():
     for arm in ("seeded", "ordinary"):
         target = out / arm
         target.mkdir()
-        os.environ["TINYML_HIER_SHARED_PREFILL"] = str(int(arm == "seeded"))
-        os.environ["TINYML_HIER_CHECK_PREFILL_KV"] = str(int(arm == "seeded"))
+        os.environ["TINYML_PREFILL_STUDY_ARM"] = "seeded-checked" if arm == "seeded" else "ordinary"
         invoke(
             [
                 "tools.engaging_bench",
@@ -146,7 +145,6 @@ def main():
             script_sha256=digest(Path(__file__)),
         ),
     )
-    os.environ["TINYML_HIER_CHECK_PREFILL_KV"] = "0"
     results = {}
     order = [
         ("seeded", "hier-exact"),
@@ -155,7 +153,7 @@ def main():
     ]
     for stage, pairs in [("forward", order), ("reverse", reversed(order))]:
         for arm, m in pairs:
-            os.environ["TINYML_HIER_SHARED_PREFILL"] = str(int(arm == "seeded"))
+            os.environ["TINYML_PREFILL_STUDY_ARM"] = arm
             d = out / arm / stage / m
             d.mkdir(parents=True)
             invoke(

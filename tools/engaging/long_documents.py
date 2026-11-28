@@ -114,9 +114,8 @@ def measure(args, rows, condition, stage):
     ]
     if info["job"] != os.environ["SLURM_JOB_ID"]:
         raise ValueError("Allocation differs")
-    os.environ.update(
-        TINYML_HIER_SHARED_PREFILL=str(int(arm == "seeded")),
-        TINYML_HIER_CHECK_PREFILL_KV=str(int(stage == "guard" and arm == "seeded")),
+    os.environ["TINYML_PREFILL_STUDY_ARM"] = (
+        "seeded-checked" if stage == "guard" and arm == "seeded" else arm
     )
     rt = scenario(method, args.replica, info["gpu"], d, CAP)
     eng = server(rt, "target_drafted" if method == "dflash" else "inner", CAP)
@@ -399,10 +398,7 @@ def main():
     for arm in arms:
         d = args.out / arm
         d.mkdir()
-        os.environ.update(
-            TINYML_HIER_SHARED_PREFILL=str(int(arm == "seeded")),
-            TINYML_HIER_CHECK_PREFILL_KV=str(int(arm == "seeded")),
-        )
+        os.environ["TINYML_PREFILL_STUDY_ARM"] = "seeded-checked" if arm == "seeded" else arm
         invoke(
             [
                 "tools.engaging_bench",

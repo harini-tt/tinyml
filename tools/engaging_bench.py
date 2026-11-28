@@ -60,6 +60,13 @@ def panel(stage):
     return rows
 
 
+def prefill_arm():
+    arm = os.environ.get("TINYML_PREFILL_STUDY_ARM")
+    if arm not in (None, "ordinary", "seeded", "seeded-checked"):
+        raise ValueError(f"Unknown prompt-cache study arm: {arm}")
+    return arm
+
+
 def configuration(name, stage, replica, gpu, destination):
     engine, mode, delta, width = METHODS[name]
     study = load_study(BASE)
@@ -85,6 +92,10 @@ def configuration(name, stage, replica, gpu, destination):
         options["extra_args"].setdefault(role, []).append("--enable-metrics")
     if stage == "timing" and mode == "hier":
         env["TINYML_HIER_TIMING"] = "1"
+    arm = prefill_arm()
+    if mode == "hier" and arm is not None:
+        env["TINYML_HIER_SHARED_PREFILL"] = str(int(arm != "ordinary"))
+        env["TINYML_HIER_CHECK_PREFILL_KV"] = str(int(arm == "seeded-checked"))
     options["extra_env"] = env
     study["stop_on_error"] = True
     e = Experiment(MODEL, engine, "bf16" if engine != "bf16_ar" else None,
@@ -244,7 +255,9 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
             raise ValueError("Checkpoint contains duplicate or inconsistent calibration IDs")
     label = "verified-q276" if trained == expected else "other-or-unverified-calibration"
     weight_files = files + sorted(replica.glob("*.json"))
-    return {"job": os.environ["SLURM_JOB_ID"], "gpu": prop["name"], "uuid": uuid,
+    arm = prefill_arm()
+    study_metadata = {"prefill_study_arm": arm} if arm is not None else {}
+    return {**study_metadata, "job": os.environ["SLURM_JOB_ID"], "gpu": prop["name"], "uuid": uuid,
             "capability": prop["sm"], "memory_bytes": prop["total"], "driver": driver, "cuda": prop["cuda"],
             "torch": prop["torch"], "sglang": dist.version, "sglang_source": origin,
             "model_revisions": {k: v for k, v in CHECKPOINTS.items() if TARGET.split("/")[-1] in k},
