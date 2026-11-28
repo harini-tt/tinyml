@@ -170,3 +170,24 @@ def test_nvfp4_head_packing_preserves_group_scales_and_nibble_order():
     reference = check_rows(w, packed, scales, divisor, ids)
     assert torch.equal(reconstruct(packed, scales, divisor), reference)
     assert reference[0].count_nonzero() == 0
+
+
+def test_scheduler_controls_change_only_reserve_and_overlap(tmp_path):
+    from tools.engaging.scheduler_control import CONDITIONS, configure
+    from sglang_engine.runtime import SGLangRuntime
+    from sglang_engine import launch
+
+    reference=None
+    for case,(disabled,length) in CONDITIONS.items():
+        study,trial=configure("dflash","confirmation",case,"stock",tmp_path,"L40S",tmp_path)
+        rt=SGLangRuntime(trial.experiment,study,check_checkpoints=False)
+        spec=rt._server_spec("target_drafted",16)
+        args=launch.argv(spec)
+        assert ("--disable-overlap-schedule" in args)==disabled
+        assert [args[i+1] for i,x in enumerate(args) if x=="--context-length"][-1]==str(length)
+        assert study["max_seq_len"]==1024
+        normalized=[x for i,x in enumerate(args) if x not in ("--context-length","--disable-overlap-schedule")
+                    and not (i and args[i-1]=="--context-length")]
+        if reference is None:reference=normalized
+        assert normalized==reference
+        rt.close()

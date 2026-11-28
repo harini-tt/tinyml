@@ -31,6 +31,8 @@ SOURCES = {
 
 # Hugging Face revisions inspected (config.json / model card) on 2026-11-25 (32B: 2026-11-26).
 CHECKPOINTS = {
+    "Qwen/Qwen3-4B": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "z-lab/Qwen3-4B-DFlash-b16": "b74e3a329c4d963783143b1e970d95b002be72bd",
     "Qwen/Qwen3-8B": "b968826d9c46dd6066d109eabc6255188de91218",
     "Qwen/Qwen3-32B": "9216db5781bf21249d130ec9da846c4624c16137",
     "Qwen/Qwen3.5-9B": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",

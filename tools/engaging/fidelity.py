@@ -11,7 +11,7 @@ import transformers
 from data import format_prompt, read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from sglang_engine.divergence import NEAR_TIE
-from tools.engaging_bench import METHODS, check_records, digest, panel
+from tools.engaging_bench import METHODS, TARGET, check_records, digest, panel
 
 
 def score_logits(logits, tokens, eos):
@@ -79,7 +79,11 @@ def main():
     if not os.environ.get("SLURM_JOB_ID") or torch.cuda.device_count() != 1:
         raise ValueError("Expected one allocated GPU")
     args.out.mkdir(exist_ok=False, parents=True)
-    key = "Qwen/Qwen3-8B"
+    key = TARGET
+    if args.run:
+        source = json.loads((args.run / "identity.json").read_text())
+        if source["model_revisions"].get(key) != CHECKPOINTS[key]:
+            raise ValueError("Reference checkpoint differs from the timed model")
     info = dict(
         job=os.environ["SLURM_JOB_ID"],
         device=torch.cuda.get_device_name(),

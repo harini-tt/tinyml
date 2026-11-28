@@ -24,8 +24,11 @@ from tools.analyze import validate_trace_decision
 
 ROOT = Path(__file__).resolve().parents[1]
 MAN = ROOT / "data/manifests"
-BASE = ROOT / "experiments/studies/study.hc.l40s-hier-k64-q276-d1.toml"
-MODEL = "qwen3_8b"
+STUDIES = {"qwen3_8b": ("Qwen/Qwen3-8B", "study.hc.l40s-hier-k64-q276-d1.toml"),
+           "qwen3_4b": ("Qwen/Qwen3-4B", "study.hc.l4-4b-hier-k48.toml")}
+MODEL = os.environ.get("TINYML_BENCH_MODEL", "qwen3_8b")
+TARGET, study_filename = STUDIES[MODEL]
+BASE = ROOT / "experiments/studies" / study_filename
 WARM = "Write a short paragraph explaining how dew forms on grass."
 # name: (engine, plugin, delta, width). Native DFlash uses its trained block size 16.
 METHODS = {
@@ -72,7 +75,7 @@ def configuration(name, stage, replica, gpu, destination):
     elif stage == "confirmation":
         study["datasets"] = ["gsm8k", "mbpp"]
     options = study["sglang"]
-    options["checkpoints"][f"{MODEL}/replica/nvfp4"] = str(replica)
+    options.setdefault("checkpoints", {})[f"{MODEL}/replica/nvfp4"] = str(replica)
     env = {"TINYML_HIER_MODE": mode, "TINYML_HIER_TARGET": spec["target"],
            "TINYML_HIER_TARGET_REVISION": spec["revision"], "TINYML_HIER_BUFFER": str(width),
            "TINYML_HIER_DELTA": str(delta)}
@@ -229,8 +232,8 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
         raise ValueError(f"No checkpoint shards under {replica}")
     prep = replica / "sglang_engine_prepare.json"
     details = json.loads(prep.read_text())
-    if (details["plan"]["algorithm"], details["plan"]["source"], details["plan"]["scheme"]) != ("gptq", "Qwen/Qwen3-8B", "NVFP4A16"):
-        raise ValueError("Expected a GPTQ Qwen3-8B replica")
+    if (details["plan"]["algorithm"], details["plan"]["source"], details["plan"]["scheme"]) != ("gptq", TARGET, "NVFP4A16"):
+        raise ValueError(f"Expected a GPTQ {TARGET} replica")
     trained = details.get("calibration_prompt_ids")
     expected = [r["prompt_id"] for r in read_jsonl(MAN / "quantcal.jsonl")]
     if trained and all(isinstance(pid, str) for pid in trained):
@@ -244,7 +247,7 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
     return {"job": os.environ["SLURM_JOB_ID"], "gpu": prop["name"], "uuid": uuid,
             "capability": prop["sm"], "memory_bytes": prop["total"], "driver": driver, "cuda": prop["cuda"],
             "torch": prop["torch"], "sglang": dist.version, "sglang_source": origin,
-            "model_revisions": {k: v for k, v in CHECKPOINTS.items() if "Qwen3-8B" in k},
+            "model_revisions": {k: v for k, v in CHECKPOINTS.items() if TARGET.split("/")[-1] in k},
             "source": {str(p.relative_to(ROOT)): digest(p) for p in source_files},
             "replica": {p.name: digest(p) for p in weight_files},
             "calibration_label": label, "checkpoint_provenance": details,

@@ -12,7 +12,7 @@ from config import Experiment
 from data import format_prompt, read_jsonl, write_json, write_jsonl
 from run import run
 from sglang_engine.prepare import replica_plan, rollouts_from_records, run_replica
-from tools.engaging_bench import MAN, MODEL, configuration, oracle_check, panel, check_records
+from tools.engaging_bench import MAN, MODEL, TARGET, configuration, oracle_check, panel, check_records
 
 
 def require_gpu():
@@ -58,8 +58,8 @@ def export_rollouts(dest, encode=None):
     target = study["models"][MODEL]
     manifest_hash = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
     if (meta["backend"] != "sglang" or len(ids) != 276 or meta["prompt_ids"] != ids
-            or meta["manifest_sha256"] != manifest_hash or target["revision"] != CHECKPOINTS["Qwen/Qwen3-8B"]
-            or target["target"] != "Qwen/Qwen3-8B" or study["thinking"]
+            or meta["manifest_sha256"] != manifest_hash or target["revision"] != CHECKPOINTS[TARGET]
+            or target["target"] != TARGET or study["thinking"]
             or study["max_seq_len"] != 1024 or study["max_new_tokens"] != 1024):
         raise ValueError("The saved BF16 run does not match the locked calibration pool and target")
     if not (dest / "bf16-smoke-passed.json").is_file():
@@ -149,7 +149,7 @@ def pack(dest):
     if not (dest / "bf16-smoke-passed.json").is_file():
         raise ValueError("Missing successful BF16 rollout smoke")
     quant_smoke(dest)
-    source = "Qwen/Qwen3-8B"
+    source = TARGET
     spec = {"target": source, "revision": CHECKPOINTS[source]}
     plan = replica_plan(spec, MODEL, "nvfp4", dest, calibration=str(calibration), nvfp4_activations="bf16",
                         algorithm="gptq", tag="q276-rebuilt", samples=276, max_seq_length=1024)

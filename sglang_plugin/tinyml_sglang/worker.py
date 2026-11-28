@@ -345,6 +345,10 @@ class Verifier:
         self.worker, self.runner = worker, runner
         self._offsets = self._spec_info = self._embed = None
         self.graph_replays = 0
+        self.causal_probe = None
+        if probe_file := os.environ.get("TINYML_CAUSAL_PROBE"):
+            from .causality import CausalProbe
+            self.causal_probe = CausalProbe(probe_file)
 
     @classmethod
     def build(cls, owner, module, *, server_args, gpu_id, nccl_port, target_worker):
@@ -1099,7 +1103,14 @@ def build_worker_class(base: type, mode: str) -> type:
             if count < width:
                 ids[0, count:].zero_()
             with verifier.watch.phase("BF16 verify"):
-                logits = verifier.verify(batch, start_lens, committed_cpu, ids)[0, :count]
+                logits = verifier.verify(batch, start_lens, committed_cpu, ids)[0]
+            if verifier.causal_probe is not None:
+                logits = verifier.causal_probe.check(
+                    request, committed_cpu, count,
+                    lambda: verifier.verify(batch, start_lens, committed_cpu, ids), ids, logits,
+                    lambda: verifier.graph_replays,
+                )
+            logits = logits[:count]
 
             top_values, best = logits.max(dim=-1)
             delta = verifier.config["delta"]
