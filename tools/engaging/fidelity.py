@@ -73,11 +73,20 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run", type=Path)
     parser.add_argument("--panel", choices=("smoke", "evaluation", "confirmation", "extension"))
+    parser.add_argument("--prefill-panel", action="store_true", help="Replay the four native short-prompt prefill controls")
     args = parser.parse_args()
+    if args.prefill_panel and (args.panel != "confirmation" or not args.run):
+        parser.error("The short-prompt prefill experiment requires its full confirmation panel")
     if bool(args.run) != bool(args.panel):
         parser.error("--run and --panel must be provided together")
     if not os.environ.get("SLURM_JOB_ID") or torch.cuda.device_count() != 1:
         raise ValueError("Expected one allocated GPU")
+    roles = {m: m for m in METHODS}
+    if args.prefill_panel:
+        from tools.engaging.prefill_panel import METHODS as prefill_roles
+        roles = prefill_roles
+        if not (args.run / "paired.json").is_file():
+            raise ValueError("Incomplete prefill panel")
     args.out.mkdir(exist_ok=False, parents=True)
     key = TARGET
     if args.run:
@@ -154,9 +163,13 @@ def main():
             write_json(args.out / "summary.json", info)
             return
 
+        if args.prefill_panel:
+            info["generation_job"] = source["job"]
+            info["manifest_sha256"] = digest(MAN / "confirmation.jsonl")
+            info["roles"] = roles
         problems = {p["prompt_id"]: p for p in panel(args.panel)}
         rows_by_prompt = defaultdict(list)
-        for method in METHODS:
+        for method in roles:
             f = args.run / method / "records.jsonl"
             rows = read_jsonl(f)
             check_records(rows, list(problems))
@@ -175,7 +188,8 @@ def main():
                     ids = tuple(row["token_ids"])
                     if ids not in cached:
                         cached[ids] = replay(prefix, list(ids))
-                    detail = summarize_row(*cached[ids], row, method, eos)
+                    detail = summarize_row(*cached[ids], row, roles[method], eos)
+                    detail["method"] = method
                     file.write(json.dumps(detail, allow_nan=False) + "\n")
                     for group in ("all", row["dataset"]):
                         key = (method, group)
@@ -200,7 +214,7 @@ def main():
                 for m, group in totals
                 if m == method
             }
-            for method in METHODS
+            for method in roles
         }
         write_json(args.out / "summary.json", info)
 

@@ -47,3 +47,15 @@ def test_stock_worker_restored_if_prefill_fails():
             assert owner._target_worker is not original
             raise RuntimeError("injected")
     assert owner._target_worker is original
+
+
+def test_short_prefill_promotion_needs_every_threshold_in_both_orders():
+    import pytest
+    from tools.engaging.prefill_panel import qualifies
+    def vals(gain):
+        return {"seeded_vs_ordinary":{"completion":{"all":{"completion_time_speedup":{"estimate":gain}}}}}
+    row = {"4096-cold":vals(1.2),"natural-cold":vals(.98),"natural-primed":vals(1.1)}
+    assert qualifies({"forward":row,"reverse":row})
+    assert not qualifies({"forward":row, "reverse":{**row,"natural-primed":vals(.94)}})
+    with pytest.raises(ValueError, match="Both"):
+        qualifies({"forward":row})
