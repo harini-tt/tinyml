@@ -34,6 +34,11 @@ def selected_mode(environ=os.environ) -> str | None:
 
 
 def register() -> None:
+    if os.environ.get("TINYML_NVFP4_VOCAB") == "1":
+        from sglang.srt.plugins.hook_registry import HookRegistry, HookType
+        from .fp4_vocab import SCHEME, prepare_vocab
+
+        HookRegistry.register(SCHEME, prepare_vocab, HookType.AROUND)
     mode = selected_mode()
     if mode is None:
         return

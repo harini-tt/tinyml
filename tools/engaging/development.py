@@ -171,6 +171,8 @@ def main():
             ],
             out / "loader.log",
         )
+        if variant_manifest["method"].startswith("NVFP4") and "NVFP4 vocabulary checked" not in (out / "loader.log").read_text():
+            raise ValueError("The loaded NVFP4 vocabulary head did not pass its numerical check")
         from tools.engaging_bench import panel
 
         check_records(
