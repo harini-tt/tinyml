@@ -163,6 +163,16 @@ def native(plans, method, out, replica, gpu):
     write_json(folder / "cold-replay.json", metrics)
 
 
+def retain_cache_prefix(cache, keep):
+    length = int(cache.get_seq_length())
+    if not 0 <= keep <= length:
+        raise ValueError("Requested KV prefix exceeds replayed window")
+    if keep < length:
+        cache.crop(keep - length)
+    if int(cache.get_seq_length()) != keep:
+        raise ValueError("Transformers KV rollback retained the wrong number of tokens")
+
+
 def hf(args, doc, causal):
     import torch
     import transformers
@@ -217,7 +227,7 @@ def hf(args, doc, causal):
                                     - scored["focus_scores"][str(row["chosen"])],
                                 )
                             )
-                    cache.crop(start + c["committed"])
+                    retain_cache_prefix(cache, start + c["committed"])
             if len(events) != sum(
                 len(p["clean_window"]["rows"]) for p in plans.values()
             ):
