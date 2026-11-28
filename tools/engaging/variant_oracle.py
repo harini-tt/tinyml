@@ -11,5 +11,8 @@ def check_variants(records, oracle, prompts, methods):
         method = methods[label]
         if method not in ("dflash", "dflash-relaxed", "hier-exact", "hier-relaxed"):
             raise ValueError(f"Unknown verifier policy for {label}: {method}")
-        results[label] = oracle_check({method: rows}, oracle, prompts)[method]
+        try:
+            results[label] = oracle_check({method: rows}, oracle, prompts)[method]
+        except ValueError as exc:
+            raise ValueError(f"{label}: {exc}") from exc
     return results

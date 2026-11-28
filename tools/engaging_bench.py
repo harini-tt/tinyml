@@ -223,13 +223,16 @@ def oracle_check(records, oracle, prompts, *, policy_deltas=None):
             scores = engine.score(prefix, tokens, 5).rows[:-1]
             if len(scores) != len(tokens):
                 raise ValueError("Oracle score rows are misaligned")
-            for token, scores_at_token in zip(tokens, scores):
+            for position, (token, scores_at_token) in enumerate(zip(tokens, scores, strict=True)):
                 best_token, top = max(scores_at_token.top, key=lambda pair: pair[1])
                 gap = top - scores_at_token.candidate_logprob
                 # Independent BF16 graph shapes can disagree slightly, including on EOS.
                 bound = NEAR_TIE if (best_token in oracle.eos_token_ids or token in oracle.eos_token_ids) else delta + NEAR_TIE
                 if not math.isfinite(gap) or gap > bound + 1e-4:
-                    raise ValueError(f"{name}/{row['prompt_id']} exceeds BF16 replay tolerance: {gap}")
+                    raise ValueError(
+                        f"{name}/{row['prompt_id']} exceeds BF16 replay tolerance: {gap} "
+                        f"(position={position}, emitted={token}, argmax={best_token}, limit={bound})"
+                    )
                 gaps.append(gap)
         summary[label] = dict(scored_tokens=len(gaps), max_gap=max(gaps))
     return summary
