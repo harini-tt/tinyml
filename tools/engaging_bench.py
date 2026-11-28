@@ -82,6 +82,12 @@ def configuration(name, stage, replica, gpu, destination):
     elif stage == "confirmation":
         study["datasets"] = ["gsm8k", "mbpp"]
     options = study["sglang"]
+    if os.environ.get("TINYML_BENCH_4B_INVARIANT") == "1":
+        if MODEL != "qwen3_4b":
+            raise ValueError("The L4 smoke recovery applies to the 4B checkpoint")
+        for role in ("target", "target_drafted", "inner", "replica"):
+            options["extra_args"].setdefault(role, []).extend([
+                "--disable-radix-cache", "--attention-backend", "flashinfer", "--enable-deterministic-inference"])
     options.setdefault("checkpoints", {})[f"{MODEL}/replica/nvfp4"] = str(replica)
     env = {"TINYML_HIER_MODE": mode, "TINYML_HIER_TARGET": spec["target"],
            "TINYML_HIER_TARGET_REVISION": spec["revision"], "TINYML_HIER_BUFFER": str(width),
@@ -257,6 +263,8 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
     weight_files = files + sorted(replica.glob("*.json"))
     arm = prefill_arm()
     study_metadata = {"prefill_study_arm": arm} if arm is not None else {}
+    if os.environ.get("TINYML_BENCH_4B_INVARIANT") == "1":
+        study_metadata["inference_kernels"] = "flashinfer-invariant-no-radix"
     return {**study_metadata, "job": os.environ["SLURM_JOB_ID"], "gpu": prop["name"], "uuid": uuid,
             "capability": prop["sm"], "memory_bytes": prop["total"], "driver": driver, "cuda": prop["cuda"],
             "torch": prop["torch"], "sglang": dist.version, "sglang_source": origin,

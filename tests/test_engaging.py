@@ -268,3 +268,17 @@ def test_grade_publication_recovers_before_summary_and_reuses_complete_inputs(tm
     raw.write_text("different")
     with pytest.raises(ValueError, match="Existing grades"):
         grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)
+
+
+def test_4b_smoke_recovery_changes_every_role_and_preserves_default(monkeypatch,tmp_path):
+    from tools import engaging_bench as bench
+    monkeypatch.setattr(bench,"MODEL","qwen3_4b")
+    monkeypatch.setattr(bench,"BASE",bench.ROOT/"experiments/studies/study.hc.l4-4b-hier-k48.toml")
+    monkeypatch.setattr(bench,"checkpoint_source",lambda name,rev:name)
+    for enabled in ("0","1"):
+        monkeypatch.setenv("TINYML_BENCH_4B_INVARIANT",enabled)
+        study,_=bench.configuration("hier-exact","smoke",tmp_path,"NVIDIA L4",tmp_path)
+        for role in ("replica","target","target_drafted","inner"):
+            flags=study["sglang"]["extra_args"].get(role,[])
+            assert ("--enable-deterministic-inference" in flags)==(enabled=="1")
+            assert ("--disable-radix-cache" in flags)==(enabled=="1")
