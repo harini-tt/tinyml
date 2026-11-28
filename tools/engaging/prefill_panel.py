@@ -57,6 +57,7 @@ def main():
     out.mkdir(parents=True)
     write_json(out/"design.json",dict(pilot_sha256=digest(args.pilot),methods=METHODS,order=list(METHODS),
         manifest_ids=[r["prompt_id"] for r in panel("confirmation")],script_sha256=digest(Path(__file__))))
+    os.environ.pop("TINYML_PREFILL_STUDY_ARM", None)
     initial=identity(args.replica)
     for arm in ("ordinary","seeded"):
         os.environ["TINYML_PREFILL_STUDY_ARM"]="seeded-checked" if arm=="seeded" else arm
@@ -64,7 +65,7 @@ def main():
         dest.mkdir()
         invoke(["tools.engaging_bench","smoke","--replica",str(args.replica),"--out",str(dest)],dest/"gate.log")
         proof=json.loads((dest/"gpu-smoke-passed.json").read_text())
-        if proof["identity"]!=initial or not proof["trace"]["hier-exact"]["continued_after_rejection"]:
+        if proof["identity"]!=dict(initial,prefill_study_arm=os.environ["TINYML_PREFILL_STUDY_ARM"]) or not proof["trace"]["hier-exact"]["continued_after_rejection"]:
             raise ValueError("Decoder provenance or rollback guard failed")
         log=(dest/"smoke/hier-exact.log").read_text()
         if ("verified copies=True" in log)!=(arm=="seeded"):
