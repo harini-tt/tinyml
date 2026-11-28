@@ -32,7 +32,9 @@ runtime=(apptainer exec --cleanenv --nv -B "$PWD,$state,$replica" "$state/images
 invoke=("${runtime[@]}" tools.engaging_bench)
 "${invoke[@]}" smoke --replica "$replica" --out "$run"
 if [[ "$panel" == branches || "$panel" == pilot || "$panel" == trace ]]; then
-    "${runtime[@]}" "tools.engaging_$panel" --replica "$replica" --out "$run"
+    extra=()
+    if [[ "$panel" == branches && -n "${5:-}" ]]; then extra+=(--source "$5"); fi
+    "${runtime[@]}" "tools.engaging_$panel" --replica "$replica" --out "$run" "${extra[@]}"
 elif [[ "$panel" != smoke ]]; then
     "${invoke[@]}" "$panel" --replica "$replica" --out "$run" --rotation "$rotation"
 fi

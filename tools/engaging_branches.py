@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import random
 import statistics
 import subprocess
 import sys
@@ -12,15 +13,23 @@ from time import perf_counter
 from data import read_jsonl, write_json
 from sglang_engine import launch
 from sglang_engine.runtime import SGLangRuntime
-from tools.engaging_bench import MODEL, configuration, identity, panel
+from tools.engaging_bench import MAN, check_records, check_trace, configuration, digest, identity, panel
 
 
-def branch_points(out, tokenizer):
+def branch_points(out, tokenizer, source=None):
     from data import format_prompt
-    prompts = {r["prompt_id"]: r for r in panel("smoke")}
-    records = read_jsonl(out / "smoke/hier-exact/records.jsonl")
+    if source is None:
+        prompts = {r["prompt_id"]: r for r in panel("smoke")}
+        records = read_jsonl(out / "smoke/hier-exact/records.jsonl")
+        cycles = read_jsonl(out / "smoke/hier-exact-trace.jsonl")
+    else:
+        prompts = {r["prompt_id"]: r for r in read_jsonl(MAN / "calibration.jsonl")}
+        records = read_jsonl(source / "method/records.jsonl")
+        cycles = read_jsonl(source / "cycles.jsonl")
+        check_records(records, list(prompts))
+        check_trace(records, cycles, 48)
     groups = defaultdict(list)
-    for c in read_jsonl(out / "smoke/hier-exact-trace.jsonl"):
+    for c in cycles:
         groups[c["request"]].append(c)
     examples = []
     for row in records:
@@ -35,7 +44,19 @@ def branch_points(out, tokenizer):
             visible += c["emitted"]
     if not examples:
         raise ValueError("No observed runner-up correction in this smoke trace; collect a longer calibration trace")
-    return examples[:8]
+    if source is None:
+        return examples[:8]
+    # Select at most one observed correction per request. Balance math and code.
+    by_request = defaultdict(list)
+    for ex in examples:
+        by_request[ex["prompt_id"]].append(ex)
+    selected = []
+    for dataset in sorted({r["dataset"] for r in prompts.values()}):
+        ids = sorted(pid for pid in by_request if prompts[pid]["dataset"] == dataset)
+        rng = random.Random("tinyml-branch-42-" + dataset)
+        for pid in rng.sample(ids, min(8, len(ids))):
+            selected.append(rng.choice(by_request[pid]))
+    return selected
 
 
 def measure(engine, prefix, branches, output_tokens):
@@ -53,14 +74,14 @@ def measure(engine, prefix, branches, output_tokens):
         {k:r["meta_info"].get(k) for k in ("cached_tokens","spec_verify_ct")} for r in result]
 
 
-def probe(role, replica, out):
+def probe(role, replica, out, source=None):
     from transformers import AutoTokenizer
     from sglang_engine import CHECKPOINTS
     key = "Qwen/Qwen3-8B"
     dest = out / "branches"
     if role == "inner":
         tokenizer = AutoTokenizer.from_pretrained(key, revision=CHECKPOINTS[key])
-        cases = branch_points(out, tokenizer)
+        cases = branch_points(out, tokenizer, source)
     else:
         cases = json.loads((dest / "drafts.json").read_text())
     name = "replica-dflash" if role == "inner" else "bf16"
@@ -105,18 +126,29 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--replica", type=Path, required=True)
     parser.add_argument("--role", choices=["inner","target"])
+    parser.add_argument("--source", type=Path, help="completed calibration-trace directory")
     args = parser.parse_args()
     out, replica = args.out.resolve(), args.replica.resolve()
     marker = json.loads((out / "gpu-smoke-passed.json").read_text())
     if marker["identity"] != identity(replica):
         raise RuntimeError("Branch probe needs the matched allocation smoke")
+    source = args.source.resolve() if args.source else None
+    if source is not None:
+        other = json.loads((source.parent / "gpu-smoke-passed.json").read_text())["identity"]
+        for key in ("replica", "gpu", "panels", "model_revisions", "sglang_source"):
+            if marker["identity"][key] != other[key]:
+                raise ValueError(f"Trace and branch job disagree on {key}")
     if args.role:
-        probe(args.role, replica, out)
+        probe(args.role, replica, out, source)
         return
     (out / "branches").mkdir()
+    extra = ["--source", str(source)] if source else []
+    if source:
+        write_json(out / "branches/source.json", dict(path=str(source), trace_sha256=digest(source / "cycles.jsonl"),
+                   method_sha256=digest(source / "method/records.jsonl")))
     for role in ("inner","target"):
         subprocess.run([sys.executable, "-m", "tools.engaging_branches", "--out", str(out),
-                        "--replica", str(replica), "--role", role], check=True)
+                        "--replica", str(replica), "--role", role, *extra], check=True)
 
 
 if __name__ == "__main__":

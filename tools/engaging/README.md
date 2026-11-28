@@ -85,3 +85,20 @@ export TINYML_REFERENCE_PYTHON=/absolute/path/to/transformers/python
 sbatch tools/engaging/fidelity.sbatch "$state" "$completed_run" evaluation
 sbatch tools/engaging/head_precision.sbatch "$state"
 ```
+
+## Output projection and calibration follow-ups
+
+Run `head_kernel.sbatch` with the scratch and replica directories to test the actual 151,936 × 4,096 vocabulary projection on a chosen GPU. It checks INT8 packing against a dense dequantization at four widths before timing. `head_variant.sbatch` writes a separate single-shard replica with a row-wise INT8 output head and verifies every unchanged tensor. The held-out comparison continues to use the original checkpoint.
+
+```sh
+sbatch --gres=gpu:l40s:1 tools/engaging/head_kernel.sbatch "$state" "$replica"
+sbatch tools/engaging/head_variant.sbatch "$state" "$replica" "$state/variants/q276-lmhead-w8"
+sbatch tools/engaging/development.sbatch "$state" head "$replica" "$state/variants/q276-lmhead-w8"
+sbatch tools/engaging/development.sbatch "$state" length "$replica"
+```
+
+The head development job tests the native loader, repeats the complete gate for both checkpoints on the same GPU, and times three affected methods on 32 calibration prompts. The output-cap study compares stock DFlash and exact hierarchy at 8, 32, 128 and 512 output tokens. Each condition starts a fresh engine and uses the same separate warm-up.
+
+The calibration mixture study reuses the validated q276 rollouts. It compares 255 extra GSM8K examples, 255 extra MBPP examples, both blocks, and all 767 additions that fit the fixed context. Reconstruct the plan from the pinned tokenizer with `python -m tools.engaging.calibration_mix plan --out "$state/calibration-mix-lock.json"`. The rollout stage verifies this lock and the base corpus. Submit `calibration_mix.sbatch "$state" rollout` on an L40S, then `calibration_mix.sbatch "$state" pack` on an H200. The packing job produces four separate checkpoints. Run `mix_pilot.sbatch "$state"` after packing. Its output contains same-GPU paired development timings, input corpus sizes, full exact traces and the candidate selected by the prespecified completion-time rule.
+
+For a larger branch probe, pass `branches 0 "$completed_trace/calibration-trace"` after the usual scratch and replica arguments to `bench.sbatch`. It samples up to eight distinct calibration prompts per dataset, with one observed runner-up correction per prompt. A standalone cross-GPU comparison of two completed original panels is available through `python -m tools.engaging.hardware_interaction FIRST_RUN SECOND_RUN OUTPUT.json`.

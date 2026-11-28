@@ -1,0 +1,126 @@
+from pathlib import Path
+import json
+
+import pytest
+
+
+def test_matched_hardware_bootstrap_uses_the_same_prompt_on_all_sides():
+    from tools.engaging.hardware_interaction import PAIRS, paired_hardware
+
+    prompts = [
+        dict(prompt_id=key, dataset=group)
+        for key, group in (("a", "math"), ("b", "code"), ("c", "math"))
+    ]
+
+    def device(scale):
+        return {
+            method: {
+                p["prompt_id"]: dict(
+                    dataset=p["dataset"],
+                    latency_s=(i + 1) * (scale if method.startswith("dflash") else 1),
+                    completion_tokens=i + 2,
+                    token_ids=[i],
+                )
+                for i, p in enumerate(prompts)
+            }
+            for pair in PAIRS.values()
+            for method in pair
+        }
+
+    metrics = paired_hardware(device(2), device(3), prompts, samples=200)
+    for group in metrics.values():
+        for policy in group.values():
+            assert policy["completion_time_speedup"]["prompt_bootstrap_95"] == [1.5, 1.5]
+
+
+def test_int8_variant_preserves_all_other_bytes_and_the_parent(tmp_path):
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("safetensors")
+    from safetensors.torch import load_file, save_file
+    from tools.engaging.head_variant import convert
+
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    torch.manual_seed(32)
+    weight = torch.randn(512, 128, dtype=torch.bfloat16)
+    weight[0].zero_()
+    decoder = torch.randn(16, 16)
+    save_file(
+        {"lm_head.weight": weight, "decoder.weight": decoder, "decoder.scale": torch.tensor(0.25)},
+        parent / "model.safetensors",
+        metadata={"format": "pt"},
+    )
+    config = {
+        "quantization_config": {
+            "format": "nvfp4-pack-quantized",
+            "ignore": ["lm_head"],
+            "config_groups": {},
+        }
+    }
+    (parent / "config.json").write_text(json.dumps(config))
+    out = tmp_path / "variant"
+    convert(parent, out)
+    assert json.loads((parent / "config.json").read_text()) == config
+    assert json.loads((out / "head_variant.json").read_text())["unchanged_tensors"] == 2
+    var = load_file(out / "model.safetensors")
+    assert torch.equal(var["decoder.weight"], decoder)
+    assert torch.equal(var["decoder.scale"], torch.tensor(0.25))
+    q = var["lm_head.weight_packed"]
+    codes = torch.stack([(q >> s) & 255 for s in (0, 8, 16, 24)], dim=-1).reshape_as(weight) - 128
+    scales = var["lm_head.weight_scale"].float()
+    expected = (weight.float() / scales.clamp_min(1e-30)).round().clamp(-127, 127)
+    assert torch.equal(codes, expected)
+    with pytest.raises(FileExistsError):
+        convert(parent, out)
+
+
+def test_calibration_additions_are_equal_size_and_preserve_the_base(monkeypatch):
+    mix = pytest.importorskip("tools.engaging.calibration_mix")
+
+    def row(pid):
+        return {"prompt_id": pid, "prompt": pid}
+
+    base = [row(f"base/{i}") for i in range(276)]
+    extended = [
+        *base,
+        *[row(f"gsm8k/{i}") for i in range(512)],
+        *[row(f"mbpp/{i}") for i in range(238, 494)],
+    ]
+
+    def read(path):
+        return {"quantcal2": extended, "quantcal": base}.get(Path(path).stem, [])
+
+    monkeypatch.setattr(mix, "read_jsonl", read)
+    monkeypatch.setattr(mix, "digest", lambda p: Path(p).stem)
+    _, result = mix.design(lambda p: range(1788 if p["prompt_id"] == "mbpp/493" else 10))
+    panels = result["factors"]
+    assert {k: len(v) for k, v in panels.items()} == {
+        "q531-math": 531,
+        "q531-code": 531,
+        "q786-mixed": 786,
+        "q1043": 1043,
+    }
+    assert all(ids[:276] == result["parent"] for ids in panels.values())
+    assert set(panels["q531-math"][276:]).isdisjoint(panels["q531-code"][276:])
+    assert set(panels["q786-mixed"]) == set(panels["q531-math"]) | set(panels["q531-code"])
+    assert result["excluded"] == {"mbpp/493": 1788}
+
+
+def test_mix_promotion_respects_speed_budget_and_domain_regressions():
+    from tools.engaging.mix_pilot import choose
+
+    def score(overall, math, code):
+        return {
+            "hier-exact": {
+                k: {"completion_time_speedup": {"estimate": v}}
+                for k, v in zip(("all", "gsm8k", "humaneval"), (overall, math, code))
+            }
+        }
+
+    scores = {
+        "small": score(1.05, 1.08, 0.98),
+        "large": score(1.055, 1.08, 1),
+        "regresses": score(1.2, 1.3, 0.85),
+    }
+    assert choose(scores, {"small": 531, "large": 1043, "regresses": 786}) == "small"
+    assert choose({"small": score(1.025, 1.03, 1.02)}, {"small": 531}) is None

@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--control-records", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run", type=Path)
-    parser.add_argument("--panel", choices=("evaluation", "confirmation"))
+    parser.add_argument("--panel", choices=("smoke", "evaluation", "confirmation"))
     args = parser.parse_args()
     if bool(args.run) != bool(args.panel):
         parser.error("--run and --panel must be provided together")
