@@ -40,9 +40,13 @@ def evaluate(cmd, program, cwd, env):
 
 
 
-def grade_tables(image, dest, phase, method_files, grade_dir):
+def grade_tables(image, dest, phase, method_files, grade_dir, *, task_ids=None):
     """Grade any matched panel against the repository's isolated official tests."""
     problems = {p["prompt_id"]:p for p in read_jsonl(MAN / f"{phase}.jsonl")}
+    if task_ids is not None:
+        if not task_ids or len(set(task_ids)) != len(task_ids) or not set(task_ids) <= problems.keys():
+            raise ValueError("Grading subset must contain unique IDs in the locked manifest")
+        problems = {key: problems[key] for key in task_ids}
     # Apptainer build/run options can carry site-specific binds or environment overrides.
     env = {k:v for k,v in os.environ.items() if not k.startswith(("APPTAINER", "SINGULARITY"))}
     cmd = container_command(image)
@@ -71,18 +75,20 @@ def grade_tables(image, dest, phase, method_files, grade_dir):
     return rows
 
 
-def publish_grades(image, dest, phase, files, analyze):
+def publish_grades(image, dest, phase, files, analyze, *, task_ids=None):
     """Publish only a complete score set, and reuse a result with matching raw inputs."""
     final = dest / "graded"
     raw_hashes = {name: digest(path) for name, path in files.items()}
     proof = {"records": raw_hashes, "image": digest(image), "panel": digest(MAN / f"{phase}.jsonl")}
+    if task_ids is not None:
+        proof["task_ids"] = list(task_ids)
     if (final / "inputs.json").is_file():
         if json.loads((final / "inputs.json").read_text()) != proof or not (final / "paired.json").is_file():
             raise ValueError("Existing grades do not match the current study")
         return
     with TemporaryDirectory(dir=dest, prefix=".grading-") as tmp:
         staging = Path(tmp) / "graded"
-        rows = grade_tables(image, dest, phase, files, staging)
+        rows = grade_tables(image, dest, phase, files, staging, task_ids=task_ids)
         write_json(staging / "paired.json", analyze(rows))
         write_json(staging / "inputs.json", proof)
         try:

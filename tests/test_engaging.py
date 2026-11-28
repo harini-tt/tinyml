@@ -247,7 +247,8 @@ def test_grade_publication_recovers_before_summary_and_reuses_complete_inputs(tm
     monkeypatch.setattr(grade, "MAN", tmp_path)
     calls = []
 
-    def grade_once(image, dest, phase, files, staging):
+    def grade_once(image, dest, phase, files, staging, *, task_ids=None):
+        assert task_ids is None
         calls.append(phase)
         staging.mkdir()
         return {"method": []}
@@ -262,6 +263,8 @@ def test_grade_publication_recovers_before_summary_and_reuses_complete_inputs(tm
     grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, lambda rows: {"ok": True})
     grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)
     assert calls == ["evaluation", "evaluation"]
+    with pytest.raises(ValueError, match="Existing grades"):
+        grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail, task_ids=["subset"])
     raw.write_text("different")
     with pytest.raises(ValueError, match="Existing grades"):
         grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)

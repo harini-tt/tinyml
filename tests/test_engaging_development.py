@@ -309,3 +309,16 @@ def test_quantize_a_tied_output_leaves_inputs_intact(tmp_path):
     assert "lm_head.weight_packed" in actual and "lm_head.weight" not in actual
     assert json.loads((out/"config.json").read_text())["tie_word_embeddings"] is False
     assert json.loads((parent/"config.json").read_text())==cfg
+
+
+def test_backlog_promotion_requires_both_orders_and_first_qualifying_batch():
+    from tools.engaging.backlog import ordered_tasks, smallest_w8_batch
+    tasks = ordered_tasks(True)
+    assert len({r["prompt_id"] for r in tasks}) == 64
+    assert [r["dataset"] for r in tasks] == ["gsm8k", "mbpp"] * 32
+    assert not {p["prompt_id"] for p in tasks} & {p["prompt_id"] for p in ordered_tasks()}
+    rows = {"w8-early-hier": {"seconds": 12}, "w8-direct-2": {"seconds": 10},
+            "w8-direct-4": {"seconds": 9}, "w8-direct-8": {"seconds": 8}}
+    reverse = {**rows, "w8-direct-2": {"seconds": 11.5}}
+    assert smallest_w8_batch({"forward": rows, "reverse": reverse}) == 4
+    assert smallest_w8_batch({"forward": rows, "reverse": {k: {"seconds": 12} for k in rows}}) is None
