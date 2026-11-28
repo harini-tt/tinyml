@@ -140,6 +140,8 @@ def convert(parent, out, precision="int8"):
                     else "INT8 symmetric row scales, BF16 activation, RTN"
                 ),
                 weight_shape=list(w.shape),
+                parent_bytes=source.stat().st_size,
+                variant_bytes=(staging / source.name).stat().st_size,
                 parent_sha256=digest(source),
                 variant_sha256=digest(staging / source.name),
                 unchanged_tensors=len(unchanged),
