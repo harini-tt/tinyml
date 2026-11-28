@@ -282,3 +282,16 @@ def test_4b_smoke_recovery_changes_every_role_and_preserves_default(monkeypatch,
             flags=study["sglang"]["extra_args"].get(role,[])
             assert ("--enable-deterministic-inference" in flags)==(enabled=="1")
             assert ("--disable-radix-cache" in flags)==(enabled=="1")
+
+
+def test_blackwell_native_panel_replaces_parent_marlin_backend(monkeypatch,tmp_path):
+    from tools import engaging_bench as bench
+    monkeypatch.setattr(bench,"checkpoint_source",lambda name,rev:name)
+    monkeypatch.setenv("TINYML_BENCH_B200_CUTEDSL","1")
+    study,_=bench.configuration("hier-exact","smoke",tmp_path,"NVIDIA B200",tmp_path)
+    for role in ("replica","inner","target_drafted"):
+        args=study["sglang"]["extra_args"][role]
+        assert args.count("--fp4-gemm-backend")==1
+        assert args[args.index("--fp4-gemm-backend")+1]=="flashinfer_cutedsl"
+    with pytest.raises(ValueError,match="Blackwell"):
+        bench.configuration("hier-exact","smoke",tmp_path,"NVIDIA L40S",tmp_path)

@@ -82,6 +82,14 @@ def configuration(name, stage, replica, gpu, destination):
     elif stage == "confirmation":
         study["datasets"] = ["gsm8k", "mbpp"]
     options = study["sglang"]
+    if os.environ.get("TINYML_BENCH_B200_CUTEDSL") == "1":
+        if gpu != "NVIDIA B200" or MODEL != "qwen3_8b":
+            raise ValueError("Native Blackwell projection requires the matched B200/8B panel")
+        for role in ("replica", "inner", "target_drafted"):
+            args = options["extra_args"][role]
+            if args.count("--fp4-gemm-backend") != 1 or args[args.index("--fp4-gemm-backend")+1] != "marlin":
+                raise ValueError("Unexpected parent FP4 backend")
+            args[args.index("--fp4-gemm-backend")+1] = "flashinfer_cutedsl"
     if os.environ.get("TINYML_BENCH_4B_INVARIANT") == "1":
         if MODEL != "qwen3_4b":
             raise ValueError("The L4 smoke recovery applies to the 4B checkpoint")
@@ -133,6 +141,12 @@ def run_one(name, stage, replica, gpu, dest):
         counts = run([trial], prompts, study, "sglang", str(dest / name))
     if counts != {"ok": len(prompts), "error": 0, "unsupported": 0}:
         raise ValueError(f"{name} produced {counts}")
+    if os.environ.get("TINYML_BENCH_B200_CUTEDSL") == "1" and name != "bf16":
+        role = "inner" if METHODS[name][0]=="head_to_replica" else "target_drafted"
+        for r in read_jsonl(dest/name/"records.jsonl"):
+            srv = r["backend"]["servers"][role]
+            if srv["resolved"]["fp4_gemm_runner_backend"] != "flashinfer_cutedsl":
+                raise ValueError("B200 did not use the requested native FP4 backend")
 
 
 def check_records(rows, ids):
@@ -265,6 +279,8 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
     study_metadata = {"prefill_study_arm": arm} if arm is not None else {}
     if os.environ.get("TINYML_BENCH_4B_INVARIANT") == "1":
         study_metadata["inference_kernels"] = "flashinfer-invariant-no-radix"
+    if os.environ.get("TINYML_BENCH_B200_CUTEDSL") == "1":
+        study_metadata["fp4_gemm_backend"]="flashinfer_cutedsl"
     return {**study_metadata, "job": os.environ["SLURM_JOB_ID"], "gpu": prop["name"], "uuid": uuid,
             "capability": prop["sm"], "memory_bytes": prop["total"], "driver": driver, "cuda": prop["cuda"],
             "torch": prop["torch"], "sglang": dist.version, "sglang_source": origin,

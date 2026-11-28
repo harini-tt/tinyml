@@ -7,7 +7,8 @@
 set -euo pipefail
 state=${1:?absolute scratch}
 replica=${2:?checkpoint}
-cd "$state/repo"
+cd "$state/blackwell-repo"
+export APPTAINERENV_TINYML_BENCH_B200_CUTEDSL=1 APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
 module load apptainer/1.4.2
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?}" APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID"
