@@ -468,14 +468,14 @@ Runs: `evalL_pair`, `evalL_pair_q276`.
 
 ### Study 11. Buffers by prompt set
 
-One-server engine, exact check, every BF16 check of the traced run.
+One-server engine, exact check, every BF16 check of the traced run. The last two columns split the rejections by how much BF16 preferred its own token: not at all (a tie, Study 6) and by at most 0.25. On GSM8K most rejections are of that kind; on HumanEval most are real disagreements, so code is where a more faithful replica has the most to give and where keeping ties gives the least.
 
-| Run | Prompt set | Checks | Sent per check | Kept | Checks with a rejection | Tokens per rejection |
-| --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | GSM8K | 850 | 48.3 | 71.4% | 44.2% | 78 |
-| L40S · Qwen3-8B, math and code, exact | HumanEval | 334 | 41.1 | 60.8% | 43.4% | 57 |
-| B200 · Qwen3-32B, math and code, exact | GSM8K | 868 | 48.9 | 65.9% | 49.7% | 65 |
-| B200 · Qwen3-32B, math and code, exact | HumanEval | 311 | 37.7 | 64.6% | 40.5% | 60 |
+| Run | Prompt set | Checks | Sent per check | Kept | Checks with a rejection | Tokens per rejection | Rejections that are ties | Rejections with a BF16 gap of 0.25 or less |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L40S · Qwen3-8B, math and code, exact | GSM8K | 850 | 48.3 | 71.4% | 44.2% | 78 | 26.3% | 66.2% |
+| L40S · Qwen3-8B, math and code, exact | HumanEval | 334 | 41.1 | 60.8% | 43.4% | 57 | 6.2% | 22.1% |
+| B200 · Qwen3-32B, math and code, exact | GSM8K | 868 | 48.9 | 65.9% | 49.7% | 65 | 29.9% | 78.7% |
+| B200 · Qwen3-32B, math and code, exact | HumanEval | 311 | 37.7 | 64.6% | 40.5% | 60 | 5.6% | 19.0% |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -616,10 +616,14 @@ B200 at 32B, before comparing anything else against the numbers above.
    - *A more faithful replica.* Each rejection costs about half a buffer, so agreement
      is worth far more than its size suggests: 25.2 to 26.9 tokens kept per check came
      from a larger quantization set alone, and 27.7 with 1,044 prompts (1.16x). GPTQ
-     dampening made no difference (LOG 61). More data of the same kind is running out
-     of return; next are the same larger set for the 4B and 32B replicas, keeping the
-     few most sensitive layers at higher precision, and fine-tuning the replica's
-     logits towards BF16's on BF16's own outputs.
+     dampening made no difference (LOG 61). Where to aim it: code. On HumanEval only
+     6% of rejections are ties and 22% are within 0.25 logits, against 26% and 66% on
+     GSM8K (Study 11), so code rejections are real disagreements a better replica can
+     remove, and math rejections mostly are not (Study 15 sizes both). A code-heavy
+     set is prepared and not yet run: `quantcal3`, 1,753 prompts with 965 MBPP
+     problems (section 10). After that: the same larger sets for the 4B and 32B
+     replicas, keeping the few most sensitive layers at higher precision, and
+     fine-tuning the replica's logits towards BF16's on BF16's own outputs.
    - *Branching at unsure tokens.* When the replica's top two choices are close, also
      draft the continuation of its second choice, and let BF16 pick the branch. A branch
      at gaps under 0.5 would meet 60% of rejections and survive about 90% of those
@@ -794,6 +798,7 @@ python tools/build_quantcal.py 768 --name quantcal2 --mbpp mbpp.jsonl   # prompt
 
 `--tag NAME` writes `checkpoints/sglang/MODEL-replica-nvfp4-a16-NAME`; point a study at it
 with `--set 'sglang.checkpoints.qwen3_8b/replica/nvfp4="checkpoints/sglang/..."'`.
+Section 10 has the full command sequence for the next one (`quantcal3`).
 
 ## 10. Jobs in flight
 
@@ -839,6 +844,24 @@ The two `ties` runs keep a token that has exactly BF16's best logit
 tokens). Their DFlash baseline in the same job uses the same rule, so the ratio is like
 for like; compare both against `evalL_opt_k48` through each job's own BF16 speed to see
 what the rule does to DFlash. Modelled: 1.21x and 1.25x.
+
+**Prepared, not launched: a replica quantized on more code** (about an hour and a half
+of B200 time and one L40S evaluation). The prompt set `quantcal3` (768 GSM8K, 20
+HumanEval, 965 MBPP; none of them test prompts; its first 1,044 are `quantcal2`) is
+built and already on the Volume. Run in this order, each after the one before finishes:
+
+```bash
+ST=study.hc.8b-quantcal3.toml
+tools/launch.sh bf16_quantcal3_8b B200 $ST bf16_8b_plan quantcal3      # BF16's answers
+TINYML_GPU=B200 uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+  "-m sglang_engine.prepare --study $ST rollouts --model qwen3_8b --records runs/bf16_quantcal3_8b/records.jsonl --manifest data/manifests/quantcal3.jsonl --output runs/onpolicy/qwen3_8b_quantcal3.jsonl"
+TINYML_GPU=B200 uv run --locked modal run --detach --env main modal_b200.py::quantize --command \
+  "-m sglang_engine.prepare --study $ST replica --model qwen3_8b --precision nvfp4 --nvfp4-activations bf16 --calibration runs/onpolicy/qwen3_8b_quantcal3.jsonl --samples 1753 --tag q2k"
+tools/launch.sh evalL_pair_q2k L40S study.hc.l40s-hier-k48-q2k.toml evalL_pair_plan evaluation
+```
+
+Compare `evalL_pair_q2k` with `evalL_opt_k48` (same engine, 1,044-prompt replica), and
+look at HumanEval first: that is where the extra prompts are.
 
 **Cut short earlier** (first spend limit; rows on the Volume and in `.results/part/`):
 

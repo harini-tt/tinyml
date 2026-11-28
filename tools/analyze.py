@@ -456,10 +456,14 @@ def trace_studies():
             sub = [row for d, group in grouped if d == dataset for row in group]
             sent, keep = sum(r["drafted"] for r in sub), sum(r["accepted"] for r in sub)
             missed = sum(r["accepted"] < r["drafted"] for r in sub)
+            lost = [r["gaps"][r["accepted"]] for r in sub if rejected_at(r) is not None]
             datasets.append({"setup": setup, "dataset": NAMES.get(dataset, dataset), "checks": len(sub),
                              "sent_per_check": round(sent / len(sub), 1), "kept_pct": pct(keep, sent),
                              "checks_with_rejection_pct": pct(missed, len(sub)),
-                             "tokens_per_rejection": round(keep / missed) if missed else None, "trace": name})
+                             "tokens_per_rejection": round(keep / missed) if missed else None,
+                             "ties_pct": pct(sum(g == 0 for g in lost), len(lost)) if lost else None,
+                             "small_pct": pct(sum(g <= 0.25 for g in lost), len(lost)) if lost else None,
+                             "trace": name})
         # (g) Check schedules replayed over the same token streams, with a simple cost model.
         cost = COSTS.get(name)
         if cost:
@@ -780,10 +784,14 @@ STUDIES = [  # table name, heading, how to read it, columns
      "Same runs as Study 9, prompts grouped by the length of DFlash's answer.",
      [("setup", "Setup"), ("answer_tokens", "Answer tokens"), ("prompts", "Prompts"), ("ratio", "Hierarchy vs DFlash", "x")]),
     ("trace_datasets", "Study 11. Buffers by prompt set",
-     "One-server engine, exact check, every BF16 check of the traced run.",
+     "One-server engine, exact check, every BF16 check of the traced run. The last two columns split the "
+     "rejections by how much BF16 preferred its own token: not at all (a tie, Study 6) and by at most 0.25. "
+     "On GSM8K most rejections are of that kind; on HumanEval most are real disagreements, so code is where a "
+     "more faithful replica has the most to give and where keeping ties gives the least.",
      [("setup", "Run"), ("dataset", "Prompt set"), ("checks", "Checks"), ("sent_per_check", "Sent per check"),
       ("kept_pct", "Kept", "%"), ("checks_with_rejection_pct", "Checks with a rejection", "%"),
-      ("tokens_per_rejection", "Tokens per rejection")]),
+      ("tokens_per_rejection", "Tokens per rejection"), ("ties_pct", "Rejections that are ties", "%"),
+      ("small_pct", "Rejections with a BF16 gap of 0.25 or less", "%")]),
     ("trace_schedules", "Study 12. Other check schedules and branching, replayed on the same token streams",
      "Exact check. A trace fixes what the replica drafts and where BF16 rejects, so any rule for *when* to "
      "check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the "

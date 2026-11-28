@@ -808,6 +808,8 @@
    "kept_pct": 71.4,
    "checks_with_rejection_pct": 44.2,
    "tokens_per_rejection": 78,
+   "ties_pct": 26.3,
+   "small_pct": 66.2,
    "trace": "traceL2_q276"
   },
   {
@@ -818,6 +820,8 @@
    "kept_pct": 60.8,
    "checks_with_rejection_pct": 43.4,
    "tokens_per_rejection": 57,
+   "ties_pct": 6.2,
+   "small_pct": 22.1,
    "trace": "traceL2_q276"
   },
   {
@@ -828,6 +832,8 @@
    "kept_pct": 65.9,
    "checks_with_rejection_pct": 49.7,
    "tokens_per_rejection": 65,
+   "ties_pct": 29.9,
+   "small_pct": 78.7,
    "trace": "trace32b"
   },
   {
@@ -838,6 +844,8 @@
    "kept_pct": 64.6,
    "checks_with_rejection_pct": 40.5,
    "tokens_per_rejection": 60,
+   "ties_pct": 5.6,
+   "small_pct": 19.0,
    "trace": "trace32b"
   }
  ],
