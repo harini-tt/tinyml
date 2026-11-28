@@ -156,6 +156,26 @@ def test_relaxed_predict_forgives_only_near_misses():
     assert relaxed.tolist() == [[2, 3, 0, 1]]
 
 
+def test_a_tiny_delta_keeps_ties_and_nothing_else():
+    """TINYML_HIER_DELTA=0.0001: a draft level with BF16's best logit is kept, one step below is not."""
+    torch = pytest.importorskip("torch")
+    assert worker._delta("0.0001") == pytest.approx(1e-4)
+    block, vocab = 3, 6
+    candidates = torch.tensor([[1, 4, 5]])  # committed token, then two drafts
+    logits = torch.zeros((block, vocab), dtype=torch.bfloat16)
+    logits[0, 2] = 20.0; logits[0, 4] = 20.0     # row 0: tokens 2 and 4 tie; the draft is 4
+    logits[1, 0] = 20.0; logits[1, 5] = 19.875   # row 1: the draft is one BF16 step behind
+    logits[2, 3] = 20.0                          # bonus row
+    exact = worker.relaxed_predict(torch, candidates, logits.clone(), 1, block, 0.0)
+    ties = worker.relaxed_predict(torch, candidates, logits.clone(), 1, block, worker._delta("0.0001"))
+    assert ties.tolist() == [[4, 0, 3]]  # The tie goes to the draft; the one-step miss is still corrected.
+    assert exact.tolist()[0][1:] == [0, 3]
+    # The same test the BF16 check applies to a buffer (worker._hier_step): best minus chosen.
+    top, best = logits.max(dim=-1)
+    chosen = logits.gather(1, torch.tensor([[4], [5], [3]])).squeeze(1)
+    assert ((top - chosen) <= worker._delta("0.0001")).tolist() == [True, False, True]
+
+
 def test_relaxed_mode_changes_only_the_accept_test(monkeypatch):
     torch = pytest.importorskip("torch")
     seen = {}
