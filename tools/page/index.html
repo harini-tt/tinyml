@@ -1,0 +1,335 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .hs-wrap { display: flex; flex-direction: column; gap: var(--cds-gap-xl); max-width: 1040px; font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .hs-head { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .hs-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .hs-take { font-size: var(--cds-font-size-body); max-width: 78ch; margin: 0; line-height: 1.55; }
+  .hs-take b { font-variant-numeric: tabular-nums; }
+  .hs-section { display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .hs-h { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .hs-text { font-size: var(--cds-font-size-body); max-width: 78ch; margin: 0; line-height: 1.55; }
+  .hs-caption { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); max-width: 90ch; margin: 0; line-height: 1.5; }
+  .hs-caption b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+  .hs-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .hs-scroll { overflow-x: auto; min-height: 96px; }
+  .hs-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-body); }
+  .hs-table th { text-align: left; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: 6px 14px 6px 0; border-bottom: 1px solid var(--color-fg-muted); white-space: nowrap; }
+  .hs-table td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .hs-table .hs-num { text-align: right; white-space: nowrap; }
+  .hs-table .hs-small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .hs-table .hs-ours { font-weight: var(--cds-font-weight-medium); }
+  .hs-win { color: var(--color-ok); font-weight: var(--cds-font-weight-medium); }
+  .hs-list { margin: 0; padding-left: 1.15em; display: flex; flex-direction: column; gap: 7px; line-height: 1.5; max-width: 82ch; }
+</style>
+
+<div class="hs-wrap">
+  <header class="hs-head">
+    <h1 class="hs-title" id="title">Hierarchical speculative decoding: results</h1>
+    <p class="hs-take" id="abstract">
+      Hierarchical speculative decoding puts a 4-bit copy of the model between a block drafter (DFlash) and the full-precision BF16 model. The drafter proposes tokens, the 4-bit replica checks them cheaply and fills a buffer, and BF16 verifies the whole buffer in one pass. With an exact check, Qwen3-8B on an L40S runs
+      <b data-draw="fig" data-source="p_main" data-field="ours_vs_dflash" data-where="id=l40s-8b.exact.one-q1k" data-format="x">—</b>
+      as fast as DFlash on 255 held-out prompts, and about twice as fast as a QuantSpec-style scheme on every GPU tried. With the same relaxed check given to both methods it runs
+      <b data-draw="fig" data-source="p_main" data-field="ours_vs_dflash" data-where="id=l40s-8b.relaxed.one-q276" data-format="x">—</b>
+      as fast as DFlash on those prompts, with GSM8K accuracy that matches BF16 (118 and 117 of 127). With the exact check, Qwen3-32B's output matches BF16 token for token on
+      <b data-draw="fig" data-source="p_fidelity" data-field="identical" data-where="id=hier-0" data-format="int">—</b>
+      of 256 held-out prompts. Two BF16 runs match each other on
+      <b data-draw="fig" data-source="p_fidelity" data-field="identical" data-where="id=bf16" data-format="int">—</b>,
+      and the 4-bit replica alone on
+      <b data-draw="fig" data-source="p_fidelity" data-field="identical" data-where="id=replica-ar" data-format="int">—</b>.
+    </p>
+  </header>
+
+  <section class="hs-section" id="speed">
+    <h2 class="hs-h">1. Speed against DFlash under the same acceptance rule</h2>
+    <p class="hs-text">Each row compares the two methods under one acceptance rule. An exact check accepts a token only if it is BF16's own top choice. A relaxed check also accepts a token that BF16 scores within delta of its top choice, and is applied to DFlash in the same way.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 1.</b> The hierarchy's speed divided by DFlash's on math and code prompts (GSM8K and HumanEval), batch size 1, greedy decoding, with a 95% interval over prompts. Held-out prompts are the ones to quote: the replica is quantized using BF16's outputs on the calibration prompts, so BF16 agrees with it more often there and speeds measured on them are optimistic. The L40S rows use replicas quantized on BF16's outputs for other prompts that are in neither set: 1,044 for the exact row (768 from GSM8K, 20 from HumanEval, 256 from MBPP) and 276 for the relaxed row. With the replica quantized on the calibration prompts the exact comparison gives 1.09× (1.05 to 1.12). An interval that includes 1.00 means no measurable difference. In the L40S rows both methods ran in one job. In the B200 row they ran in separate jobs and each is measured as a speed-up over the BF16 run in its own job.</p>
+      <div class="hs-scroll dash-skeleton" id="main-box">
+        <table class="hs-table" id="main-table" data-source="p_main" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="setup">Hardware and model</th>
+              <th data-field="check">Acceptance rule</th>
+              <th data-field="prompts">Prompts</th>
+              <th class="hs-num" data-field="ours_vs_dflash">Ours vs DFlash</th>
+              <th class="hs-num" data-field="low">95% interval</th>
+              <th class="hs-num" data-field="ours_tok_s">Ours, tokens/s</th>
+              <th data-field="settings">Engine</th>
+            </tr>
+          </thead>
+          <tbody data-draw="main-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="quantspec">
+    <h2 class="hs-h">2. Speed against a QuantSpec-style scheme</h2>
+    <p class="hs-text">QuantSpec lets a quantized copy of the model draft tokens one at a time for the full-precision model. The hierarchy adds a block drafter in front of the replica, so the replica verifies whole blocks instead of generating token by token. With an exact check the hierarchy is about twice as fast or more on every GPU and model tried.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 2.</b> Exact check, speed-up over plain BF16 on the calibration prompts (both methods use the same replica). The hierarchy is shown in its fastest exact configuration. The QuantSpec-style baseline is the faster of two implementations: ours, and SGLang's built-in two-model mode.</p>
+      <div class="hs-scroll dash-skeleton" id="quantspec-box">
+        <table class="hs-table" id="quantspec-table" data-source="p_quantspec" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="setup">Hardware and model</th>
+              <th class="hs-num" data-field="quantspec_x">QuantSpec-style</th>
+              <th class="hs-num" data-field="ours_x">Hierarchical (ours)</th>
+              <th class="hs-num" data-field="ours_tok_s">Ours, tokens/s</th>
+              <th class="hs-num" data-field="ours_vs_quantspec">Ours vs QuantSpec-style</th>
+            </tr>
+          </thead>
+          <tbody data-draw="quantspec-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="fidelity">
+    <h2 class="hs-h">3. The output stays BF16's</h2>
+    <p class="hs-text">Serving the 4-bit replica alone is faster still, and it scores as well as BF16 on both benchmarks. What it loses is the output itself: four in five responses differ from BF16's. The BF16 check restores that. With the exact check the hierarchy matches BF16 almost as often as a second BF16 run does, and where it differs, BF16 scored the two tokens within one step of its own precision.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 3.</b> Qwen3-32B on a B200, 128 held-out GSM8K prompts and 128 held-out HumanEval problems (completions executed against their tests). "Same output as BF16" counts the 256 outputs that match the BF16 run token for token; two BF16 runs differ where BF16's top two choices tie. "Worst first difference" takes the first token where an output differs and reports how far below its own top choice BF16 scored it; 0.25 nats is one step of BF16's logit precision. "Over 1 nat" counts outputs whose first different token BF16 scored more than 1 nat below its choice.</p>
+      <div class="hs-scroll dash-skeleton" id="fidelity-box">
+        <table class="hs-table" id="fidelity-table" data-source="p_fidelity" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="method">Method</th>
+              <th class="hs-num" data-field="gsm8k">GSM8K correct</th>
+              <th class="hs-num" data-field="humaneval">HumanEval passed</th>
+              <th class="hs-num" data-field="identical">Same output as BF16</th>
+              <th class="hs-num" data-field="max_gap_nats">Worst first difference</th>
+              <th class="hs-num" data-field="over_1_nat">Over 1 nat</th>
+            </tr>
+          </thead>
+          <tbody data-draw="fidelity-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="relax">
+    <h2 class="hs-h">4. A relaxed check helps the hierarchy far more than DFlash</h2>
+    <p class="hs-text">When BF16 rejects a replica token, the token is usually one that BF16 scored close to its own choice, so a small tolerance accepts it. A drafter's misses are mostly larger, so the same tolerance changes little for DFlash. Table 3 shows the cost at delta 1.0: benchmark accuracy stays within two prompts of BF16, and the first token that differs is never more than 1.25 nats below BF16's choice.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 4.</b> Speed-up over plain BF16 with an exact check and with a relaxed check at delta 1.0, and the gain from relaxing. The hierarchy runs through the same two-server engine under both rules. Calibration prompts.</p>
+      <div class="hs-scroll dash-skeleton" id="relax-box">
+        <table class="hs-table" id="relax-table" data-source="p_relax" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="setup">Hardware and model</th>
+              <th class="hs-num" data-field="dflash_exact_x">DFlash, exact</th>
+              <th class="hs-num" data-field="dflash_relaxed_x">DFlash, relaxed</th>
+              <th class="hs-num" data-field="dflash_gain_pct">DFlash gain</th>
+              <th class="hs-num" data-field="ours_exact_x">Ours, exact</th>
+              <th class="hs-num" data-field="ours_relaxed_x">Ours, relaxed</th>
+              <th class="hs-num" data-field="ours_gain_pct">Our gain</th>
+            </tr>
+          </thead>
+          <tbody data-draw="relax-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="gsm8k">
+    <h2 class="hs-h">5. The lead is larger on GSM8K</h2>
+    <p class="hs-text">The tables above average over two benchmarks. On GSM8K alone, where answers are worked solutions of about 190 tokens against about 70 for a HumanEval function body, the hierarchy's lead over DFlash is larger. The held-out run of Table 1 shows the same pattern:
+      <b data-draw="fig" data-source="p_main" data-field="gsm8k" data-where="id=l40s-8b.exact.one-q1k" data-format="x">—</b>
+      on GSM8K and
+      <b data-draw="fig" data-source="p_main" data-field="humaneval" data-where="id=l40s-8b.exact.one-q1k" data-format="x">—</b>
+      on HumanEval.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 5.</b> GSM8K calibration prompts only. Speed-up over plain BF16 on the same prompts, and the hierarchy's speed divided by DFlash's.</p>
+      <div class="hs-scroll dash-skeleton" id="gsm8k-box">
+        <table class="hs-table" id="gsm8k-table" data-source="p_gsm8k" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="setup">Hardware and model</th>
+              <th data-field="check">Acceptance rule</th>
+              <th class="hs-num" data-field="dflash_x">DFlash</th>
+              <th class="hs-num" data-field="ours_x">Hierarchical (ours)</th>
+              <th class="hs-num" data-field="ours_tok_s">Ours, tokens/s</th>
+              <th class="hs-num" data-field="ours_vs_dflash">Ours vs DFlash</th>
+            </tr>
+          </thead>
+          <tbody data-draw="gsm8k-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="engine">
+    <h2 class="hs-h">6. One server for all three models</h2>
+    <p class="hs-text">The first implementation ran the replica and BF16 in two servers, which pays a slow first step on every hand-over. A plugin for SGLang now runs the drafter, the replica and BF16 in one server: each scheduler step fills a buffer with replica rounds and returns only what BF16 accepts. It is faster on every setup tried. In the 8B run on the B200 its outputs differ from a BF16 run only where BF16 scored the two tokens within one step of its precision.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 6.</b> Speed-up over plain BF16 with an exact check, two servers against one, with the same kind of replica and the best settings found for each. Calibration prompts.</p>
+      <div class="hs-scroll dash-skeleton" id="engine-box">
+        <table class="hs-table" id="engine-table" data-source="p_engine" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="setup">Hardware and model</th>
+              <th class="hs-num" data-field="two_servers_x">Two servers</th>
+              <th class="hs-num" data-field="one_server_x">One server</th>
+              <th class="hs-num" data-field="one_server_tok_s">One server, tokens/s</th>
+              <th class="hs-num" data-field="gain_pct">Gain</th>
+              <th data-field="settings">One-server settings</th>
+            </tr>
+          </thead>
+          <tbody data-draw="engine-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="language">
+    <h2 class="hs-h">7. Chat and translation prompts</h2>
+    <p class="hs-text">Outside math and code BF16 disagrees with the replica more often, and with an exact check the hierarchy is behind DFlash there. With the relaxed check it is ahead on two of the five Spec-Bench prompt sets tried, chat and translation. None of these prompts was used to quantize the replica.</p>
+    <div class="hs-card">
+      <p class="hs-caption"><b>Table 7.</b> Relaxed check at delta 1.0 for both methods, 40 prompts per set, each method as a speed-up over the BF16 run in its own job, with a 95% interval over prompts. Only the sets whose whole interval is above 1 are listed. These prompts have no accuracy score, so the table says nothing about answer quality under the relaxed check.</p>
+      <div class="hs-scroll dash-skeleton" id="language-box">
+        <table class="hs-table" id="language-table" data-source="p_language" data-row-key="id">
+          <thead>
+            <tr>
+              <th data-field="setup">Hardware and model</th>
+              <th data-field="dataset">Prompt set</th>
+              <th class="hs-num" data-field="prompts">Prompts</th>
+              <th class="hs-num" data-field="dflash_x">Relaxed DFlash</th>
+              <th class="hs-num" data-field="ours_x">Hierarchical (ours)</th>
+              <th class="hs-num" data-field="ours_vs_dflash">Ours vs DFlash</th>
+              <th class="hs-num" data-field="low">95% interval</th>
+            </tr>
+          </thead>
+          <tbody data-draw="language-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="hs-section" id="setup">
+    <h2 class="hs-h">Setup</h2>
+    <ul class="hs-list">
+      <li><b>Models.</b> Qwen3-4B, Qwen3-8B and Qwen3-32B in BF16, with their published DFlash drafters (block size 16).</li>
+      <li><b>Replica.</b> The same model with NVFP4 4-bit weights. Its activations either stay in BF16 or are quantized to 4 bits as well; the second form runs only on the B200. Each speed row uses the faster of the two under its acceptance rule. Table 3 uses the replica with 4-bit activations.</li>
+      <li><b>Baselines.</b> Plain BF16 greedy decoding; DFlash drafting directly for BF16, with the faster of a BF16 and an NVFP4 drafter; a QuantSpec-style scheme in which the replica drafts for BF16.</li>
+      <li><b>Serving.</b> SGLang at one pinned commit for every method, batch size 1, greedy decoding.</li>
+      <li><b>Prompts.</b> Two sets. The calibration set (16 GSM8K and 16 HumanEval prompts) is used to quantize the replica and to tune buffer sizes; speeds measured on it favour the hierarchy. The held-out set (128 further prompts from each benchmark) is used for accuracy, output identity and the held-out rows of Table 1. Further prompts, disjoint from both (up to 1,044, including 256 MBPP problems rewritten in HumanEval's form), are used only to quantize the replicas of the L40S rows of Table 1. The first prompt of every run is discarded for every method, because it can pay a server cold start.</li>
+      <li><b>Speed-ups.</b> Tokens per second divided by the plain BF16 run measured in the same job.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  function cell(tr, text, cls) {
+    const td = document.createElement('td');
+    td.textContent = text == null ? '–' : String(text);
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+    return td;
+  }
+  function times(v) { return v == null ? null : v.toFixed(2) + '×'; }
+  function percent(v) { return v == null ? null : '+' + v + '%'; }
+  function of(a, b) { return a == null ? null : a + ' of ' + b; }
+  function win(td) { td.classList.add('hs-win'); return td; }
+
+  function table(name, source, boxId, columns, build) {
+    dash.draw(name, function (tb) {
+      const d = dash.data(source);
+      const box = document.getElementById(boxId);
+      if (box && d.status !== 'loading') box.classList.remove('dash-skeleton');
+      if (d.status === 'error') {
+        const tr = document.createElement('tr');
+        cell(tr, 'This table could not be loaded.', 'hs-small').colSpan = columns;
+        return tb.replaceChildren(tr);
+      }
+      if (d.status !== 'ok') return tb.replaceChildren();
+      tb.replaceChildren();
+      for (const r of d.data) {
+        const tr = document.createElement('tr');
+        tr.dataset.key = r.id;
+        build(tr, r);
+        tb.appendChild(tr);
+      }
+    });
+  }
+
+  table('main-rows', 'p_main', 'main-box', 7, function (tr, r) {
+    cell(tr, r.setup);
+    cell(tr, r.check);
+    cell(tr, r.prompts, r.held_out ? 'hs-ours' : 'hs-small');
+    const ratio = cell(tr, times(r.ours_vs_dflash), 'hs-num hs-ours');
+    if (r.low == null || r.low > 1) win(ratio);  // Green only when the whole interval is above 1.
+    cell(tr, r.low == null ? null : r.low.toFixed(2) + ' to ' + r.high.toFixed(2), 'hs-num');
+    cell(tr, r.ours_tok_s, 'hs-num');
+    cell(tr, r.settings, 'hs-small');
+  });
+
+  table('quantspec-rows', 'p_quantspec', 'quantspec-box', 5, function (tr, r) {
+    cell(tr, r.setup);
+    cell(tr, times(r.quantspec_x), 'hs-num');
+    cell(tr, times(r.ours_x), 'hs-num hs-ours');
+    cell(tr, r.ours_tok_s, 'hs-num');
+    win(cell(tr, times(r.ours_vs_quantspec), 'hs-num'));
+  });
+
+  table('fidelity-rows', 'p_fidelity', 'fidelity-box', 6, function (tr, r) {
+    cell(tr, r.method, r.ours ? 'hs-ours' : '');
+    cell(tr, of(r.gsm8k, r.gsm8k_total), 'hs-num');
+    cell(tr, of(r.humaneval, r.humaneval_total), 'hs-num');
+    cell(tr, of(r.identical, r.identical_total), 'hs-num' + (r.ours ? ' hs-ours' : ''));
+    cell(tr, r.max_gap_nats == null ? null : r.max_gap_nats.toFixed(2) + ' nats', 'hs-num');
+    cell(tr, r.over_1_nat, 'hs-num');
+  });
+
+  table('relax-rows', 'p_relax', 'relax-box', 7, function (tr, r) {
+    cell(tr, r.setup);
+    cell(tr, times(r.dflash_exact_x), 'hs-num');
+    cell(tr, times(r.dflash_relaxed_x), 'hs-num');
+    cell(tr, percent(r.dflash_gain_pct), 'hs-num');
+    cell(tr, times(r.ours_exact_x), 'hs-num');
+    cell(tr, times(r.ours_relaxed_x), 'hs-num hs-ours');
+    win(cell(tr, percent(r.ours_gain_pct), 'hs-num'));
+  });
+
+  table('gsm8k-rows', 'p_gsm8k', 'gsm8k-box', 6, function (tr, r) {
+    cell(tr, r.setup);
+    cell(tr, r.check);
+    cell(tr, times(r.dflash_x), 'hs-num');
+    cell(tr, times(r.ours_x), 'hs-num hs-ours');
+    cell(tr, r.ours_tok_s, 'hs-num');
+    win(cell(tr, times(r.ours_vs_dflash), 'hs-num'));
+  });
+
+  table('engine-rows', 'p_engine', 'engine-box', 6, function (tr, r) {
+    cell(tr, r.setup);
+    cell(tr, times(r.two_servers_x), 'hs-num');
+    cell(tr, times(r.one_server_x), 'hs-num hs-ours');
+    cell(tr, r.one_server_tok_s, 'hs-num');
+    win(cell(tr, percent(r.gain_pct), 'hs-num'));
+    cell(tr, r.settings, 'hs-small');
+  });
+
+  table('language-rows', 'p_language', 'language-box', 7, function (tr, r) {
+    cell(tr, r.setup);
+    cell(tr, r.dataset);
+    cell(tr, r.prompts, 'hs-num');
+    cell(tr, times(r.dflash_x), 'hs-num');
+    cell(tr, times(r.ours_x), 'hs-num hs-ours');
+    win(cell(tr, times(r.ours_vs_dflash), 'hs-num'));
+    cell(tr, r.low.toFixed(2) + ' to ' + r.high.toFixed(2), 'hs-num');
+  });
+
+  // Figures inside the abstract: one cell of one row each.
+  dash.draw('fig', function (el) {
+    const d = dash.data(el.getAttribute('data-source'));
+    const id = (el.getAttribute('data-where') || '').split('=')[1];
+    const field = el.getAttribute('data-field');
+    const row = d.status === 'ok' ? d.data.find(function (r) { return r.id === id; }) : null;
+    const value = row ? row[field] : null;
+    if (value == null) { el.textContent = '—'; return; }
+    el.textContent = el.getAttribute('data-format') === 'x' ? value.toFixed(2) + ' times' : String(value);
+  });
+})();
+</script>

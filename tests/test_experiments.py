@@ -7,7 +7,7 @@ import pytest
 
 from analysis import paired_comparison
 from config import build_plan, configurations, generation_budget, load_study, schedules, split_counts
-from data import numeric_answer, prepare, read_jsonl, write_jsonl
+from data import format_prompt, grade, numeric_answer, prepare, read_jsonl, write_jsonl
 from run import validate_manifest
 
 
@@ -91,6 +91,27 @@ def test_disjoint_reproducible_manifest_and_source_hashes(tmp_path):
 def test_invalid_dataset_counts_are_rejected(counts):
     with pytest.raises(ValueError):
         split_counts({"evaluation_per_dataset": counts}, "evaluation")
+
+
+def test_a_study_may_declare_its_own_ungraded_datasets():
+    study = {"datasets": ["chat", "longform"], "calibration_per_dataset": 2,
+             "evaluation_per_dataset": {"chat": 3, "longform": 1}}
+    assert split_counts(study, "calibration") == {"chat": 2, "longform": 2}
+    assert split_counts(study, "evaluation") == {"chat": 3, "longform": 1}
+    rows = [
+        {"prompt_id": f"{d}/{i}", "dataset": d, "split": "calibration", "prompt": "Hi"}
+        for d in ("chat", "longform") for i in range(2)
+    ]
+    validate_manifest(rows, "tune", study)
+    with pytest.raises(ValueError, match="exactly these datasets"):
+        validate_manifest(rows[:2], "tune", study)
+    # Default studies keep requiring both scored benchmarks, by name.
+    with pytest.raises(ValueError, match="gsm8k and humaneval"):
+        split_counts({"calibration_per_dataset": {"chat": 2}}, "calibration")
+    for bad in ([], ["chat", "chat"], "chat", [""]):
+        with pytest.raises(ValueError, match="nonempty list of distinct names"):
+            split_counts({"datasets": bad, "calibration_per_dataset": 1}, "calibration")
+    assert format_prompt(rows[0]) == "Hi" and grade(rows[0], "anything") is None
 
 
 def test_shared_counts_remain_supported_for_small_development_runs():

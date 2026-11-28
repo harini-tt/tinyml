@@ -88,6 +88,104 @@ def test_exact_cycle_reproduces_bf16_greedy(mode, buffer_cap, cap, perturbation)
     assert 0 < result.ttft_s <= result.latency_s
 
 
+def test_gemm_bench_reports_time_and_weight_read_rate():
+    from sglang_engine import gemm_bench
+
+    # 20 GB of weights read in 5 ms is 4,000 GB/s.
+    assert gemm_bench.rate(0.005, 20 * 10**9) == {"ms": 5.0, "gb_per_s": 4000.0}
+    # NVFP4 kernels need dimensions divisible by 32, and the block scales by 16.
+    for shapes in gemm_bench.SHAPES.values():
+        assert all(out % 32 == 0 and inp % 32 == 0 for _, out, inp in shapes)
+
+
+def test_folding_a_tall_weight_gives_the_same_product():
+    torch = pytest.importorskip("torch")
+    from sglang_engine import gemm_bench
+
+    # A plain float matrix stands in for the packed one: two "weights per byte" and one
+    # scale per 16 inputs are only layouts here, so K/2 columns and K/16 scale columns.
+    rows, n, k, parts = 3, 4, 96, 3
+    weight = torch.randn(n, k)
+    x = torch.randn(rows, k)
+    expected = x @ weight.T
+    pairs = weight.view(n, k // 2, 2)  # [N, K/2] "bytes", each holding two neighbours
+    scales = torch.arange(n * (k // 16), dtype=torch.float32).view(n, k // 16)
+    folded_pairs, folded_scales = gemm_bench.fold_tall(pairs[..., 0], scales, parts)
+    assert folded_pairs.shape == (n * parts, k // 2 // parts)
+    assert folded_scales.shape == (n * parts, k // 16 // parts)
+    # Row block c of the folded weight is column block c of the original.
+    assert torch.equal(folded_pairs[n : 2 * n], pairs[:, k // 2 // parts : 2 * k // 2 // parts, 0])
+    assert torch.equal(folded_scales[:n], scales[:, : k // 16 // parts])
+    # The same fold on the real values, multiplied block against block, then unfolded.
+    folded_weight = weight.view(n, parts, k // parts).permute(1, 0, 2).reshape(parts * n, k // parts)
+    out = gemm_bench.fold_rows(x, parts) @ folded_weight.T
+    assert torch.allclose(gemm_bench.unfold(torch, out, rows, parts), expected, atol=1e-4)
+
+
+def test_divergence_report_separates_near_ties_from_clear_disagreements():
+    from sglang_engine import divergence
+
+    def row(mode, prompt, tokens, status="ok"):
+        return {"status": status, "prompt_id": prompt, "token_ids": tokens,
+                "experiment_id": f"toy/{mode}", "trial": {"experiment": {"mode": mode}}}
+
+    rows = [
+        row("bf16_ar", "a", [1, 2, 3]), row("bf16_ar", "b", [1, 2, 3]),
+        row("bf16_ar", "c", [1, 2, 3]), row("bf16_ar", "d", [1, 2, 3]),
+        row("hierarchical", "a", [1, 2, 3]),        # identical
+        row("hierarchical", "a", [9, 9, 9]),        # a later repetition is ignored
+        row("hierarchical", "b", [1, 7, 3]),        # differs at index 1
+        row("hierarchical", "c", [1, 2]),           # one is a prefix of the other
+        row("hierarchical", "d", [5, 2, 3]),        # differs at index 0
+        row("hierarchical", "e", [1], status="error"),
+    ]
+    entries = divergence.divergences(rows)
+    assert [(e["prompt_id"], e["index"]) for e in entries] == [("a", None), ("b", 1), ("c", 2), ("d", 0)]
+    assert entries[1]["history"] == (1,) and entries[1]["token"] == 7 and entries[1]["bf16"] == 2
+    assert "token" not in entries[2]
+    entries[1]["gap"], entries[3]["gap"] = 0.01, 2.5  # What the BF16 server would report.
+    assert divergence.summarize(entries) == {
+        "toy/hierarchical": {"prompts": 4, "identical": 1, "near_tie": 1, "clear": 1,
+                             "length_only": 1, "gaps": [0.01, 2.5]}
+    }
+
+
+def test_adaptive_buffer_tracks_the_accepted_run():
+    # Starts at the minimum and quadruples while BF16 accepts everything.
+    assert cycle.adaptive_cap(0, 0, 16, 64) == 16
+    assert cycle.adaptive_cap(16, 0, 16, 64) == 64
+    assert cycle.adaptive_cap(16, 0, 16, 128) == 64
+    assert cycle.adaptive_cap(80, 0, 16, 128) == 128
+    assert cycle.adaptive_cap(4000, 0, 16, 64) == 64  # Never past the schedule's cap.
+    # After the first rejection: twice the tokens accepted per rejection.
+    assert cycle.adaptive_cap(40, 1, 16, 64) == 56
+    assert cycle.adaptive_cap(60, 1, 16, 64) == 64  # One late rejection changes nothing.
+    # About 13 tokens per rejection: a small buffer.
+    assert cycle.adaptive_cap(130, 10, 16, 64) == 26
+    assert cycle.adaptive_cap(50, 10, 16, 64) == 16  # Never below the minimum.
+    # About 40 tokens per rejection: capped by the schedule.
+    assert cycle.adaptive_cap(400, 10, 16, 64) == 64
+    assert cycle.adaptive_cap(400, 10, 16, 128) == 75
+
+
+@pytest.mark.parametrize("perturbation", [1, 2, 7])
+@pytest.mark.parametrize("cap", [1, 17, 64])
+def test_adaptive_buffer_is_still_exact_and_stays_within_bounds(perturbation, cap):
+    experiment = Experiment("toy", "hierarchical", "bf16", "nvfp4")
+    prefix = (1, 3)
+    inner = FakeServer(perturbation, block=4)
+    result = cycle.generate(
+        FakeServer(), inner, experiment, prefix, Schedule(4, 32), cap, EOS, adaptive_min=4
+    )
+    assert result.token_ids == bf16_reference(prefix, cap).token_ids
+    sizes = [max_tokens for _, max_tokens in inner.fills]
+    assert sizes[0] == min(4, cap) and all(size <= 32 for size in sizes)
+    # Without the option every buffer is the schedule's cap.
+    fixed = FakeServer(perturbation, block=4)
+    cycle.generate(FakeServer(), fixed, experiment, prefix, Schedule(4, 32), cap, EOS)
+    assert fixed.fills[0][1] == min(32, cap)
+
+
 @pytest.mark.parametrize("remaining", [1, 2, 5, 17])
 @pytest.mark.parametrize("perturbation", [0, 5])
 def test_outer_verification_reserves_space_for_bonus_at_context_limit(remaining, perturbation):
@@ -526,8 +624,16 @@ def test_request_construction():
     # Logprobs start at the last committed token: row j >= 1 predicts candidate j - 1 and
     # the radix cache may reuse exactly the tokens before it.
     assert score["logprob_start_len"] == 2 and score["return_logprob"] is True
-    assert score["top_logprobs_num"] == 3 and score["return_text_in_logprobs"] is False
+    assert score["top_logprobs_num"] == 3
     assert client.score_request((5,), ())["logprob_start_len"] == 0
+    # The engine transport calls Engine.generate(**request), which rejects unknown keys.
+    # Parameters of Engine.generate at sglang @ a3f0bff5 (srt/entrypoints/engine.py) that
+    # these requests may use.
+    engine_generate = {
+        "input_ids", "sampling_params", "return_logprob", "logprob_start_len",
+        "top_logprobs_num", "token_ids_logprob", "stream", "rid",
+    }
+    assert set(fill) <= engine_generate and set(score) <= engine_generate
     for bad in (lambda: client.fill_request((), 4, EOS), lambda: client.fill_request((1,), 0, EOS)):
         with pytest.raises(ValueError):
             bad()
@@ -640,7 +746,13 @@ def test_launch_argv_per_role():
     options = launch.settings({"max_seq_len": 1024})
     limited = launch.ServerSpec("target", "Qwen/Qwen3-8B", options=options)
     limited_args = launch.argv(limited)
-    assert limited_args[limited_args.index("--context-length") + 1] == "1024"
+    # A server refuses inputs near its context length, so every server gets headroom.
+    assert limited_args[limited_args.index("--context-length") + 1] == str(1024 + launch.CONTEXT_HEADROOM)
+    drafted = launch.ServerSpec(
+        "target_drafted", "Qwen/Qwen3-8B", drafter_path="z-lab/d", block_size=16, options=options
+    )
+    drafted_args = launch.argv(drafted)
+    assert drafted_args[drafted_args.index("--context-length") + 1] == str(1024 + launch.CONTEXT_HEADROOM)
     inner = launch.ServerSpec(
         "inner", "ckpt/q", None, "compressed-tensors", "z-lab/d", None, None, 16, hybrid=True
     )
@@ -833,6 +945,108 @@ def make_runtime(tmp_path, experiment, study_extra=None, perturbation=5):
         experiment, study, launcher=launcher, tokenizer=Tokenizer(), eos_token_ids=EOS, vocab_size=7
     )
     return built, launched
+
+
+def test_mixed_replica_plan_names_disjoint_modules_and_its_own_directory(tmp_path):
+    spec = {"target": "org/target"}
+    plan = prepare.replica_plan(
+        spec, "qwen3_8b", "nvfp4", tmp_path, calibration="c.jsonl",
+        a16_modules=("down_proj", "o_proj"), tag="out",
+    )
+    assert plan.a16_modules == ("down_proj", "o_proj") and plan.scheme == "NVFP4"
+    assert plan.output == str(tmp_path / "qwen3_8b-replica-nvfp4-mix-out")
+    # The plain plans are unchanged.
+    assert prepare.replica_plan(spec, "qwen3_8b", "nvfp4", tmp_path, calibration="c").a16_modules == ()
+    for bad in (
+        dict(a16_modules=("down_proj",)),  # no tag
+        dict(a16_modules=("lm_head",), tag="x"),
+        dict(a16_modules=("down_proj", "down_proj"), tag="x"),
+        dict(a16_modules=prepare.REPLICA_LINEARS, tag="x"),  # that is the weight-only replica
+        dict(a16_modules=("down_proj",), tag="x", nvfp4_activations="bf16"),
+        dict(a16_modules=("down_proj",), tag="../x"),
+        dict(a16_modules=("q_proj",), tag="x"),  # q/k/v are one fused layer in SGLang
+        dict(a16_modules=("gate_proj", "down_proj"), tag="x"),  # so are gate/up
+    ):
+        with pytest.raises(ValueError):
+            prepare.replica_plan(spec, "qwen3_8b", "nvfp4", tmp_path, calibration="c", **bad)
+
+
+def test_a_tagged_replica_gets_its_own_directory():
+    spec = {"target": "Qwen/Qwen3-8B"}
+    plain = prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", calibration="c.jsonl")
+    tagged = prepare.replica_plan(
+        spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", calibration="c.jsonl", tag="q276"
+    )
+    assert plain.output.endswith("qwen3_8b-replica-nvfp4-a16")
+    assert tagged.output.endswith("qwen3_8b-replica-nvfp4-a16-q276")
+    full = prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", calibration="c.jsonl", tag="q276")
+    assert full.output.endswith("qwen3_8b-replica-nvfp4-q276")
+    with pytest.raises(ValueError, match="alphanumeric"):
+        prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", calibration="c.jsonl", tag="../x")
+    # GPTQ dampening is recorded in the plan; it is not an option for data-free rounding.
+    assert plain.dampening is None
+    damped = prepare.replica_plan(
+        spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", calibration="c.jsonl", dampening=0.05
+    )
+    assert damped.dampening == 0.05 and damped.to_dict()["dampening"] == 0.05
+    for bad in (dict(calibration="c.jsonl", dampening=0.0), dict(algorithm="rtn", dampening=0.05)):
+        with pytest.raises(ValueError, match="dampening"):
+            prepare.replica_plan(spec, "qwen3_8b", "nvfp4", "ckpt", nvfp4_activations="bf16", **bad)
+
+
+def test_mixed_replica_targets_also_name_sglangs_fused_layers():
+    import re
+
+    a16, a4 = prepare.mixed_targets(("gate_proj", "up_proj", "down_proj"))
+    match = lambda targets, name: bool(re.match(targets[0][3:], name))  # noqa: E731
+    # The quantizer's module names and the server's fused names land in the same group.
+    for name in ("model.layers.0.mlp.gate_proj", "model.layers.3.mlp.down_proj", "model.layers.0.mlp.gate_up_proj"):
+        assert match(a16, name) and not match(a4, name)
+    for name in ("model.layers.0.self_attn.q_proj", "model.layers.0.self_attn.o_proj", "model.layers.0.self_attn.qkv_proj"):
+        assert match(a4, name) and not match(a16, name)
+    assert not match(a16, "lm_head") and not match(a4, "lm_head")
+
+
+def test_server_timing_is_parsed_and_summed_only_when_reported():
+    meta = {
+        "e2e_latency": 0.02, "cached_tokens": 3, "prefill_latency": 0.004,
+        "before_queue": 0.001, "first_token_latency": 0.006,
+        "decode_throughput": 99.0, "after_prefill": True,  # Not phases / not numeric.
+    }
+    filled = client.parse_fill({"output_ids": [5], "meta_info": meta}, EOS)
+    assert filled.timing == {
+        "prefill_latency": 0.004, "before_queue": 0.001, "first_token_latency": 0.006,
+    }
+    stages = {}
+    stages_default = __import__("collections").defaultdict(float)
+    cycle._add_server_timing(stages_default, "inner", filled)
+    stages.update(stages_default)
+    assert stages == {
+        "server_inner_prefill_latency": 0.004, "server_inner_before_queue": 0.001,
+        "server_inner_first_token_latency": 0.006, "server_inner_e2e": 0.02,
+    }
+    # Without --enable-metrics the server reports no phases: stage keys stay unchanged.
+    plain = client.parse_fill({"output_ids": [5], "meta_info": {"e2e_latency": 0.02}}, EOS)
+    untouched = __import__("collections").defaultdict(float)
+    cycle._add_server_timing(untouched, "inner", plain)
+    assert plain.timing == {} and not untouched
+
+
+def test_failed_server_launch_is_not_repeated(tmp_path):
+    # A real launch loads the weights before it can fail (e.g. at CUDA graph capture);
+    # run.py turns the error into one row and moves on to the next prompt.
+    built, _ = make_runtime(tmp_path, Experiment("toy", "bf16_ar"))
+    attempts = []
+
+    def failing(spec):
+        attempts.append(spec.role)
+        raise RuntimeError("graph capture failed")
+
+    built._launcher = failing
+    for _ in range(3):
+        with pytest.raises(RuntimeError, match="graph capture failed"):
+            built.generate(Experiment("toy", "bf16_ar"), (1, 2), Schedule(), 4)
+    assert attempts == ["target"]
 
 
 def test_runtime_encodes_real_tokenizer_ids_instead_of_dictionary_keys(tmp_path):

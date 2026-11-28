@@ -1,0 +1,1 @@
+{"experiment": {"model": "qwen3_4b", "mode": "bf16_ar", "head_precision": null, "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 8, "buffer_cap": 32, "round_budget": null}, "phase": "tune", "index": 0, "verification_width": null}

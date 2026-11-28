@@ -77,6 +77,13 @@ REPLICA_IGNORE = [
     r"re:.*linear_attn\.in_proj_a$",
     r"re:.*linear_attn\.in_proj_b$",
 ]
+# The linear layers of one Qwen3 decoder block, by module name (mixed replicas choose
+# among them which keep BF16 input activations).
+REPLICA_LINEARS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
+# SGLang serves these as one fused layer with one input, so its parts share a scheme, and
+# its per-layer scheme lookup needs the fused name to match a target as well
+# (layers/quantization/compressed_tensors/utils.py find_matched_target).
+REPLICA_FUSED = {"qkv_proj": ("q_proj", "k_proj", "v_proj"), "gate_up_proj": ("gate_proj", "up_proj")}
 # `fc` is a plain nn.Linear in SGLang's DFlashDraftModel and cannot be packed. q/k/v are
 # kept BF16 so SGLang's fused context-KV materialisation stays on its fast path.
 DRAFTER_IGNORE = ["fc", "re:.*fc$"]
@@ -98,6 +105,12 @@ class Plan:
     max_seq_length: int
     model_class: str | None
     serve_flag: str
+    # Mixed NVFP4 replica: module-name suffixes whose input activations stay BF16
+    # (NVFP4A16) while every other linear layer uses 4-bit activations (NVFP4).
+    a16_modules: tuple[str, ...] = ()
+    # GPTQ's Hessian dampening as a fraction of its mean diagonal; None = the library's
+    # default (0.01).
+    dampening: float | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -122,8 +135,27 @@ def replica_plan(
     samples: int = 256,
     max_seq_length: int = 2048,
     algorithm: str | None = None,
+    a16_modules: tuple[str, ...] = (),
+    tag: str | None = None,
+    dampening: float | None = None,
 ) -> Plan:
     kernel(precision, nvfp4_activations)  # Raises for precisions without a kernel.
+    a16_modules = tuple(a16_modules)
+    if a16_modules:
+        unknown = sorted(set(a16_modules) - set(REPLICA_LINEARS))
+        if unknown or len(set(a16_modules)) != len(a16_modules):
+            raise ValueError(f"Mixed replica modules must be distinct names from {REPLICA_LINEARS}")
+        if precision != "nvfp4" or nvfp4_activations != "fp4" or len(a16_modules) == len(REPLICA_LINEARS):
+            raise ValueError(
+                "A mixed replica is NVFP4 with 4-bit activations except in the named modules"
+            )
+        for fused, parts in REPLICA_FUSED.items():
+            if len(set(parts) & set(a16_modules)) not in (0, len(parts)):
+                raise ValueError(f"{parts} are served fused as {fused} and must share a scheme")
+        if not tag:
+            raise ValueError("A mixed replica needs an alphanumeric --tag for its directory")
+    if tag is not None and not tag.replace("-", "").isalnum():
+        raise ValueError("--tag must be alphanumeric (dashes allowed)")
     if precision == "bf16":
         raise ValueError("The BF16 target is served from its original checkpoint")
     mode = nvfp4_activations if precision == "nvfp4" else None
@@ -137,7 +169,15 @@ def replica_plan(
             f"{scheme} with {algorithm} needs calibration token IDs (--calibration); "
             "weight-only schemes can use --algorithm rtn without data"
         )
+    if dampening is not None and (algorithm != "gptq" or not 0 < dampening < 1):
+        raise ValueError("--dampening is a GPTQ setting between 0 and 1")
     variant = "a16" if scheme == "NVFP4A16" else ""
+    if a16_modules:
+        variant = f"mix-{tag}"
+    elif tag:
+        # Another build of the same replica (for example another calibration set) in
+        # its own directory, so the default one is never overwritten.
+        variant = f"{variant}-{tag}".lstrip("-")
     return Plan(
         "replica",
         spec["target"],
@@ -152,7 +192,39 @@ def replica_plan(
         max_seq_length,
         spec.get("model_class"),
         "--quantization compressed-tensors",
+        a16_modules,
+        dampening,
     )
+
+
+def mixed_config_groups(a16_modules: tuple[str, ...]) -> dict:
+    """Two disjoint compressed-tensors groups, by module-name regex.
+
+    Disjoint on purpose: no reliance on how overlapping targets are prioritised by the
+    quantizer or by SGLang's per-layer scheme lookup.
+    """
+    from compressed_tensors.quantization import preset_name_to_scheme
+
+    a16, a4 = mixed_targets(a16_modules)
+    return {
+        "group_a16": preset_name_to_scheme("NVFP4A16", a16),
+        "group_a4": preset_name_to_scheme("NVFP4", a4),
+    }
+
+
+def mixed_targets(a16_modules: tuple[str, ...]) -> tuple[list[str], list[str]]:
+    """Name patterns for (BF16-activation modules, 4-bit-activation modules).
+
+    Each also names the fused layer SGLang builds from its modules; the quantizer never
+    sees those names, the server only sees those.
+    """
+
+    def pattern(names):
+        names = list(names) + [fused for fused, parts in REPLICA_FUSED.items() if set(parts) <= set(names)]
+        return [rf"re:.*\.({'|'.join(names)})$"]
+
+    rest = [name for name in REPLICA_LINEARS if name not in a16_modules]
+    return pattern(a16_modules), pattern(rest)
 
 
 def drafter_plan(
@@ -262,7 +334,13 @@ def run_replica(plan: Plan) -> None:  # UNTESTED: needs CUDA + llmcompressor.
         model = model_class.from_pretrained(plan.source, revision=plan.revision, dtype="auto")
     tokenizer = transformers.AutoTokenizer.from_pretrained(plan.source, revision=plan.revision)
     modifier = GPTQModifier if plan.algorithm == "gptq" else QuantizationModifier
-    recipe = modifier(targets="Linear", scheme=plan.scheme, ignore=list(plan.ignore))
+    options = {} if plan.dampening is None else {"dampening_frac": plan.dampening}
+    if plan.a16_modules:
+        recipe = modifier(
+            config_groups=mixed_config_groups(plan.a16_modules), ignore=list(plan.ignore), **options
+        )
+    else:
+        recipe = modifier(targets="Linear", scheme=plan.scheme, ignore=list(plan.ignore), **options)
     arguments = {"model": model, "recipe": recipe, "tokenizer": tokenizer}
     used = 0
     if plan.calibration:
@@ -325,6 +403,13 @@ def main(argv=None):
     replica.add_argument("--samples", type=int, default=256)
     replica.add_argument("--max-seq-length", type=int, help="Defaults to the study max_seq_len")
     replica.add_argument("--algorithm", choices=["gptq", "rtn"])
+    replica.add_argument("--dampening", type=float, help="GPTQ Hessian dampening fraction (library default 0.01)")
+    replica.add_argument(
+        "--mixed-a16",
+        help="Comma-separated module names (e.g. down_proj,o_proj) that keep BF16 input "
+        "activations in an otherwise NVFP4 W4A4 replica; needs --tag",
+    )
+    replica.add_argument("--tag", help="Directory suffix: mix-<tag> for a mixed replica, -<tag> for another build of a plain one")
     drafter = commands.add_parser("drafter", help="Quantize a DFlash drafter (data-free)")
     drafter.add_argument("--model", required=True)
     drafter.add_argument("--precision", required=True)
@@ -378,6 +463,9 @@ def main(argv=None):
                 else study.get("max_seq_len", 2048)
             ),
             algorithm=args.algorithm,
+            a16_modules=tuple(filter(None, (args.mixed_a16 or "").split(","))),
+            tag=args.tag,
+            dampening=args.dampening,
         )
     else:
         plan = drafter_plan(

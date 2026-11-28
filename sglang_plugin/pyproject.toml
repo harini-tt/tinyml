@@ -1,0 +1,18 @@
+# SGLang plugin for the GPU serving image only (never installed in the local dev venv).
+# modal_b200.py installs it editable at container start; SGLang discovers it through
+# the `sglang.srt.plugins` entry-point group in every one of its processes.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinyml-sglang-plugin"
+version = "0.1.0"
+description = "Hierarchical speculative decoding inside one SGLang server (drafter -> replica -> BF16)"
+requires-python = ">=3.12"
+
+[project.entry-points."sglang.srt.plugins"]
+tinyml_hier = "tinyml_sglang.plugin:register"
+
+[tool.setuptools]
+packages = ["tinyml_sglang"]

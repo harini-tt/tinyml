@@ -1,0 +1,44 @@
+{
+ "rows": [
+  {
+   "id": "l40s-8b.chat.relaxed",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "dataset": "Chat (MT-Bench)",
+   "check": "Relaxed, delta 1.0",
+   "prompts": 39,
+   "ours_x": 2.98,
+   "dflash_x": 2.6,
+   "ours_vs_dflash": 1.15,
+   "low": 1.03,
+   "high": 1.31,
+   "ours_tok_s": 138.7,
+   "settings": "two servers, self-sizing buffer up to 64",
+   "run": "r40L_adapt, r40L_relaxed"
+  },
+  {
+   "id": "l40s-8b.translation.relaxed",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "dataset": "Translation",
+   "check": "Relaxed, delta 1.0",
+   "prompts": 36,
+   "ours_x": 2.23,
+   "dflash_x": 1.79,
+   "ours_vs_dflash": 1.25,
+   "low": 1.1,
+   "high": 1.41,
+   "ours_tok_s": 99.6,
+   "settings": "two servers, buffer 64",
+   "run": "r40L_hier2, r40L_relaxed"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "paper.py from summarize.py's tables (runs/*/records.jsonl on the Modal Volume)"
+  },
+  {
+   "label": "Speedups",
+   "value": "tokens/s divided by the plain BF16 run measured in the same job"
+  }
+ ]
+}
