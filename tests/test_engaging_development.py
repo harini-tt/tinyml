@@ -223,3 +223,33 @@ def test_only_adjudicated_evaluation_prompts_enter_trace():
     assert study["evaluation_per_dataset"] == {"gsm8k": 2}
     with pytest.raises(ValueError, match="unknown"):
         flagged_prompts(study, rows, {"missing"})
+
+
+def test_native_fp4_vocab_metadata_and_loaded_projection(monkeypatch):
+    import sys
+    from types import ModuleType, SimpleNamespace
+    import torch
+    from tools.engaging.fp4_head import pack, reconstruct
+    from tinyml_sglang.fp4_vocab import prepare_vocab
+
+    class ParallelLMHead:
+        pass
+
+    module = ModuleType("sglang.srt.layers.vocab_parallel_embedding")
+    module.ParallelLMHead = ParallelLMHead
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    torch.manual_seed(22)
+    weights = torch.randn(128, 64).bfloat16()
+    layer = ParallelLMHead()
+    layer.weight_packed, layer.weight_scale, layer.weight_global_scale = pack(weights)
+    layer.output_size_per_partition, layer.input_size_per_partition = weights.shape
+    layer.params_dtype = torch.bfloat16
+    original_config = layer.quant_config = object()
+    scheme = SimpleNamespace(group_size=16, apply_weights=lambda layer, x: x @ layer.dense.T)
+
+    def native(scheme, layer):
+        assert layer.quant_config is scheme
+        layer.dense = reconstruct(layer.weight_packed, layer.weight_scale, layer.weight_global_scale)
+
+    prepare_vocab(native, scheme, layer)
+    assert layer.quant_config is original_config
