@@ -251,6 +251,15 @@ What the studies below say, in order of how much each matters:
   the L40S that models at 1.27x if the second sequence is free and 1.13x to 1.20x if a
   round with two sequences costs 1.2 to 1.4 times a round with one; with a check at a
   second unsure token, 1.21x to 1.26x. The early-check schedule alone models at 1.26x.
+- **The drafter's disagreement marks risky tokens but adds nothing to the schedule
+  (Study 14).** The replica's own tokens, where the drafter had proposed something
+  else, are 15% of tokens and 62% of rejections. The replica's top-two gap already says
+  most of this: a rule built from measured rejection rates by gap and by who chose the
+  token, fitted on half the prompts and replayed on the rest, models at 1.25x, the same
+  as the simple rule. The check schedule tops out near 1.26x on the L40S whatever the
+  rule. The drafter is also no tie-breaker: at a near-tie BF16 sides with the replica's
+  first choice about two times in three whether or not the drafter did, so letting the
+  replica keep the drafter's token there would add rejections.
 - **A BF16 check costs 1.8 replica rounds on the L40S (LOG 65).** Median times in the
   one-server engine: a round 14.6 ms, a check 26.6 ms, BF16's prompt pass 27.1 ms.
 - **The win is on long answers (Studies 9 and 10).** Held-out on the L40S the hierarchy
@@ -496,6 +505,35 @@ Exact check, same replay and cost model as Study 12, but for a branch an engine 
 
 Runs: `trace32b`, `traceL2_q276`.
 
+### Study 14. Rejections by who chose the token
+
+Exact check. A replica round emits the drafter's tokens that the replica accepts, then one token of the replica's own at the place where the drafter had proposed something else (the token after a block the replica accepted whole, about 1% of tokens, is counted with the drafter's). *Rejected* is how often BF16 rejects a token of that kind; *share of rejections* adds up to 100% over the two *any* rows of a run. Read the first two gap rows of each kind against each other: when the replica is nearly tied, BF16 still sides with the replica's first choice about two times in three, whether or not the drafter did.
+
+| Run | Token chosen by | Replica's top-two gap | Share of tokens | Rejected by BF16 | Share of rejections |
+| --- | --- | --- | --- | --- | --- |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | under 0.25 | 0.4% | 29.8% | 11.2% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 0.25 to 0.5 | 0.7% | 16.3% | 10.5% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 0.5 to 1 | 1.5% | 4.9% | 7.1% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 1 or more | 82.1% | 0.1% | 9.2% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | any | 84.7% | 0.5% | 37.9% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | under 0.25 | 0.6% | 34.7% | 19.4% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 0.25 to 0.5 | 0.9% | 21.2% | 18.8% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 0.5 to 1 | 1.6% | 8.4% | 12.5% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 1 or more | 12.1% | 1.0% | 11.4% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | any | 15.3% | 4.3% | 62.1% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | under 0.25 | 0.6% | 27.4% | 13.0% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 0.25 to 0.5 | 0.9% | 12.3% | 9.5% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 0.5 to 1 | 2.0% | 5.2% | 8.9% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 1 or more | 77.7% | 0.1% | 4.3% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | any | 81.2% | 0.5% | 35.7% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | under 0.25 | 0.8% | 36.9% | 26.0% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 0.25 to 0.5 | 1.3% | 16.1% | 17.7% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 0.5 to 1 | 2.2% | 5.8% | 10.8% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 1 or more | 14.5% | 0.8% | 9.7% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | any | 18.8% | 4.0% | 64.3% |
+
+Runs: `trace32b`, `traceL2_q276`.
+
 <!-- analysis:end -->
 
 ## 6. Where more speedup over DFlash can come from
@@ -550,7 +588,9 @@ B200 at 32B, before comparing anything else against the numbers above.
      unsure token only once the buffer holds 16 models at +6% on the L40S and +9% on the
      B200 (Study 12), and a short buffer right after a rejection follows from Study 4.
      `TINYML_HIER_RISK_CAP` implements a schedule of this kind; pick its cap by replaying
-     a trace with `simulate` before spending GPU time on it.
+     a trace with `simulate` before spending GPU time on it. Do not expect more than
+     this from a cleverer rule: one calibrated on measured rejection rates, with the
+     drafter's disagreement as a second signal, replays no better (Study 14, LOG 69).
    - *A small threshold.* A threshold of 0.25 forgives only tokens BF16 scores one logit
      step below its top choice and already keeps 81% of a buffer instead of 71%
      (Study 3). Runs at 0.25 and 0.5 with relaxed DFlash in the same job are in flight.
@@ -576,8 +616,9 @@ B200 at 32B, before comparing anything else against the numbers above.
 
 What will not help, so nobody repeats it: longer buffers (LOG 22), a prefill graph
 (LOG 33), mixed replicas (LOG 18, 48), re-laying out the kernel's weight (LOG 45),
-re-checking the tail after a correction (Study 8), and the exact check on HBM cards with
-Qwen3-8B (ceiling 1.0x, Study 1).
+re-checking the tail after a correction (Study 8), a two-way branch before the check
+schedule is in place (Study 13), a cleverer check rule or the drafter as a tie-breaker
+(Study 14), and the exact check on HBM cards with Qwen3-8B (ceiling 1.0x, Study 1).
 
 ## 7. How to read a number
 
