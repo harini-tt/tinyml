@@ -319,7 +319,7 @@ def _write_provenance(plan: Plan, extra: dict) -> None:
     Path(plan.output, "sglang_engine_prepare.json").write_text(json.dumps(record, indent=2))
 
 
-def run_replica(plan: Plan) -> None:  # UNTESTED: needs CUDA + llmcompressor.
+def run_replica(plan: Plan) -> None:
     import datasets
     import llmcompressor
     import transformers
@@ -328,11 +328,14 @@ def run_replica(plan: Plan) -> None:  # UNTESTED: needs CUDA + llmcompressor.
     from llmcompressor.modifiers.quantization import QuantizationModifier
     from llmcompressor.utils import load_context
 
+    from . import checkpoint_source
+
+    source = checkpoint_source(plan.source, plan.revision)
     model_class = getattr(transformers, plan.model_class or "AutoModelForCausalLM")
     # load_mtp=False: Qwen3.5's MTP head is not calibrated and is copied unchanged.
     with load_context(model_class, load_mtp=False):
-        model = model_class.from_pretrained(plan.source, revision=plan.revision, dtype="auto")
-    tokenizer = transformers.AutoTokenizer.from_pretrained(plan.source, revision=plan.revision)
+        model = model_class.from_pretrained(source, revision=plan.revision, dtype="auto")
+    tokenizer = transformers.AutoTokenizer.from_pretrained(source, revision=plan.revision)
     modifier = GPTQModifier if plan.algorithm == "gptq" else QuantizationModifier
     options = {} if plan.dampening is None else {"dampening_frac": plan.dampening}
     if plan.a16_modules:
@@ -360,6 +363,8 @@ def run_replica(plan: Plan) -> None:  # UNTESTED: needs CUDA + llmcompressor.
     if generation is not None:
         generation.save_pretrained(plan.output)
     provenance = {"calibration_sequences": used, "llmcompressor": llmcompressor.__version__}
+    if source != plan.source:
+        provenance["source_snapshot"] = source
     if plan.calibration:
         import hashlib
         from itertools import islice

@@ -40,3 +40,17 @@ CHECKPOINTS = {
     "nvidia/Qwen3-8B-NVFP4": "ccd10a893cbca613259517c3efe08e151ddf2b8e",
     "AxionML/Qwen3.5-9B-NVFP4": "97aef92393f126bf649f310cd40861be8dad3279",
 }
+
+
+
+def checkpoint_source(source: str, revision: str | None) -> str:
+    """Keep library-internal config reloads on the pinned snapshot in offline mode."""
+    import os
+    from pathlib import Path
+
+    if os.environ.get("HF_HUB_OFFLINE", "").lower() not in {"1", "true", "yes", "on"} or Path(source).is_dir():
+        return source
+    from huggingface_hub import hf_hub_download
+
+    config = hf_hub_download(source, "config.json", revision=revision, local_files_only=True)
+    return str(Path(config).parent)

@@ -178,3 +178,59 @@ def test_trace_diagnostic_counts_flags_after_rejected_tokens_and_skips_terminal_
     assert flags["flagged_on_verified_path"] == 9
     assert flags["flagged_runner_up_corrections"] == 3
     assert result["transitions"]["counts"] == [1,2,1,2]
+
+
+def test_offline_dflash_resolves_pinned_local_snapshot_before_sglang_alias_probe(tmp_path, monkeypatch):
+    import huggingface_hub
+    seen = {}
+    def config_file(model, filename, *, revision, local_files_only):
+        assert filename == "config.json"
+        assert local_files_only and revision == bench.CHECKPOINTS[model]
+        seen[model] = str(tmp_path / revision)
+        return str(Path(seen[model]) / filename)
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", config_file)
+    study, _ = bench.configuration("hier-exact","smoke",tmp_path/"replica","test",tmp_path)
+    m = study["models"][bench.MODEL]
+    assert m["head"] == seen["z-lab/Qwen3-8B-DFlash-b16"]
+    assert study["sglang"]["extra_env"]["TINYML_HIER_TARGET"] == seen["Qwen/Qwen3-8B"]
+
+
+def test_teacher_forced_relaxation_has_a_separate_stop_token_tolerance():
+    import torch
+    from tools.engaging.fidelity import score_logits, summarize_row
+
+    # The second token meets delta=1 but disagrees clearly with an EOS argmax.
+    logits = torch.tensor([[2., 2.5, 0.], [0., 3., 3.5]])
+    chosen = torch.tensor([0, 1])
+    scores = score_logits(logits, chosen, {2})
+    row = dict(prompt_id="p", dataset="gsm8k", token_ids=chosen.tolist(), generation_budget=2)
+    relaxed = summarize_row(*scores, row, "hier-relaxed", {2})
+    assert relaxed["above_policy_and_numerical_tolerance"] == 1
+    assert relaxed["first_over_bound"]["position"] == 1
+    assert summarize_row(*scores, row, "hier-exact", {2})["above_policy_and_numerical_tolerance"] == 2
+
+
+def test_export_saved_rollouts_looks_up_encoded_prefix_by_prompt_id(tmp_path, monkeypatch):
+    import hashlib
+    from data import write_json
+    from tools import engaging_replica as replica
+
+    prompts = [dict(prompt_id=f"p{i}") for i in range(276)]
+    ids = [p["prompt_id"] for p in prompts]
+    monkeypatch.setattr(replica, "MAN", tmp_path)
+    write_jsonl(tmp_path/"quantcal.jsonl", prompts)
+    folder = tmp_path/"bf16-q276"
+    folder.mkdir()
+    study = dict(thinking=False, max_seq_len=1024, max_new_tokens=1024, models={
+        bench.MODEL: dict(target="Qwen/Qwen3-8B", revision=bench.CHECKPOINTS["Qwen/Qwen3-8B"])})
+    write_json(folder/"metadata.json", dict(backend="sglang", prompt_ids=ids, study=study,
+               manifest_sha256=hashlib.sha256(json.dumps(prompts, sort_keys=True).encode()).hexdigest()))
+    write_json(tmp_path/"bf16-smoke-passed.json", {"bf16":{"scored_tokens":266}})
+    rows = [dict(example(i), trial={"experiment":{"model":bench.MODEL,"mode":"bf16_ar"}},
+                 prompt_tokens=1, generation_budget=1023) for i in ids]
+    write_jsonl(folder/"records.jsonl", rows)
+    replica.export_rollouts(tmp_path, {pid:[i] for i,pid in enumerate(ids)})
+    data = read_jsonl(tmp_path/"q276-tokens.jsonl")
+    assert len(data) == 276 and data[-1]["prompt_ids"] == [275]
+    assert data[-1]["completion_ids"] == rows[-1]["token_ids"]

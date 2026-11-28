@@ -19,7 +19,7 @@ from pathlib import Path
 from config import Experiment, Schedule, Trial, load_study
 from data import format_prompt, read_jsonl, write_json
 from run import run
-from sglang_engine import CHECKPOINTS, SOURCES
+from sglang_engine import CHECKPOINTS, SOURCES, checkpoint_source
 from tools.analyze import validate_trace_decision
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +62,10 @@ def configuration(name, stage, replica, gpu, destination):
     study = load_study(BASE)
     spec = study["models"][MODEL]
     spec.update(revision=CHECKPOINTS[spec["target"]], head_revision=CHECKPOINTS[spec["head"]])
+    if name != "bf16":
+        spec["head"] = checkpoint_source(spec["head"], spec["head_revision"])
+    if mode == "hier":
+        spec["target"] = checkpoint_source(spec["target"], spec["revision"])
     study.update(hardware=gpu, warmup_prompt=WARM, warmup_max_new_tokens=64)
     if stage.startswith("smoke"):
         study.update(max_new_tokens=96, per_prompt_budget=True)

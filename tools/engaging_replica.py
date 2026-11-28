@@ -1,7 +1,10 @@
 """Rebuild q276 using a BF16 rollout smoke and a miniature packed GPTQ export first."""
 import argparse
+import hashlib
 import json
 import os
+import math
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -40,13 +43,69 @@ def rollouts(dest):
     write_json(dest / "bf16-smoke-passed.json", checks)
     study.update(max_new_tokens=1024, per_prompt_budget=False)
     run([trial], rows, study, "sglang", str(dest / "bf16-q276"))
+    export_rollouts(dest, encode)
+
+
+def export_rollouts(dest, encode=None):
+    """Export from saved BF16 rows, including recovery after generation has finished."""
+    from sglang_engine import CHECKPOINTS
+    from sglang_engine.runtime import SGLangRuntime
+
+    rows = read_jsonl(MAN / "quantcal.jsonl")
+    ids = [r["prompt_id"] for r in rows]
+    meta = json.loads((dest / "bf16-q276/metadata.json").read_text())
+    study = meta["study"]
+    target = study["models"][MODEL]
+    manifest_hash = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    if (meta["backend"] != "sglang" or len(ids) != 276 or meta["prompt_ids"] != ids
+            or meta["manifest_sha256"] != manifest_hash or target["revision"] != CHECKPOINTS["Qwen/Qwen3-8B"]
+            or target["target"] != "Qwen/Qwen3-8B" or study["thinking"]
+            or study["max_seq_len"] != 1024 or study["max_new_tokens"] != 1024):
+        raise ValueError("The saved BF16 run does not match the locked calibration pool and target")
+    if not (dest / "bf16-smoke-passed.json").is_file():
+        raise ValueError("Missing BF16 oracle proof")
+    if encode is None:
+        runtime = SGLangRuntime(Experiment(MODEL, "bf16_ar"), study)
+        try:
+            encode = {r["prompt_id"]: runtime.encode(format_prompt(r), False) for r in rows}
+        finally:
+            runtime.close()
     records = read_jsonl(dest / "bf16-q276/records.jsonl")
-    check_records(records, list(encode))
-    by_prompt = {format_prompt(r): encode[r["prompt_id"]] for r in rows}
-    data = rollouts_from_records(records, rows, by_prompt.__getitem__, MODEL)
-    if [r["prompt_id"] for r in data] != [r["prompt_id"] for r in rows]:
+    check_records(records, ids)
+    if any(len(encode[r["prompt_id"]]) != r["prompt_tokens"]
+           or r["generation_budget"] != 1024 - r["prompt_tokens"] for r in records):
+        raise ValueError("Saved rollout lengths do not match the pinned tokenizer and context")
+    data = rollouts_from_records(records, rows, lambda row: encode[row["prompt_id"]], MODEL)
+    if [r["prompt_id"] for r in data] != ids:
         raise ValueError("Calibration export lost or reordered prompts")
     write_jsonl(dest / "q276-tokens.jsonl", data)
+
+
+def check_packed_weights(directory):
+    """Verify that SGLang can fuse QKV and gate/up without changing their scales."""
+    from safetensors import safe_open
+    layers = json.loads((directory / "config.json").read_text())["num_hidden_layers"]
+    pattern = re.compile(r"(?:^|\.)layers\.(\d+)\.(?:self_attn|mlp)\.(\w+)\.weight_global_scale$")
+    scales = {}
+    packed = 0
+    for file in directory.glob("*.safetensors"):
+        with safe_open(file, "pt", device="cpu") as weights:
+            for key in weights.keys():
+                packed += key.endswith(".weight_packed")
+                match = pattern.search(key)
+                if match:
+                    value = float(weights.get_tensor(key).item())
+                    if not math.isfinite(value) or value <= 0:
+                        raise ValueError(f"Invalid global scale for {key}")
+                    scales[int(match[1]), match[2]] = value
+    if not packed:
+        raise ValueError("No packed weights in replica export")
+    for idx in range(layers):
+        for modules in (("q_proj", "k_proj", "v_proj"), ("gate_proj", "up_proj")):
+            values = [scales.get((idx, name)) for name in modules]
+            if None in values or len(set(values)) != 1:
+                raise ValueError(f"SGLang requires shared global scales for layer {idx} {modules}, got {values}")
+    return dict(packed_tensors=packed, layers=layers, verified_fused_groups=2*layers)
 
 
 def quant_smoke(dest):
@@ -74,14 +133,10 @@ def quant_smoke(dest):
         Path(test.output).mkdir()
         run_replica(test)
         packed = Path(test.output)
-        from safetensors import safe_open
-        weight_names = set()
-        for file in packed.glob("*.safetensors"):
-            with safe_open(file, "pt", device="cpu") as weights:
-                weight_names.update(weights.keys())
         proof = json.loads((packed / "sglang_engine_prepare.json").read_text())
-        if proof["calibration_sequences"] != 4 or not any("packed" in key for key in weight_names):
-            raise RuntimeError("Small GPTQ smoke did not export packed weights")
+        if proof["calibration_sequences"] != 4:
+            raise RuntimeError("Small GPTQ smoke lost calibration samples")
+        proof["serving_layout"] = check_packed_weights(packed)
         write_json(dest / "quant-smoke-passed.json", proof)
 
 
@@ -104,16 +159,17 @@ def pack(dest):
     provenance = json.loads((packed / "sglang_engine_prepare.json").read_text())
     if provenance["calibration_prompt_ids"] != expected or provenance["calibration_sequences"] != 276:
         raise ValueError("Packed checkpoint provenance does not match q276")
+    write_json(dest / "packed-layout.json", check_packed_weights(packed))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("rollouts", "quant-smoke", "pack"))
+    parser.add_argument("stage", choices=("rollouts", "export", "quant-smoke", "pack"))
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
     dest = args.destination.resolve()
     dest.mkdir(exist_ok=True, parents=True)
-    {"rollouts": rollouts, "quant-smoke": quant_smoke, "pack": pack}[args.stage](dest)
+    {"rollouts": rollouts, "export": export_rollouts, "quant-smoke": quant_smoke, "pack": pack}[args.stage](dest)
 
 
 if __name__ == "__main__":

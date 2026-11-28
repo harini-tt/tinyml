@@ -14,6 +14,14 @@ module load apptainer/1.4.2
 state=$(realpath "$state")
 replica=$(realpath "$replica")
 run="$state/runs/$SLURM_JOB_ID"
+# Slurm can restart a preempted job on a different card under the same job ID.
+# Keep incomplete records together and repeat the allocation-bound smoke.
+if [[ ${SLURM_RESTART_COUNT:-0} -gt 0 && -d "$run" ]]; then
+    archive="$state/preempted/$SLURM_JOB_ID/before-restart-$SLURM_RESTART_COUNT"
+    mkdir -p "$(dirname "$archive")"
+    [[ ! -e "$archive" ]]
+    mv "$run" "$archive"
+fi
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
 export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?Slurm GPU assignment is missing}"

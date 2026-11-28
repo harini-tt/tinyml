@@ -77,3 +77,11 @@ The grader retains the strict continuation format of the original HumanEval impl
 The `gemm.sbatch` job takes the scratch directory and an explicit GPU request, such as `--gres=gpu:l40s:1`. It checks Marlin's output against an independently unpacked FP4 matrix, then times Qwen3-8B MLP projections with 1, 16, 48 and 64 input rows. Eight rotating weight allocations exercise device memory. Interpret the result per layer alongside whole-request measurements.
 
 Use the `trace` argument to `bench.sbatch` for an exact 32-prompt calibration trace after the allocation smoke. It reports prospective low-margin flag rates, correction coverage, and rejection transitions with a within-prompt permutation control for drafted width. The `branches` probe measures the incremental cost of a second lane at observed runner-up corrections.
+
+The independent BF16 replay job scores every completion against its own token history and groups counts by method and dataset. It first checks a BF16 reference run and an intentionally incorrect token. The vocabulary-projection screen uses fixed BF16 hidden states from 32 seeded calibration prompts. It compares top-1 decisions and KL divergence after row-wise INT8 or block-16 NVFP4 rounding. Both projections use BF16 arithmetic after dequantization for this screen.
+
+```sh
+export TINYML_REFERENCE_PYTHON=/absolute/path/to/transformers/python
+sbatch tools/engaging/fidelity.sbatch "$state" "$completed_run" evaluation
+sbatch tools/engaging/head_precision.sbatch "$state"
+```
