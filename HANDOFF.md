@@ -682,7 +682,7 @@ schedule is in place (Study 13), a cleverer check rule or the drafter as a tie-b
 
 ## 7. How to read a number
 
-Four rules were learned the hard way. `tools/summarize.py` applies all of them.
+Five rules were learned the hard way. `tools/summarize.py` applies the first four.
 
 1. **Speedups are over the BF16 run in the same job.** L40S machines differ by up to 13%
    in BF16 speed, so raw tokens per second from two jobs are not comparable.
@@ -694,6 +694,17 @@ Four rules were learned the hard way. `tools/summarize.py` applies all of them.
    calibration prompts, so BF16 agrees with it more often there. The same job gives
    1.31x DFlash on the calibration prompts and 1.09x on 255 held-out ones.
    `tools/summarize.py` builds `experiments/tables/heldout.json` from the `eval*` runs.
+
+5. **"Exact" means every token is BF16's best in the pass that checked it, not that the
+   text equals what BF16 prints alone.** BF16's logits move in steps of 0.125 to 0.25,
+   so ties and near-ties are common, and which token wins one depends on how many
+   positions BF16 scored at once. Two exact methods already print different text on
+   about 29% of prompts: DFlash and the hierarchy differ on 74 of 255 held-out prompts
+   (the same 74 whichever replica is used, so it is BF16's two passes that differ, not
+   the replica), plain BF16 and the hierarchy on 74, plain BF16 and DFlash at 32B on
+   81. GSM8K accuracy is the same in every pair (118 of 127, give or take one). Report
+   accuracy next to any speed, and say which acceptance rule was used: exact, exact
+   with ties kept (`TINYML_HIER_DELTA=0.0001`), or relaxed with its threshold.
 
 Do not fit "fixed cost plus cost per token" across GSM8K and HumanEval together. The two
 have different acceptance rates and lengths, and the fit invents a start-up cost. An
