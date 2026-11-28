@@ -31,8 +31,8 @@ def build_draft_projection_worker(base):
             head = self._target_worker.model_runner.model.lm_head
             w = head.weight
             shard = getattr(head, "shard_indices", None)
-            if w.dtype != torch.bfloat16 or tuple(w.shape) != (151936, 4096):
-                raise ValueError("Expected one complete BF16 Qwen3-8B vocabulary projection")
+            if w.dtype != torch.bfloat16 or tuple(w.shape) not in ((151936, 2560), (151936, 4096)):
+                raise ValueError("Expected one complete BF16 Qwen3-4B or Qwen3-8B vocabulary projection")
             if shard is not None and (shard.org_vocab_start_index or shard.num_added_elements or shard.num_org_elements != w.shape[0]):
                 raise ValueError("Unexpected vocabulary sharding or padding")
             with torch.inference_mode():
@@ -41,7 +41,7 @@ def build_draft_projection_worker(base):
                 self._tinyml_project, scales = projection(w.detach())
                 self._tinyml_head = w
                 # Deterministic control on the actual loaded target, without changing request RNG.
-                x = torch.cos(torch.arange(4096, device=w.device, dtype=torch.float32) / 128).to(w.dtype)[None, :]
+                x = torch.cos(torch.arange(w.shape[1], device=w.device, dtype=torch.float32) / 128).to(w.dtype)[None, :]
                 expected = x @ reference(before, scales[selected]).T
                 rms = error(self._tinyml_project(x)[:, selected], expected)
                 if not rms < .012 or not torch.equal(w[selected], before):

@@ -73,9 +73,18 @@ def convert(parent, out, precision="int8"):
         for path in parent.iterdir():
             if path.is_file() and path.name not in (source.name, "config.json"):
                 shutil.copyfile(path, staging / path.name)
+        config_path = staging / "config.json"
+        cfg = json.loads((parent / config_path.name).read_text())
+        tied = cfg.get("tie_word_embeddings", False)
         with safe_open(source, framework="pt", device="cpu") as f:
             tensors = {name: f.get_tensor(name) for name in f.keys()}
-            w = tensors.pop("lm_head.weight")
+            if tied:
+                w = tensors["model.embed_tokens.weight"]
+                if "lm_head.weight" in tensors and not torch.equal(tensors.pop("lm_head.weight"), w):
+                    raise ValueError("Tied checkpoint stores two different vocabulary matrices")
+                cfg["tie_word_embeddings"] = False
+            else:
+                w = tensors.pop("lm_head.weight")
             if w.ndim != 2 or w.dtype != torch.bfloat16:
                 raise ValueError("Expected one BF16 output matrix")
             unchanged = {k: tensor_hash(v) for k, v in tensors.items()}
@@ -83,8 +92,6 @@ def convert(parent, out, precision="int8"):
             encoded = encode_head(w, precision, ids)
             tensors.update(encoded)
             save_file(tensors, staging / source.name, metadata=f.metadata())
-        config_path = staging / "config.json"
-        cfg = json.loads((parent / config_path.name).read_text())
         q = cfg["quantization_config"]
         if "lm_head" not in q["ignore"] or q["format"] != "nvfp4-pack-quantized":
             raise ValueError("Expected q276 with a dense head")
@@ -136,6 +143,7 @@ def convert(parent, out, precision="int8"):
                 parent_sha256=digest(source),
                 variant_sha256=digest(staging / source.name),
                 unchanged_tensors=len(unchanged),
+                parent_tied_embeddings=tied,
                 unchanged_tensor_sha256=unchanged,
                 rows_checked=len(ids),
                 script_sha256=digest(Path(__file__)),

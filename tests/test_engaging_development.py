@@ -287,3 +287,25 @@ def test_prefill_arm_is_declared_in_server_options(monkeypatch, tmp_path):
     monkeypatch.setenv("TINYML_PREFILL_STUDY_ARM", "typo")
     with pytest.raises(ValueError, match="Unknown"):
         configuration("hier-exact", "smoke", tmp_path, "fixture", tmp_path)
+
+
+def test_quantize_a_tied_output_leaves_inputs_intact(tmp_path):
+    import json
+    torch = pytest.importorskip("torch")
+    from safetensors.torch import save_file, load_file
+    from tools.engaging.head_variant import convert
+
+    parent = tmp_path / "tied"
+    parent.mkdir()
+    embed = torch.arange(512 * 64, dtype=torch.float32).reshape(512,64).cos().bfloat16()
+    save_file({"model.embed_tokens.weight":embed}, parent/"model.safetensors")
+    cfg = dict(tie_word_embeddings=True, quantization_config=dict(
+        format="nvfp4-pack-quantized", ignore=["lm_head"], config_groups={}))
+    (parent/"config.json").write_text(json.dumps(cfg))
+    out=tmp_path/"untied_output"
+    convert(parent,out)
+    actual=load_file(out/"model.safetensors")
+    assert torch.equal(actual["model.embed_tokens.weight"], embed)
+    assert "lm_head.weight_packed" in actual and "lm_head.weight" not in actual
+    assert json.loads((out/"config.json").read_text())["tie_word_embeddings"] is False
+    assert json.loads((parent/"config.json").read_text())==cfg
