@@ -376,3 +376,15 @@ def test_cache_primer_sets_exact_common_prefix_and_matched_control():
     rows = [dict(prompt_id=pid, dataset=d, prompt_tokens=n) for pid,d,n in (
         ("a","math",12),("b","math",15),("c","math",14),("d","math",12),("e","code",12))]
     assert select_controls(["b","a"], rows) == {"a":"d","b":"c"}
+
+
+def test_combined_prefill_selection_uses_within_policy_baseline():
+    from tools.engaging.body_transfer import JOINT_ARMS, joint_selection
+    def table(seconds):
+        return [dict(prompt_id=ds, dataset=ds, status="ok", correct=None, latency_s=seconds, completion_tokens=20,
+                     cap_hit=False, token_ids=[2]*20) for ds in ("gsm8k","humaneval")]
+    tables={k:table(v) for k,v in zip(JOINT_ARMS,(1.,.98,1.2,1.04,.995),strict=True)}
+    selection=joint_selection(tables)
+    assert selection["hierarchy"]=="h4-seeded-fixed"
+    tables["h4-fixed"]=table(1.)
+    assert not joint_selection(tables)["advance"]

@@ -41,6 +41,48 @@ ARMS = {
 }
 
 
+
+JOINT_ARMS = {
+    "h4-seeded-fixed": ARMS["h4-fixed"],
+    "h4-early": ARMS["h4-early"],
+    "d8": ARMS["d8"],
+    "h4-fixed": ARMS["h4-fixed"],
+    "h4-seeded-early": ARMS["h4-early"],
+}
+
+
+def prefill_ready(path):
+    timed = json.loads((path / "paired.json").read_text())["seeded_vs_ordinary"]
+    grades = {m: read_jsonl(path / "graded" / (m + ".jsonl")) for m in ("ordinary", "seeded")}
+    for m, rows in grades.items():
+        originals = read_jsonl(path / m / "records.jsonl")
+        if len(rows) != 256 or any(
+            type(g["correct"]) is not bool or (g["request_ids"], g["token_ids"]) != (r["request_ids"], r["token_ids"])
+            for g, r in zip(rows, originals, strict=True)
+        ):
+            raise ValueError("Grades differ from the shared-prefill source")
+    scores = {m: sum(r["correct"] for r in rows) / len(rows) for m, rows in grades.items()}
+    return timed["pairs"]["all"]["completion_time_speedup"]["estimate"] >= 1.03 and scores["seeded"] - scores["ordinary"] >= -.03
+
+
+def joint_selection(rows):
+    effects = {}
+    options = []
+    for name in ("h4-seeded-fixed", "h4-seeded-early"):
+        parent = name.replace("-seeded", "")
+        effect = comparison(rows[parent], rows[name])
+        effects[name] = effect
+        if (effect["all"]["completion_time_speedup"]["estimate"] >= 1.03 and
+                min(effect[group]["completion_time_speedup"]["estimate"] for group in ("gsm8k", "humaneval")) >= .95):
+            options.append(name)
+    seconds = {m: sum(r["latency_s"] for r in tab) for m, tab in rows.items()}
+    chosen = None
+    if options:
+        fastest = min(seconds[m] for m in options)
+        chosen = next(m for m in options if seconds[m] <= 1.01 * fastest)
+    return dict(hierarchy=chosen, direct="d8", advance=chosen is not None, effects=effects, seconds=seconds)
+
+
 def cohort():
     def order(r):
         return hashlib.sha256(
@@ -114,9 +156,14 @@ def main():
         p.add_argument("--" + n, type=Path, required=True)
     p.add_argument("--worker", nargs=2)
     p.add_argument("--grade", type=Path)
+    p.add_argument("--short-prefill", type=Path)
     a = p.parse_args()
     out, rep = a.out.resolve(), a.replica.resolve()
     read = lambda f: json.loads(f.read_text())
+
+    joint = a.short_prefill is not None
+    arms = JOINT_ARMS if joint else ARMS
+    dev = JOINT_ARMS if joint else DEV
 
     def tasks(stage):
         return (
@@ -151,7 +198,10 @@ def main():
     cond = read(a.scheduler / "selection.json")["chosen"]
     if a.worker:
         name, stage = a.worker
-        m, precision, policy = ARMS[name]
+        m, precision, policy = arms[name]
+        if joint:
+            seeded = "-seeded-" in name
+            os.environ["TINYML_PREFILL_STUDY_ARM"] = ("seeded-checked" if stage == "guard" else "seeded") if seeded else "ordinary"
         pol = policy or cond
         proof = read(out / "gpu-smoke-passed.json")["identity"]
         if proof["job"] != os.environ["SLURM_JOB_ID"]:
@@ -190,6 +240,8 @@ def main():
         development=read(a.scheduler / "selection.json"),
         heldout=dict(pairs=read(a.scheduler / "paired.json")),
     )
+    if joint and not prefill_ready(a.short_prefill):
+        raise ValueError("Short-prompt joint prefill timing or grade gate did not pass")
     pack = read(a.packed / "body-packed.json")
     if (
         not qualifies(sched)
@@ -208,13 +260,15 @@ def main():
         out / "gate.log",
     )
     proof = read(out / "gpu-smoke-passed.json")["identity"]
-    if proof != identity(rep) or proof["gpu"] != "NVIDIA RTX A6000":
+    expected_gpu = "NVIDIA L40S" if joint else "NVIDIA RTX A6000"
+    if proof != identity(rep) or proof["gpu"] != expected_gpu:
         raise ValueError("Wrong native hardware")
     write_json(
         out / "design.json",
         dict(
-            development=list(DEV),
-            arms=ARMS,
+            development=list(dev),
+            arms=arms,
+            short_prefill_source=digest(a.short_prefill / "graded/paired.json") if joint else None,
             scheduler=cond,
             selection_source=digest(a.body / "selection.json"),
             source_scheduler=digest(a.scheduler / "paired.json"),
@@ -239,6 +293,7 @@ def main():
                 str(a.scheduler),
                 "--body",
                 str(a.body),
+                *(["--short-prefill", str(a.short_prefill)] if joint else []),
                 "--worker",
                 name,
                 stage,
@@ -247,7 +302,7 @@ def main():
         )
         rows = read_jsonl(dest / "method/records.jsonl")
         check_records(rows, [p["prompt_id"] for p in tasks(stage)])
-        m, prec, pol = ARMS[name]
+        m, prec, pol = arms[name]
         verify(rows, m, pol or cond)
         log = (dest / "run.log").read_text()
         if name.startswith("d") and (
@@ -263,6 +318,16 @@ def main():
             raise ValueError("Expected W8 direct sampler")
         if name.startswith("h") and "(mode=hier)" not in log:
             raise ValueError("Expected native hierarchy")
+        if joint and name.startswith("h"):
+            seeded = "-seeded-" in name
+            if ("verified copies=True" in log) != (seeded and stage == "guard") or (
+                    "verified copies=False" in log) != (seeded and stage != "guard"):
+                raise ValueError("Unexpected checked or deployment prompt KV copy")
+            for row in rows:
+                env = row["backend"]["servers"]["inner"]["env"]
+                if (env.get("TINYML_HIER_SHARED_PREFILL") != str(int(seeded)) or
+                        env.get("TINYML_HIER_CHECK_PREFILL_KV") != str(int(seeded and stage == "guard"))):
+                    raise ValueError("Wrong effective prompt state")
         for r in rows:
             args = r["backend"]["servers"][
                 "inner" if name.startswith("h") else "target_drafted"
@@ -282,18 +347,25 @@ def main():
                 rows,
                 rt,
                 {r["prompt_id"]: r for r in panel("smoke")},
-                {n: ARMS[n][0] for n in names},
+                {n: arms[n][0] for n in names},
             )
         finally:
             rt.close()
         write_json(out / file, checked)
 
-    guard(DEV, "exact-guard.json")
-    chosen = selection({n: measure(n, "development") for n in DEV})
+    guard(dev, "exact-guard.json")
+    development = {n: measure(n, "development") for n in dev}
+    chosen = joint_selection(development) if joint else selection(development)
     write_json(out / "selection.json", chosen)
     if not chosen["advance"]:
         return
     h, d = chosen["hierarchy"], chosen["direct"]
+    if joint:
+        tables = {n: measure(n, "validation") for n in dev}
+        pairs = [(h, d), (h, h.replace("-seeded", "")), ("h4-seeded-early", "h4-seeded-fixed"),
+                 ("h4-seeded-fixed", "h4-fixed"), ("h4-seeded-early", "h4-early"), ("h4-fixed", d)]
+        write_json(out / "paired.json", {a + "_vs_" + b: comparison(tables[b], tables[a]) for a, b in pairs})
+        return
     hr, dr = "h4-relaxed", d + "-relaxed"
     pairs = list(
         dict.fromkeys(
