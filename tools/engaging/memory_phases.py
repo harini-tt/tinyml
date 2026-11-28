@@ -133,12 +133,28 @@ def profile(method, rep, dest, proof, markers):
     write_json(dest / "requests.json", rows)
 
 
+def run_sampled(sampler_command, engine_command, expected_uuid):
+    # SGLang shuts down every descendant of the process that owns the engine.
+    # The sampler must be a sibling of that process to cover its entire lifetime.
+    with subprocess.Popen(sampler_command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as sampler:
+        try:
+            if sampler.stdout.readline().strip() != expected_uuid:
+                raise RuntimeError("NVML sampler failed to start")
+            subprocess.run(engine_command, check=True)
+        finally:
+            sampler.stdin.close()
+            status = sampler.wait(timeout=30)
+        if status:
+            raise RuntimeError(f"NVML sampler exited with status {status}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--replica", type=Path)
     parser.add_argument("--sampler-uuid")
     parser.add_argument("--worker", choices=("pulse", *ROLES))
+    parser.add_argument("--collect", action="store_true")
     args = parser.parse_args()
     out = args.out.resolve()
     if args.sampler_uuid:
@@ -158,28 +174,26 @@ def main():
     uuid = proof["uuid"]
     os.environ["TINYML_GPU_UUID"] = uuid
     dest = out / args.worker
+    if args.collect:
+        markers = []
+        if args.worker == "pulse":
+            pulse(markers)
+        else:
+            profile(args.worker, args.replica, dest, proof, markers)
+        write_json(dest / "markers.json", markers)
+        return
     dest.mkdir()
     file = dest / "samples.csv"
-    markers = []
-    cmd = [sys.executable, "-m", "tools.engaging.memory_phases", "--out", str(file), "--sampler-uuid", uuid]
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as sampler:
-        try:
-            if sampler.stdout.readline().strip() != uuid:
-                raise RuntimeError("NVML sampler failed to start")
-            if args.worker == "pulse":
-                pulse(markers)
-            else:
-                profile(args.worker, args.replica, dest, proof, markers)
-        finally:
-            sampler.stdin.close()
-            if sampler.wait(timeout=30) != 0:
-                raise RuntimeError("NVML sampler failed")
+    command = [sys.executable, "-m", "tools.engaging.memory_phases"]
+    run_sampled(command + ["--out", str(file), "--sampler-uuid", uuid],
+                command + ["--out", str(out), "--replica", str(args.replica),
+                           "--worker", args.worker, "--collect"], uuid)
+    markers = json.loads((dest / "markers.json").read_text())
     stats = summarize(file, markers)
     if args.worker == "pulse":
         rise = stats["allocated"]["min_bytes"] - max(stats[m]["max_bytes"] for m in ("idle-before", "idle-after"))
         if rise < .95 * PULSE_BYTES or max(v["max_gap_ms"] for v in stats.values()) > 100:
             raise ValueError("Missing or undersampled known memory allocation")
-    write_json(dest / "markers.json", markers)
     write_json(dest / "result.json", dict(uuid=uuid, job=proof["job"], regions=stats,
                                          trace_sha256=digest(file), script_sha256=digest(Path(__file__))))
 

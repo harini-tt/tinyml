@@ -1,6 +1,21 @@
+import os
+import sys
+
 import pytest
 
-from tools.engaging.memory_phases import summarize
+from tools.engaging.memory_phases import run_sampled, summarize
+
+
+def test_nvml_sampler_survives_engine_exit(tmp_path):
+    pid_file = tmp_path / "engine-parent"
+    receipt = tmp_path / "sampler-after-engine"
+    engine = "import os,sys; from pathlib import Path; Path(sys.argv[1]).write_text(str(os.getppid()))"
+    sampler = ("import os,sys; from pathlib import Path; print('GPU-test', flush=True); sys.stdin.read(); "
+               "assert int(Path(sys.argv[1]).read_text()) == os.getppid(); "
+               "Path(sys.argv[2]).write_text(str(os.getppid()))")
+    run_sampled([sys.executable, "-c", sampler, str(pid_file), str(receipt)],
+                [sys.executable, "-c", engine, str(pid_file)], "GPU-test")
+    assert receipt.read_text() == str(os.getpid())
 
 
 def test_sampled_high_water_uses_only_observed_window(tmp_path):
