@@ -14,8 +14,9 @@ from data import format_prompt,grade,read_jsonl,write_json,write_jsonl
 from sglang_engine.client import fill_request,parse_fill
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.backlog import ordered_tasks,start_engine
+from tools.engaging.variant_oracle import check_variants
 from tools.engaging.development import invoke
-from tools.engaging_bench import check_records,configuration,digest,identity,monitor_gpu,oracle_check,panel
+from tools.engaging_bench import check_records,configuration,digest,identity,monitor_gpu,panel
 
 LOADS=(.5,1.1)
 
@@ -156,7 +157,8 @@ def main():
     study,trial=configuration("bf16","smoke",rep,proof["gpu"],out)
     rt=sglang_runtime(trial.experiment,study)
     try:
-        checks=oracle_check(guard,rt,{r["prompt_id"]:r for r in ordered_tasks()},policy_deltas={m:0 for m in methods})
+        checks=check_variants(guard,rt,{r["prompt_id"]:r for r in ordered_tasks()},
+                              {m:("hier-exact" if m.endswith("-hier") else "dflash") for m in methods})
     finally:rt.close()
     write_json(out/"arrival-smoke.json",checks)
     timed={}

@@ -13,8 +13,9 @@ from data import format_prompt, grade, read_jsonl, write_json, write_jsonl
 from sglang_engine import launch
 from sglang_engine.client import fill_request
 from sglang_engine.runtime import SGLangRuntime, sglang_runtime
+from tools.engaging.variant_oracle import check_variants
 from tools.engaging.development import invoke
-from tools.engaging_bench import configuration, digest, identity, monitor_gpu, oracle_check, panel
+from tools.engaging_bench import configuration, digest, identity, monitor_gpu, panel
 
 CASES = ("dflash-2", "w8-hier", "dflash-4", "q276-hier", "dflash-8", "dflash-1")
 
@@ -256,11 +257,11 @@ def main():
     study, trial = configuration("bf16", "smoke", base, proof["gpu"], out)
     oracle = sglang_runtime(trial.experiment, study)
     try:
-        replay = oracle_check(
+        replay = check_variants(
             controls,
             oracle,
             {r["prompt_id"]: r for r in ordered_tasks()},
-            policy_deltas={c: 0.0 for c in cases},
+            {c: "hier-exact" if c.endswith("-hier") else "dflash" for c in cases},
         )
     finally:
         oracle.close()

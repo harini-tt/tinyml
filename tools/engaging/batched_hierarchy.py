@@ -9,13 +9,13 @@ from pathlib import Path
 from data import read_jsonl, write_json
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.backlog import execute_case, ordered_tasks
+from tools.engaging.variant_oracle import check_variants
 from tools.engaging.development import invoke
 from tools.engaging_bench import (
     check_records,
     configuration,
     digest,
     identity,
-    oracle_check,
 )
 
 CASES = (
@@ -212,11 +212,11 @@ def main():
     study, trial = configuration("bf16", "smoke", rep, proof["gpu"], out)
     rt = sglang_runtime(trial.experiment, study)
     try:
-        scored = oracle_check(
+        scored = check_variants(
             guards,
             rt,
             {p["prompt_id"]: p for p in ordered_tasks()},
-            policy_deltas={k: 0 for k in guards},
+            {k: "dflash" if k.startswith("w8-direct") else "hier-exact" for k in guards},
         )
     finally:
         rt.close()
