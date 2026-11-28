@@ -161,7 +161,8 @@ def runner_up(top_two: list[list[int]], emitted: list[int]) -> list[int]:
 
 def trace_row(*, request: str, start: int, round_tokens: list[int], margins: list[float],
               gaps: list[float], accepted: int, committed: int, second: bool, delta: float,
-              argmax_matches=None, stop_mismatches=None, emitted=None, rejected_token=None, draft_ids=None) -> dict:
+              argmax_matches=None, stop_mismatches=None, emitted=None, rejected_token=None, draft_ids=None,
+              bf16_margins=None) -> dict:
     """One BF16 verification, with enough to replay other acceptance rules offline.
 
     gaps[i] is BF16's best logit minus its logit for the replica's token at buffer
@@ -171,6 +172,7 @@ def trace_row(*, request: str, start: int, round_tokens: list[int], margins: lis
     margins[i] is the replica's own top-two gap there (empty unless gaps are counted).
     """
     return {
+        **({"bf16_margins": bf16_margins} if bf16_margins is not None else {}),
         **({"draft_ids": draft_ids} if draft_ids is not None else {}),
         **({"rejected_token": rejected_token} if rejected_token is not None else {}),
         **({"emitted": emitted} if emitted is not None else {}),
@@ -1173,7 +1175,12 @@ def build_worker_class(base: type, mode: str) -> type:
             )
             if tracing:
                 gaps = top_values - logits.gather(1, cand.unsqueeze(1)).squeeze(1)
+                bf16_margins = None
+                if os.environ.get("TINYML_HIER_TRACE_BF16_MARGINS") == "1":
+                    pair = logits[:committed].topk(2, dim=-1).values.float()
+                    bf16_margins = (pair[:, 0] - pair[:, 1]).tolist()
                 verifier.trace(trace_row(
+                    bf16_margins=bf16_margins,
                     request=str(getattr(request, "rid", "")), start=int(committed_cpu.reshape(-1)[0]),
                     round_tokens=round_tokens, margins=margins, gaps=gaps.float().tolist(),
                     accepted=accepted, committed=committed, second=second, delta=delta,
