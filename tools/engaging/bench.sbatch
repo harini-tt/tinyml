@@ -27,7 +27,9 @@ export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?Slurm GPU assignment is missing}"
 export APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID"
 export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
+export APPTAINERENV_TMPDIR="$APPTAINERENV_XDG_CACHE_HOME/tmp"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME" "$run"
+install -d -m 700 "$APPTAINERENV_TMPDIR"
 runtime=(apptainer exec --cleanenv --nv -B "$PWD,$state,$replica" "$state/images/serve.sif" python -m)
 invoke=("${runtime[@]}" tools.engaging_bench)
 "${invoke[@]}" smoke --replica "$replica" --out "$run"
