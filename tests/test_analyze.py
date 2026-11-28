@@ -57,3 +57,42 @@ def test_checking_at_an_unsure_token_cuts_the_tail_short():
     group[0]["round_tokens"] = [4, 2]  # The unsure token now ends a round.
     # Check right after it: 4 drafted and 4 committed, then the 4 remaining tokens.
     assert analyze.simulate([group], budget=6, unsure=0.5) == (8, 2, 8)
+
+
+def test_a_request_as_the_tokens_bf16_emitted():
+    analyze = load_analyze()
+    tokens = analyze.path(request())
+    assert [t["rejected"] for t in tokens] == [False, False, False, True, False, False, False, False]
+    assert tokens[3]["second"] and len(tokens[3]["doomed"]) == 2
+
+
+def test_one_fork_without_an_unsure_token_is_the_plain_replay():
+    analyze = load_analyze()
+    plain = analyze.simulate([request()], budget=9, mean_round=3)
+    forked = analyze.simulate_fork([request()], budget=9, threshold=0.25, mean_round=3)  # The gap is 0.3: no fork.
+    assert plain == (13, 2, 8)
+    assert (forked["drafted"], forked["checks"], forked["committed"]) == plain
+    assert forked["forks"] == forked["paired"] == 0
+
+
+def test_a_fork_commits_what_its_second_sequence_drafted_before_the_check():
+    analyze = load_analyze()
+    # Budget 9: the fork is in the second round; a third round of three runs both
+    # sequences, and the second one drafts the next two true tokens (one round) meanwhile.
+    count = analyze.simulate_fork([request()], budget=9, threshold=0.5, mean_round=3)
+    assert count == {"drafted": 11, "paired": 3, "checks": 2, "committed": 8, "forks": 1, "used": 1}
+    # Budget 6: the check comes at the end of the fork's own round, before the second
+    # sequence has drafted anything, so the fork is right and still saves nothing.
+    count = analyze.simulate_fork([request()], budget=6, threshold=0.5, mean_round=3)
+    assert count == {"drafted": 10, "paired": 0, "checks": 2, "committed": 8, "forks": 1, "used": 1}
+
+
+def test_a_second_unsure_token_brings_the_check_forward():
+    analyze = load_analyze()
+    group = request()
+    group[0]["margins"] = [9, 0.3, 9, 0.3, 9, 9]  # The fork goes to an accepted token; the rejection is exposed.
+    late = analyze.simulate_fork([group], budget=9, threshold=0.5, mean_round=3)
+    early = analyze.simulate_fork([group], budget=9, threshold=0.5, minimum=4, mean_round=3)
+    assert (late["drafted"], late["paired"], late["used"]) == (13, 6, 0)
+    assert (early["drafted"], early["paired"], early["used"]) == (10, 3, 0)
+    assert late["committed"] == early["committed"] == 8

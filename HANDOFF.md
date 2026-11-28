@@ -173,7 +173,7 @@ Each row is one direction, its outcome, and where the detail is.
 | Verifying early when the replica is unsure (top-two gap under 0.5) | Helps the 4-bit-activation replica on the B200 (317 against 270 tokens/s); no gain on the L40S (1.07x against 1.09x), because every extra BF16 pass costs about two BF16 steps | LOG 34, 41 |
 | Verifying early on accumulated risk (`TINYML_HIER_RISK_CAP`): each token adds `1 - gap / margin`, check when the sum passes a cap | Built and CPU-tested in commit `e30ffb4`; not yet measured on a GPU. Study 12's replay is the cheap way to pick the cap first | section 9 |
 | Re-using the rest of a buffer after BF16 corrects a token | Ruled out without building it: the continuation changes after a correction (Study 8) | LOG 59 |
-| Branching at unsure tokens, so BF16 can switch branch | Not built. Measured first: it could survive most rejections (Study 5), and if the branch were free to draft it models at 1.37x to 1.44x on the L40S but only 0.90x to 0.96x on the B200 (Study 12). Design in section 6 | LOG 58, 60 |
+| Branching at unsure tokens, so BF16 can switch branch | Not built, and not worth building first. A free branch at every unsure token models at 1.37x to 1.44x on the L40S (0.90x to 0.96x on the B200, Study 12), but a branch an engine can run, one fork per buffer at its real cost, models at 1.13x to 1.26x: no better than a check schedule that needs no branch (Study 13) | LOG 58, 60, 68 |
 
 **Engine**
 
@@ -245,6 +245,12 @@ What the studies below say, in order of how much each matters:
   0.90x to 0.96x and 1.03x. The model is a few percent optimistic about extra checks:
   the one such schedule that was run on the L40S (no minimum buffer) measured no gain
   (LOG 34).
+- **A branch that has to be paid for is worth much less (Study 13).** The free-branch
+  rows above fork at every unsure token. An engine can hold one fork per buffer, and the
+  first unsure token of a buffer is the one BF16 rejects only about one time in five. On
+  the L40S that models at 1.27x if the second sequence is free and 1.13x to 1.20x if a
+  round with two sequences costs 1.2 to 1.4 times a round with one; with a check at a
+  second unsure token, 1.21x to 1.26x. The early-check schedule alone models at 1.26x.
 - **A BF16 check costs 1.8 replica rounds on the L40S (LOG 65).** Median times in the
   one-server engine: a round 14.6 ms, a check 26.6 ms, BF16's prompt pass 27.1 ms.
 - **The win is on long answers (Studies 9 and 10).** Held-out on the L40S the hierarchy
@@ -473,6 +479,23 @@ Exact check. A trace fixes what the replica drafts and where BF16 rejects, so an
 
 Runs: `trace32b`, `traceL2_q276`.
 
+### Study 13. A two-way branch that has to be paid for
+
+Exact check, same replay and cost model as Study 12, but for a branch an engine could run: one fork per buffer (`simulate_fork`). The first unsure token of a buffer starts a second sequence from the replica's second choice, drafted in the same rounds as the first; BF16 scores both, and the fork is *used* when BF16 rejects exactly that token and takes the second choice. Columns on the right are the modelled speed over DFlash when a round with two sequences costs 1.0, 1.2, 1.4 and 2.0 times a round with one (1.0 is free, 2.0 is drafting the branch in rounds of its own). Each extra position in the BF16 check is charged its measured cost. Compare with the same trace with no branch, and with the best check schedule of Study 12 that needs no branch. The cost of a two-sequence round is not measured: per-token costs put it near 1.2 to 1.4 on the L40S (see section 6).
+
+| Run | Rule | Tokens drafted beside a second sequence | Forks used | Committed per check | No branch | Best schedule, no branch | Free | 1.2 | 1.4 | 2.0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 0.5 | 40.3% | 20.8% | 37.8 | 1.19x | 1.26x | 1.27x | 1.2x | 1.13x | 0.97x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 1.0 | 58.5% | 14.8% | 38.1 | 1.19x | 1.26x | 1.27x | 1.16x | 1.08x | 0.88x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 0.5; check at a second unsure token once the buffer holds 16 | 30.2% | 20.5% | 34.0 | 1.19x | 1.26x | 1.32x | 1.26x | 1.21x | 1.08x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 1.0; check at a second unsure token once the buffer holds 16 | 40.8% | 15.5% | 28.4 | 1.19x | 1.26x | 1.3x | 1.23x | 1.17x | 1.01x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 0.5 | 47.6% | 19.2% | 36.4 | 0.75x | 0.82x | 0.81x | 0.75x | 0.7x | 0.59x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 1.0 | 64.1% | 14.0% | 36.5 | 0.75x | 0.82x | 0.8x | 0.73x | 0.67x | 0.53x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 0.5; check at a second unsure token once the buffer holds 16 | 34.6% | 19.3% | 31.1 | 0.75x | 0.82x | 0.85x | 0.81x | 0.77x | 0.67x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 1.0; check at a second unsure token once the buffer holds 16 | 45.8% | 13.0% | 25.4 | 0.75x | 0.82x | 0.85x | 0.79x | 0.75x | 0.63x |
+
+Runs: `trace32b`, `traceL2_q276`.
+
 <!-- analysis:end -->
 
 ## 6. Where more speedup over DFlash can come from
@@ -507,14 +530,21 @@ B200 at 32B, before comparing anything else against the numbers above.
    - *Branching at unsure tokens.* When the replica's top two choices are close, also
      draft the continuation of its second choice, and let BF16 pick the branch. A branch
      at gaps under 0.5 would meet 60% of rejections and survive about 90% of those
-     (Study 5); Study 8 shows why nothing cheaper works; Study 12 puts the most it could
-     give at 1.37x to 1.44x on the L40S and under 1.0x on the B200. It only pays if the
-     second branch is drafted in the same rounds as the first
-     (a batch of two through the replica, which is nearly free while the replica is
-     memory-bound): drafted in extra rounds, a branch costs a full tail and is used only
-     when BF16 rejects there. Engine work: the one-server step serves one sequence; a
-     branch is a second sequence sharing the committed prefix, and the BF16 check must
-     score both (SGLang's tree verification for EAGLE does this with an attention mask).
+     (Study 5), and Study 8 shows why nothing cheaper works. But it is **not worth
+     building before the check schedule below**. A branch at every unsure token, drafted
+     for free, models at 1.37x to 1.44x on the L40S (Study 12). The version an engine can
+     run holds one fork per buffer and pays for it: a second sequence through the drafter
+     and the replica in the same rounds, and more positions in the BF16 check. Only one
+     fork in five is used, and it models at 1.13x to 1.26x (Study 13), which the
+     early-check schedule reaches with no branch. Under 1.0x on the B200 either way.
+     A two-sequence round is put at 1.2 to 1.4 times a normal one on the L40S from
+     per-token costs: 16 more positions through the replica add about 1.5 ms to a
+     14.6 ms round, and a second block through the drafter between nothing and its
+     whole 4.7 ms. Measure that ratio first if this is ever revisited: a branch only
+     beats the early-check schedule when it is under 1.2. Engine work it would need: the one-server step serves one
+     sequence; a branch is a second sequence sharing the committed prefix, and the BF16
+     check must score both (SGLang's tree verification for EAGLE does this with an
+     attention mask).
    - *A check schedule that follows the replica's confidence.* Verifying at every unsure
      token costs too many BF16 passes; never doing it loses long tails. Checking after an
      unsure token only once the buffer holds 16 models at +6% on the L40S and +9% on the

@@ -247,10 +247,15 @@ def gap_label(margin):
 # One-server costs for the schedule model: ms per replica round, ms per BF16 check, ms per
 # request for the two prompt passes, and DFlash's measured ms per token on the same
 # prompts (same-job run where there is one).
+# `check_token_ms` is what one more position adds to a BF16 check: the measured check
+# minus one plain BF16 decode step, over the positions in the check (L40S: 26.6 - 21.5 ms
+# over 48; B200: 14.9 - 10.6 ms over 65).
 COSTS = {
     "traceL2_q276": {"round_ms": 14.6, "check_ms": 26.6, "request_ms": 27.1 + 13.6, "dflash_ms_token": 1000 / 188.9,
+                     "check_token_ms": 0.106,
                      "source": "one-server phase timing (timingL_q276, medians); DFlash from evalL_pair_q276"},
     "trace32b": {"round_ms": 10.2, "check_ms": 14.9, "request_ms": 14.8 + 11.6, "dflash_ms_token": 1000 / 374.9,
+                 "check_token_ms": 0.066,
                  "source": "one-server phase timing (LOG 44); DFlash from eval32_direct"},
 }
 BLOCK = 16
@@ -457,7 +462,139 @@ def tables() -> dict:
     return {"buffer_acceptance": buffer_acceptance(), "rounds": rounds(), "pair_by_dataset": wins,
             "pair_by_length": lengths, "tail_reuse": tail_reuse(), "trace_replay": replay,
             "trace_positions": positions, "trace_gaps": gaps, "trace_bf16_gaps": sizes, "trace_rounds": round_rows,
-            "trace_datasets": datasets, "trace_schedules": schedules}
+            "trace_datasets": datasets, "trace_schedules": schedules, "trace_forks": branch_costs()}
+
+
+def path(group):
+    """A request as the tokens BF16 emitted, in order: the accepted ones and its corrections.
+
+    Each is {margin, end, rejected}: the replica's top-two gap there, whether a replica
+    round ended there, and whether the replica's own token was rejected (then also
+    `second`, BF16 took the replica's second choice, and `doomed`, what the replica went
+    on to draft from its own token).
+    """
+    tokens = []
+    for segment in streams(group):
+        tokens += [{"margin": margin, "end": end, "rejected": False} for margin, end in segment["tokens"]]
+        if segment["rejected"] is not None:
+            margin, end = segment["rejected"]
+            tokens.append({"margin": margin, "end": end, "rejected": True, "second": segment["second"],
+                           "doomed": segment["doomed"]})
+    return tokens
+
+
+def simulate_fork(groups, *, budget, threshold, minimum=None, mean_round=5.6):
+    """Replay a two-way branch that holds one fork per buffer. Returns a dict of counts.
+
+    The first token of a buffer whose replica gap is below `threshold` forks it: from the
+    next round on a second sequence continues from the replica's second choice at that
+    token, in the same rounds as the first, and BF16 checks both. If BF16 rejects exactly
+    that token and takes the second choice, the buffer commits through the second
+    sequence, which is the continuation the trace recorded after BF16's correction, for
+    as many rounds as it ran. Any other rejection ends the buffer as it does today. With
+    `minimum`, a second unsure token (which the one fork cannot cover) brings the check
+    forward to the end of its round once the buffer holds `minimum` tokens.
+
+    Counts: `drafted` and `committed` tokens and `checks` as in simulate(); `paired`, the
+    first sequence's tokens drafted in rounds that also ran the second; `forks` and how
+    many were `used`.
+    """
+    count = dict(drafted=0, paired=0, checks=0, committed=0, forks=0, used=0)
+    for group in groups:
+        tokens = path(group)
+        position = 0
+        while position < len(tokens):
+            cursor, size = position, 0
+            wrong, tail, beyond = None, [], 0  # The rejection the first sequence ran into, and what it drafts after.
+            forked = covers = running = exposed = False
+            paired = live_rounds = 0
+            while True:
+                if wrong is None:
+                    token = tokens[cursor]
+                    margin, end = token["margin"], token["end"]
+                    if token["rejected"]:
+                        wrong, tail = cursor, token["doomed"]
+                    cursor += 1
+                else:  # Past the trace: assume sure tokens in rounds of the mean size.
+                    margin, end = tail[beyond] if beyond < len(tail) else (
+                        9.0, (beyond - len(tail) + 1) % round(mean_round) == 0)
+                    beyond += 1
+                size += 1
+                paired += running
+                if margin < threshold:
+                    if not forked:
+                        forked, covers = True, wrong is not None and beyond == 0 and tokens[wrong]["second"]
+                    else:
+                        exposed = True
+                if end:
+                    live_rounds += running
+                    running = forked  # The second sequence starts with the round after its fork.
+                    if size >= budget or (exposed and minimum is not None and size >= minimum):
+                        break
+                if wrong is None and cursor == len(tokens):
+                    break  # The answer ended.
+            count["drafted"] += size
+            count["paired"] += paired
+            count["checks"] += 1
+            count["forks"] += forked
+            if wrong is None:
+                count["committed"] += size
+                position = cursor
+                continue
+            count["committed"] += wrong - position + 1  # The accepted tokens and BF16's own.
+            position = wrong + 1
+            if covers:
+                count["used"] += 1
+                rounds_left = live_rounds
+                while rounds_left and position < len(tokens):
+                    token = tokens[position]
+                    position += 1
+                    count["committed"] += 1
+                    if token["rejected"]:
+                        break  # BF16 corrects the second sequence here; the rest of it is discarded.
+                    rounds_left -= token["end"]
+    return count
+
+
+FORK_COSTS = (1.0, 1.2, 1.4, 2.0)  # A round with two sequences, as a multiple of a round with one.
+FORKS = [  # label, simulate_fork() options
+    ("Fork at gap under 0.5", {"threshold": 0.5}),
+    ("Fork at gap under 1.0", {"threshold": 1.0}),
+    ("Fork at gap under 0.5; check at a second unsure token once the buffer holds 16", {"threshold": 0.5, "minimum": 16}),
+    ("Fork at gap under 1.0; check at a second unsure token once the buffer holds 16", {"threshold": 1.0, "minimum": 16}),
+]
+
+
+def branch_costs():
+    """One fork per buffer, replayed on each exact-check trace at several costs of a paired round."""
+    out = []
+    for setup, name in TRACES:
+        cost, grouped = COSTS.get(name), requests(name)
+        if not cost or not grouped:
+            continue
+        groups = [group for _, group in grouped]
+        whole = [row for group in groups for row in group[:-1]]
+        target = sorted(r["drafted"] for r in whole)[len(whole) // 10]
+        mean_round = statistics.mean(n for group in groups for row in group for n in row["round_tokens"])
+
+        def ms_token(drafted, checks, committed, paired=0, factor=1.0):
+            rounds = (drafted + paired * (factor - 1)) / mean_round
+            return (rounds * cost["round_ms"] + checks * cost["check_ms"] + paired * cost["check_token_ms"]
+                    + len(groups) * cost["request_ms"]) / committed
+
+        base = cost["dflash_ms_token"] / ms_token(*simulate(groups, budget=target, mean_round=mean_round))
+        best = max(cost["dflash_ms_token"] / ms_token(*simulate(groups, **{"budget": target, "mean_round": mean_round, **options}))
+                   for _, options in SCHEDULES if set(options) <= {"budget", "unsure", "minimum"})
+        for label, options in FORKS:
+            c = simulate_fork(groups, budget=target, mean_round=mean_round, **options)
+            row = {"setup": setup, "rule": label, "paired_pct": pct(c["paired"], c["drafted"]),
+                   "used_pct": pct(c["used"], c["forks"]), "committed_per_check": round(c["committed"] / c["checks"], 1),
+                   "no_branch": round(base, 2), "best_schedule": round(best, 2), "trace": name}
+            for factor in FORK_COSTS:
+                ms = ms_token(c["drafted"], c["checks"], c["committed"], c["paired"], factor)
+                row[f"at_{factor}"] = round(cost["dflash_ms_token"] / ms, 2)
+            out.append(row)
+    return out
 
 
 START, END = "<!-- analysis:start (generated by tools/analyze.py; edit the script, not this block) -->", "<!-- analysis:end -->"
@@ -560,6 +697,20 @@ STUDIES = [  # table name, heading, how to read it, columns
      [("setup", "Run"), ("schedule", "Schedule"), ("sent_per_check", "Sent per check"),
       ("committed_per_check", "Committed per check"), ("discarded_pct", "Discarded", "%"),
       ("ms_token", "Modelled time per token", " ms"), ("vs_dflash", "Modelled vs DFlash", "x")]),
+    ("trace_forks", "Study 13. A two-way branch that has to be paid for",
+     "Exact check, same replay and cost model as Study 12, but for a branch an engine could run: one fork per "
+     "buffer (`simulate_fork`). The first unsure token of a buffer starts a second sequence from the replica's "
+     "second choice, drafted in the same rounds as the first; BF16 scores both, and the fork is *used* when BF16 "
+     "rejects exactly that token and takes the second choice. Columns on the right are the modelled speed over "
+     "DFlash when a round with two sequences costs 1.0, 1.2, 1.4 and 2.0 times a round with one (1.0 is free, 2.0 "
+     "is drafting the branch in rounds of its own). Each extra position in the BF16 check is charged its measured "
+     "cost. Compare with the same trace with no branch, and with the best check schedule of Study 12 that needs "
+     "no branch. The cost of a two-sequence round is not measured: per-token costs put it near 1.2 to 1.4 on "
+     "the L40S (see section 6).",
+     [("setup", "Run"), ("rule", "Rule"), ("paired_pct", "Tokens drafted beside a second sequence", "%"),
+      ("used_pct", "Forks used", "%"), ("committed_per_check", "Committed per check"),
+      ("no_branch", "No branch", "x"), ("best_schedule", "Best schedule, no branch", "x"),
+      ("at_1.0", "Free", "x"), ("at_1.2", "1.2", "x"), ("at_1.4", "1.4", "x"), ("at_2.0", "2.0", "x")]),
 ]
 
 
