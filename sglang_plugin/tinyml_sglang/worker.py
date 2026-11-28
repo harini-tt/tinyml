@@ -818,6 +818,7 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def __init__(self, *args, **kwargs):
             self._hier_verifier = None
+            self._shared_prefill = _flag(os.environ.get("TINYML_HIER_SHARED_PREFILL", "0"), default=False)
             self._relaxed_stop_sets = ()
             self._relaxed_stop_key = self._relaxed_stop_tensor = None
             super().__init__(*args, **kwargs)
@@ -935,6 +936,10 @@ def build_worker_class(base: type, mode: str) -> type:
             if verifier is None or mode != "hier" or batch.forward_mode.is_idle():
                 return super().forward_batch_generation(batch, *args, **kwargs)
             if batch.forward_mode.is_extend() or batch.is_extend_in_batch:
+                if self._shared_prefill:
+                    from .shared_prefill import shared_prefill_target
+                    with shared_prefill_target(self, verifier):
+                        return super().forward_batch_generation(batch, *args, **kwargs)
                 # The verifier decides the first token; the replica and drafter then
                 # start from it. Verifier first: the stock step rewrites the batch.
                 with verifier.watch.phase("prefill BF16"):

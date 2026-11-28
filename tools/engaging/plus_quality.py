@@ -77,6 +77,35 @@ def native_test_parts(assets):
     return output
 
 
+def shard_power_sum(test):
+    """Preserve each released input and expected result under the per-process CPU limit."""
+    tree = ast.parse(test)
+    loop = tree.body[-1]
+    arrays = {
+        node.targets[0].id: ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id in ("inputs", "results")
+    }
+    if (
+        not isinstance(loop, ast.For)
+        or set(arrays) != {"inputs", "results"}
+        or len(arrays["inputs"]) != len(arrays["results"])
+        or not arrays["inputs"]
+        or "zip(inputs, results)" not in ast.unparse(loop.iter)
+    ):
+        raise ValueError("Unexpected pinned MBPP/271 test loop")
+    lines = test.splitlines(keepends=True)
+    pos = loop.lineno - 1
+    return [
+        "".join(lines[:pos])
+        + f"inputs=inputs[{i}:{i + 4}]\nresults=results[{i}:{i + 4}]\n"
+        + "".join(lines[pos:])
+        for i in range(0, len(arrays["inputs"]), 4)
+    ]
+
+
 def sources(phase, assets, manifest=None):
     name, sha, _ = ASSETS[phase]
     if digest(assets / name) != sha:
@@ -122,6 +151,8 @@ def sources(phase, assets, manifest=None):
             ref = record["code"]
             orig = originals[pid]["code"]
         if compatible:
+            if pid == "mbpp/271":
+                special[pid] = shard_power_sum(record["test"])
             included[pid] = (special.get(pid, [record["test"]]), entry, ref, orig)
         else:
             excluded[pid] = "entry_point_changed"
