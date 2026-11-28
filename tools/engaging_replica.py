@@ -49,20 +49,13 @@ def rollouts(dest):
     write_jsonl(dest / "q276-tokens.jsonl", data)
 
 
-def pack(dest):
+def quant_smoke(dest):
     import torch
     from tokenizers import Tokenizer
     from tokenizers.models import WordLevel
     from transformers import PreTrainedTokenizerFast, Qwen3Config, Qwen3ForCausalLM
-    from sglang_engine import CHECKPOINTS
     require_gpu()
-    calibration = dest / "q276-tokens.jsonl"
-    expected = [r["prompt_id"] for r in read_jsonl(MAN / "quantcal.jsonl")]
-    if len(expected) != 276 or [r["prompt_id"] for r in read_jsonl(calibration)] != expected:
-        raise ValueError("Expected all 276 BF16 calibration sequences")
-    if not (dest / "bf16-smoke-passed.json").is_file():
-        raise ValueError("Missing successful BF16 rollout smoke")
-    with TemporaryDirectory(dir=dest, prefix="quant-smoke-") as tmp:
+    with TemporaryDirectory(prefix="quant-smoke-") as tmp:
         tmp = Path(tmp)
         src = tmp / "fixture"
         torch.manual_seed(42)
@@ -90,6 +83,17 @@ def pack(dest):
         if proof["calibration_sequences"] != 4 or not any("packed" in key for key in weight_names):
             raise RuntimeError("Small GPTQ smoke did not export packed weights")
         write_json(dest / "quant-smoke-passed.json", proof)
+
+
+def pack(dest):
+    from sglang_engine import CHECKPOINTS
+    calibration = dest / "q276-tokens.jsonl"
+    expected = [r["prompt_id"] for r in read_jsonl(MAN / "quantcal.jsonl")]
+    if len(expected) != 276 or [r["prompt_id"] for r in read_jsonl(calibration)] != expected:
+        raise ValueError("Expected all 276 BF16 calibration sequences")
+    if not (dest / "bf16-smoke-passed.json").is_file():
+        raise ValueError("Missing successful BF16 rollout smoke")
+    quant_smoke(dest)
     source = "Qwen/Qwen3-8B"
     spec = {"target": source, "revision": CHECKPOINTS[source]}
     plan = replica_plan(spec, MODEL, "nvfp4", dest, calibration=str(calibration), nvfp4_activations="bf16",
@@ -104,12 +108,12 @@ def pack(dest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("rollouts", "pack"))
+    parser.add_argument("stage", choices=("rollouts", "quant-smoke", "pack"))
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
     dest = args.destination.resolve()
     dest.mkdir(exist_ok=True, parents=True)
-    (rollouts if args.stage == "rollouts" else pack)(dest)
+    {"rollouts": rollouts, "quant-smoke": quant_smoke, "pack": pack}[args.stage](dest)
 
 
 if __name__ == "__main__":

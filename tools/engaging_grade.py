@@ -57,7 +57,7 @@ def main():
         policy = ("import os,socket\n"
                   f"assert not os.path.exists({str(dest)!r})\n"
                   f"assert os.readlink('/proc/self/ns/net') != {os.readlink('/proc/self/ns/net')!r}\n"
-                  "assert set(os.listdir('/sys/class/net')) <= {'lo'}\n")
+                  "assert {name for _, name in socket.if_nameindex()} <= {'lo'}\n")
         if not evaluate(cmd, policy, tmp, env) or evaluate(cmd, "raise AssertionError('control')", tmp, env):
             raise RuntimeError("Container isolation or grading controls failed")
         grade_dir = dest / "graded"

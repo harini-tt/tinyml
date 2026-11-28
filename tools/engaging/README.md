@@ -17,7 +17,7 @@ Set the shell variable `state` to an absolute project scratch directory. The CPU
 ```sh
 mkdir -p "$state"
 serve_job=$(sbatch --parsable tools/engaging/build.sbatch serve "$state")
-sbatch --dependency="afterok:$serve_job" tools/engaging/assets.sbatch "$state"
+asset_job=$(sbatch --parsable --kill-on-invalid-dep=yes --dependency="afterok:$serve_job" tools/engaging/assets.sbatch "$state")
 ```
 
 An existing q276 export should contain its shards, quantization configuration and `sglang_engine_prepare.json`. The run records the shard hashes and preparation metadata. It labels a checkpoint verified q276 only when the consumed IDs match. An older export that records only a count remains identifiable by its digest.
@@ -26,9 +26,11 @@ When a rebuild is needed, wait for the pinned assets and serve image. The rollou
 
 ```sh
 quant_job=$(sbatch --parsable tools/engaging/build.sbatch quant "$state")
-roll_job=$(sbatch --parsable tools/engaging/replica.sbatch rollouts "$state")
-sbatch --dependency="afterok:$roll_job:$quant_job" tools/engaging/replica.sbatch pack "$state"
+roll_job=$(sbatch --parsable --kill-on-invalid-dep=yes --dependency="afterok:$asset_job" --gres=gpu:l40s:1 tools/engaging/replica.sbatch rollouts "$state")
+sbatch --kill-on-invalid-dep=yes --dependency="afterok:$roll_job:$quant_job" --gres=gpu:h200:1 tools/engaging/replica.sbatch pack "$state"
 ```
+
+The standalone `quant-smoke` stage exercises the same two-layer export immediately after the quantization image becomes available. Both L40S and H200 ran it successfully. An independent L40S Transformers reference uses the six smoke prompts and compares cached greedy decoding against a full forward pass at every emitted position. Set `TINYML_REFERENCE_PYTHON` to the interpreter for that reference. If Slurm has already purged a completed job from its dependency cache, check its accounting state and output files before submitting the next stage directly.
 
 The rebuilt replica lands under `$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt`. Keep it distinct from any recovered original.
 
@@ -68,3 +70,10 @@ sbatch tools/engaging/grade.sbatch "$state" "$completed_run" confirmation
 ```
 
 The grader retains the strict continuation format of the original HumanEval implementation. Each method gets its own scored per-prompt file. The paired report includes wins, losses and a conservative 95% lower bound for the accuracy difference. With 128 tasks and zero discordances this lower bound is −2.84 percentage points, so that outcome leaves a one-point loss budget unresolved.
+
+
+## Hardware and rejection diagnostics
+
+The `gemm.sbatch` job takes the scratch directory and an explicit GPU request, such as `--gres=gpu:l40s:1`. It checks Marlin's output against an independently unpacked FP4 matrix, then times Qwen3-8B MLP projections with 1, 16, 48 and 64 input rows. Eight rotating weight allocations exercise device memory. Interpret the result per layer alongside whole-request measurements.
+
+Use the `trace` argument to `bench.sbatch` for an exact 32-prompt calibration trace after the allocation smoke. It reports prospective low-margin flag rates, correction coverage, and rejection transitions with a within-prompt permutation control for drafted width. The `branches` probe measures the incremental cost of a second lane at observed runner-up corrections.

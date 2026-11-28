@@ -9,20 +9,21 @@ state=${1:?absolute scratch directory}
 replica=${2:?absolute replica directory}
 panel=${3:-smoke}
 rotation=${4:-0}
-[[ "$panel" == smoke || "$panel" == evaluation || "$panel" == confirmation || "$panel" == timing || "$panel" == pilot || "$panel" == branches ]]
+[[ "$panel" == smoke || "$panel" == evaluation || "$panel" == confirmation || "$panel" == timing || "$panel" == pilot || "$panel" == branches || "$panel" == trace ]]
 module load apptainer/1.4.2
 state=$(realpath "$state")
 replica=$(realpath "$replica")
 run="$state/runs/$SLURM_JOB_ID"
+export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
 export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?Slurm GPU assignment is missing}"
 export APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID"
 export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME" "$run"
-runtime=(apptainer exec --nv -B "$PWD,$state,$replica" "$state/images/serve.sif" python -m)
+runtime=(apptainer exec --cleanenv --nv -B "$PWD,$state,$replica" "$state/images/serve.sif" python -m)
 invoke=("${runtime[@]}" tools.engaging_bench)
 "${invoke[@]}" smoke --replica "$replica" --out "$run"
-if [[ "$panel" == branches || "$panel" == pilot ]]; then
+if [[ "$panel" == branches || "$panel" == pilot || "$panel" == trace ]]; then
     "${runtime[@]}" "tools.engaging_$panel" --replica "$replica" --out "$run"
 elif [[ "$panel" != smoke ]]; then
     "${invoke[@]}" "$panel" --replica "$replica" --out "$run" --rotation "$rotation"

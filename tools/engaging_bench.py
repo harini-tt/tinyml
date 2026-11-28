@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 from config import Experiment, Schedule, Trial, load_study
@@ -85,10 +86,27 @@ def configuration(name, stage, replica, gpu, destination):
     return study, Trial(e, Schedule(16, width), phase)
 
 
+@contextmanager
+def monitor_gpu(path):
+    """Sample clocks and power during each method to interpret cross-card timing."""
+    columns = "timestamp,uuid,pstate,temperature.gpu,utilization.gpu,clocks.current.sm,clocks.current.memory,power.draw,power.limit"
+    command = ["nvidia-smi", "-i", os.environ["TINYML_GPU_UUID"], "--query-gpu=" + columns,
+               "--format=csv,nounits", "--loop=2"]
+    with path.open("x") as output:
+        process = subprocess.Popen(command, stdout=output)
+        try:
+            yield
+        finally:
+            process.terminate()
+            process.wait()
+
+
 def run_one(name, stage, replica, gpu, dest):
     study, trial = configuration(name, stage, replica, gpu, dest)
     prompts = panel(stage)
-    counts = run([trial], prompts, study, "sglang", str(dest / name))
+    telemetry = monitor_gpu(dest / (name + "-gpu.csv")) if stage in {"evaluation", "confirmation", "timing"} else nullcontext()
+    with telemetry:
+        counts = run([trial], prompts, study, "sglang", str(dest / name))
     if counts != {"ok": len(prompts), "error": 0, "unsupported": 0}:
         raise ValueError(f"{name} produced {counts}")
 

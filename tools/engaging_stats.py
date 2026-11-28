@@ -67,7 +67,9 @@ def comparison(reference, candidate):
 
 
 def summarize(rows):
-    pairs = [("dflash", "hier-exact"), ("dflash-relaxed", "hier-relaxed")]
+    pairs = [("dflash", "hier-exact"), ("dflash-relaxed", "hier-relaxed"),
+             ("dflash", "hier-relaxed"), ("dflash", "replica-dflash"),
+             ("replica-dflash", "hier-exact"), ("replica-dflash", "hier-relaxed")]
     pairs += [("bf16", method) for method in rows if method != "bf16"]
     return {f"{candidate}_vs_{ref}": comparison(rows[ref], rows[candidate])
             for ref, candidate in pairs}

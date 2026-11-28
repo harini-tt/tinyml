@@ -166,3 +166,15 @@ def test_grader_distinguishes_wrong_answer_from_container_failure(monkeypatch):
     monkeypatch.setattr(grade.subprocess,"run",lambda *a, **kw:SimpleNamespace(returncode=255))
     with pytest.raises(RuntimeError,match="outside the test harness"):
         call()
+
+
+def test_trace_diagnostic_counts_flags_after_rejected_tokens_and_skips_terminal_transition():
+    from tools.engaging_trace import analyze
+    cycles = [{"request":"r", "drafted":2, "accepted":accepted, "margins":[.1,.15], "second":True}
+              for accepted in (2,0,0,2,2,0)]
+    result = analyze([{"request_ids":["r"], "completion_tokens":11}], cycles, resamples=15)
+    flags = result["trigger_bins"][0]
+    assert flags["flagged_all_positions"] == 12
+    assert flags["flagged_on_verified_path"] == 9
+    assert flags["flagged_runner_up_corrections"] == 3
+    assert result["transitions"]["counts"] == [1,2,1,2]
