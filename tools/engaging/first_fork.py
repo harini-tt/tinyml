@@ -74,16 +74,23 @@ def generate(args):
     records = {}
     controls = []
 
+    from tools.engaging.cold_request import cold_generate
+    cold_receipts = []
+
+    def cold(request, kind):
+        response, _, retries = cold_generate(engine, request)
+        cold_receipts.append(dict(kind=kind, cached_tokens=response["meta_info"]["cached_tokens"],
+                                  retries=retries, prefix_tokens=len(request["input_ids"])))
+        return response
+
     def fill(hist, n):
-        engine.flush_cache()
         return list(
-            parse_fill(engine.generate(**fill_request(tuple(hist), n, eos)), eos).tokens
+            parse_fill(cold(fill_request(tuple(hist), n, eos), "fill"), eos).tokens
         )
 
     def score(hist, tokens):
-        engine.flush_cache()
         scored = parse_score(
-            engine.generate(**score_request(tuple(hist), tuple(tokens), 5)),
+            cold(score_request(tuple(hist), tuple(tokens), 5), "score"),
             tuple(hist),
             tuple(tokens),
         )
@@ -233,6 +240,8 @@ def generate(args):
             job=ident["job"],
             gpu=ident["gpu"],
             panels=records,
+            cold_receipts=cold_receipts,
+            cold_helper_sha256=digest(Path(__file__).with_name("cold_request.py")),
             script_sha256=digest(Path(__file__)),
         ),
     )

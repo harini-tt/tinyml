@@ -8,7 +8,6 @@ import math
 import os
 from pathlib import Path
 from statistics import mean
-from time import perf_counter
 
 from data import format_prompt, read_jsonl, write_json, write_jsonl
 from run import run, validate_manifest
@@ -161,6 +160,7 @@ def cold_tests(out, rep, gpu, plan, tables):
     from sglang.srt.server_args import prepare_server_args
     from sglang_engine import launch
     from sglang_engine.client import fill_request
+    from tools.engaging.cold_request import cold_generate
     from sglang_engine.runtime import SGLangRuntime
 
     study, trial = configuration("bf16", "smoke", rep, gpu, out)
@@ -170,15 +170,12 @@ def cold_tests(out, rep, gpu, plan, tables):
     eng = sglang.Engine(server_args=prepare_server_args(launch.argv(spec)))
 
     def fill(hist):
-        eng.flush_cache()
         req = fill_request(tuple(hist), 1, rt.eos_token_ids)
-        t = perf_counter()
-        raw = eng.generate(**req)
-        dt = perf_counter() - t
+        raw, dt, retries = cold_generate(eng, req)
         info = raw["meta_info"]
         if len(raw["output_ids"]) != 1 or info["cached_tokens"] != 0:
             raise ValueError("Cold one-token control or cache flush failed")
-        return dict(cold_token=raw["output_ids"][0], cached_tokens=info["cached_tokens"], seconds=dt,
+        return dict(cold_token=raw["output_ids"][0], cached_tokens=info["cached_tokens"], seconds=dt, retries=retries,
                     prefix_tokens=len(hist), prefix_sha256=hashlib.sha256(json.dumps(hist).encode()).hexdigest())
 
     try:
