@@ -1,0 +1,22 @@
+#!/bin/bash
+#SBATCH --cpus-per-task=6
+#SBATCH --mem=80G
+#SBATCH -t 02:05:00
+set -euo pipefail
+state=$1
+cd "$state/prefill-repo"
+shopt -s nullglob
+assets="$state/long-document-assets"
+if [[ "$2" == score ]];then
+ complete=("$state/runs/$3"/documents-*/timing-ready.json)
+ test "${#complete[@]}" -eq 1
+ exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.long_documents score --assets "$assets" --out "$(dirname "${complete[0]}")"
+fi
+pilot=("$state/runs/$3"/shared-prefill-*/prefill-results.json)
+test "${#pilot[@]}" -eq 1
+module load apptainer/1.4.2
+export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1 APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
+export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
+export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?}" APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID" APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
+mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
+exec apptainer exec --cleanenv --nv -B "$state" "$state/images/serve.sif" python -m tools.engaging.long_documents panel --replica "$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt" --out "$state/runs/$SLURM_JOB_ID/documents-${SLURM_RESTART_COUNT:-0}" --assets "$assets" --pilot "${pilot[0]}"
