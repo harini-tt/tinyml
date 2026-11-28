@@ -1,0 +1,170 @@
+"""Submit fixed open-loop arrivals to the real single-stream and concurrent native engines."""
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+import random
+from time import perf_counter
+from uuid import uuid4
+
+import numpy as np
+from data import format_prompt,grade,read_jsonl,write_json,write_jsonl
+from sglang_engine.client import fill_request,parse_fill
+from sglang_engine.runtime import sglang_runtime
+from tools.engaging.backlog import ordered_tasks,start_engine
+from tools.engaging.development import invoke
+from tools.engaging_bench import check_records,configuration,digest,identity,monitor_gpu,oracle_check,panel
+
+LOADS=(.5,1.1)
+
+def select(past):
+    for b in (2,4,8):
+        if all(past[o]["w8-hier"]["seconds"]>=1.1*past[o][f"dflash-{b}"]["seconds"] for o in ("forward","reverse")):
+            return b
+    return None
+
+
+def tasks():
+    seen={r["prompt_id"] for r in ordered_tasks(True)}
+    source=panel("confirmation")
+    def rank(r):return hashlib.sha256(("open-loop-v1/"+r["prompt_id"]).encode()).digest()
+    groups=[sorted([r for r in source if r["dataset"]==ds and r["prompt_id"] not in seen],key=rank)[:32]
+            for ds in ("gsm8k","mbpp")]
+    if [len(g) for g in groups]!=[32,32]:raise ValueError("Incomplete open-loop experiment")
+    chosen=[r for pair in zip(*groups,strict=True) for r in pair]
+    random.Random(44806).shuffle(chosen)
+    return chosen
+
+
+def arrivals(rate):
+    if not 0<rate<100:raise ValueError("Invalid service rate")
+    rng=random.Random(89347)
+    gaps=[rng.expovariate(1.) for _ in range(63)]
+    # Condition the 64-request trace on the specified average rate.
+    return [0.,*(np.cumsum(gaps)*63/(sum(gaps)*rate)).tolist()]
+
+
+def summarize(rows):
+    arrivals_=[r["arrival_s"] for r in rows]
+    end=np.array([r["return_s"]-r["arrival_s"] for r in rows])
+    server=np.array([r["ttft_s"] for r in rows])
+    jitter=np.array([r["dispatch_s"]-r["arrival_s"] for r in rows])
+    if min(end)<=0 or min(server)<=0 or min(jitter)<-.001 or arrivals_[0]!=0 or arrivals_!=sorted(arrivals_):
+        raise ValueError("Invalid scheduled or observed request times")
+    peak=max(sum(s["dispatch_s"]<=r["dispatch_s"]<s["return_s"] for s in rows) for r in rows)
+    return dict(p50_s=float(np.median(end)),p95_s=float(np.quantile(end,.95)),mean_s=float(end.mean()),
+                server_first_p95_s=float(np.quantile(server,.95)),max_dispatch_lateness_s=float(jitter.max()),
+                p95_dispatch_lateness_s=float(np.quantile(jitter,.95)),peak_outstanding=peak,
+                drain_s=max(r["return_s"] for r in rows),mean_cached_tokens=float(np.mean([r["cached_tokens"] for r in rows])),
+                tokens=sum(r["completion_tokens"] for r in rows))
+
+
+def worker(out,rep,gpu,method,stage,rate):
+    dest=out/stage/method
+    rt,engine,batch=start_engine(method,rep,gpu,dest)
+    cohort=ordered_tasks()[:8] if stage=="guard" else tasks()
+    schedule=[0.]*len(cohort) if stage=="guard" else arrivals(rate)
+    requests=[]
+    for i,task in enumerate(cohort):
+        hist=rt.encode(format_prompt(task),False)
+        cap=(64,48,1,2,32,40,16,24)[i] if stage=="guard" else 1024-len(hist)
+        requests.append((task,fill_request(hist,cap,rt.eos_token_ids),cap))
+    try:
+        warm=[rt.encode(f"Give an example of velocity on train {i}.",False) for i in range(batch)]
+        engine.generate(input_ids=[list(x) for x in warm],sampling_params=[fill_request(x,16,rt.eos_token_ids)["sampling_params"] for x in warm])
+        engine.flush_cache()
+        async def wave():
+            start=perf_counter()
+            async def one(i,entry):
+                task,request,cap=entry
+                await asyncio.sleep(max(0,start+schedule[i]-perf_counter()))
+                rid=uuid4().hex
+                sent=perf_counter()-start
+                raw=await engine.async_generate(**request,rid=rid)
+                returned=perf_counter()-start
+                r=parse_fill(raw,rt.eos_token_ids)
+                ids=list(r.tokens)
+                if (r.request_id!=rid or r.cached_tokens is None or r.first_token_s is None or not 0<len(ids)<=cap
+                    or set(ids[:-1]) & rt.eos_token_ids or len(ids)<cap and ids[-1] not in rt.eos_token_ids):
+                    raise ValueError("Missing native response, cache telemetry or valid stopping")
+                return dict(prompt_id=task["prompt_id"],dataset=task["dataset"],request_ids=[rid],status="ok",
+                    backend={"synthetic":False},arrival_s=schedule[i],dispatch_s=sent,return_s=returned,latency_s=returned-sent,
+                    ttft_s=r.first_token_s,cached_tokens=r.cached_tokens,rounds=r.rounds,generation_budget=cap,
+                    completion_tokens=len(ids),token_ids=ids)
+            return await asyncio.gather(*(one(i,entry) for i,entry in enumerate(requests)))
+        with monitor_gpu(dest/"gpu.csv"):
+            rows=engine.loop.run_until_complete(wave())
+        for row,task in zip(rows,cohort,strict=True):
+            row["completion"]=rt.decode(row["token_ids"])
+            row["correct"]=grade(task,row["completion"])
+        check_records(rows,[t["prompt_id"] for t in cohort])
+        if sum(r["rounds"] for r in rows)==0:raise ValueError("No native speculative verification")
+        if stage=="guard" and summarize(rows)["peak_outstanding"]<batch:raise ValueError("Concurrency smoke was serial")
+        write_jsonl(dest/"records.jsonl",rows)
+    finally:
+        engine.shutdown()
+        rt.close()
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out",required=True,type=Path)
+    p.add_argument("--replica",required=True,type=Path)
+    p.add_argument("--backlog",required=True,type=Path)
+    p.add_argument("--worker",nargs=2)
+    p.add_argument("--rate",type=float,default=1.)
+    p.add_argument("--grade",type=Path)
+    a=p.parse_args()
+    out,rep=a.out.resolve(),a.replica.resolve()
+    if a.grade:
+        from tools.engaging_grade import publish_grades
+        timed=json.loads((out/"results.json").read_text())
+        files={s+"-"+m:out/s/m/"records.jsonl" for s,table in timed.items() for m in table}
+        scores=lambda tab:{k:{d:sum(r["correct"] for r in rs if r["dataset"]==d) for d in ("gsm8k","mbpp")} for k,rs in tab.items()}
+        publish_grades(a.grade.resolve(strict=True),out,"confirmation",files,scores,task_ids=[r["prompt_id"] for r in tasks()])
+        return
+    if a.worker:
+        proof=json.loads((out/"gpu-smoke-passed.json").read_text())["identity"]
+        if proof["job"]!=os.environ["SLURM_JOB_ID"]:raise ValueError("Wrong native allocation")
+        os.environ["TINYML_GPU_UUID"]=proof["uuid"]
+        worker(out,rep,proof["gpu"],*a.worker,a.rate)
+        return
+    past=json.loads(a.backlog.read_text())
+    b=select(past)
+    if b is None:raise ValueError("Previous waiting backlog did not pass the rule")
+    out.mkdir(parents=True)
+    invoke(["tools.engaging_bench","smoke","--out",str(out),"--replica",str(rep)],out/"gate.log")
+    proof=json.loads((out/"gpu-smoke-passed.json").read_text())["identity"]
+    if proof!=identity(rep) or proof["gpu"]!="NVIDIA RTX A6000":raise ValueError("Wrong source hardware")
+    capacity=64/sum(past[o]["w8-hier"]["seconds"] for o in ("forward","reverse"))
+    methods=("w8-early-hier",f"w8-direct-{b}","w8-direct-1")
+    write_json(out/"design.json",dict(batch=b,calibration_capacity=capacity,source_sha256=digest(a.backlog),
+        ids=[p["prompt_id"] for p in tasks()],loads=LOADS,script_sha256=digest(Path(__file__))))
+    def measure(m,stage,rate):
+        dest=out/stage/m
+        dest.mkdir(parents=True)
+        invoke(["tools.engaging.arrival_load","--out",str(out),"--replica",str(rep),"--backlog",str(a.backlog),
+                "--worker",m,stage,"--rate",str(rate)],dest/"run.log")
+        log=(dest/"run.log").read_text()
+        w8="tinyml draft W8 ready" in log and any(m in log for m in ("tinyml draft W8 graph sampler installed","tinyml draft W8 eager sampler used"))
+        if w8!=m.startswith("w8-direct") or ("(mode=hier)" in log)!=m.endswith("-hier"):
+            raise ValueError("Wrong learned draft head or hierarchy activation")
+        return read_jsonl(dest/"records.jsonl")
+    guard={m:measure(m,"guard",1.) for m in methods}
+    study,trial=configuration("bf16","smoke",rep,proof["gpu"],out)
+    rt=sglang_runtime(trial.experiment,study)
+    try:
+        checks=oracle_check(guard,rt,{r["prompt_id"]:r for r in ordered_tasks()},policy_deltas={m:0 for m in methods})
+    finally:rt.close()
+    write_json(out/"arrival-smoke.json",checks)
+    timed={}
+    for order,method_order,load_order in (("forward",methods,LOADS),("reverse",methods[::-1],LOADS[::-1])):
+        for load in load_order:
+            stage=f"{order}-{load}"
+            timed[stage]={m:summarize(measure(m,stage,capacity*load)) for m in method_order}
+    write_json(out/"results.json",timed)
+
+if __name__=="__main__":
+    main()

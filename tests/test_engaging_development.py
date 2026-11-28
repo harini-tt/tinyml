@@ -322,3 +322,16 @@ def test_backlog_promotion_requires_both_orders_and_first_qualifying_batch():
     reverse = {**rows, "w8-direct-2": {"seconds": 11.5}}
     assert smallest_w8_batch({"forward": rows, "reverse": reverse}) == 4
     assert smallest_w8_batch({"forward": rows, "reverse": {k: {"seconds": 12} for k in rows}}) is None
+
+
+def test_open_loop_arrival_lock_and_qualification():
+    from tools.engaging import arrival_load as load
+    from tools.engaging.backlog import ordered_tasks
+    a,b=load.arrivals(1),load.arrivals(2)
+    assert len(a)==64 and a==sorted(a) and all(abs(x/2-y)<1e-10 for x,y in zip(a,b,strict=True))
+    assert abs(a[-1]-63)<1e-9 and a[0]==0
+    cohort=load.tasks()
+    assert sum(r["dataset"]=="gsm8k" for r in cohort)==32 and len({r["prompt_id"] for r in cohort})==64
+    assert not {r["prompt_id"] for r in cohort}&{r["prompt_id"] for r in ordered_tasks(True)}
+    frame={"w8-hier":{"seconds":20},**{f"dflash-{b}":{"seconds":15} for b in (2,4,8)}}
+    assert load.select({"forward":frame,"reverse":{**frame,"dflash-2":{"seconds":19}}})==4

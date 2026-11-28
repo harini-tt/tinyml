@@ -40,7 +40,7 @@ def ordered_tasks(held_out=False):
     return [v for pair in zip(by["gsm8k"], by["humaneval"], strict=True) for v in pair]
 
 
-def execute_case(case, stage, replica, gpu, dest):
+def start_engine(case, replica, gpu, dest):
     import sglang
     from sglang.srt.server_args import prepare_server_args
 
@@ -71,6 +71,11 @@ def execute_case(case, stage, replica, gpu, dest):
             context=effective.context_length, mode=os.environ["TINYML_HIER_MODE"],
             policy={k:os.environ.get(k) for k in POLICIES["cumulative-risk"]}))
     engine = sglang.Engine(server_args=effective)
+    return rt, engine, batch
+
+
+def execute_case(case, stage, replica, gpu, dest):
+    rt, engine, batch = start_engine(case, replica, gpu, dest)
     eos = rt.eos_token_ids
     tasks = ordered_tasks(stage.startswith("confirm-"))
     if stage == "guard":
