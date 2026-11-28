@@ -335,3 +335,28 @@ def test_open_loop_arrival_lock_and_qualification():
     assert not {r["prompt_id"] for r in cohort}&{r["prompt_id"] for r in ordered_tasks(True)}
     frame={"w8-hier":{"seconds":20},**{f"dflash-{b}":{"seconds":15} for b in (2,4,8)}}
     assert load.select({"forward":frame,"reverse":{**frame,"dflash-2":{"seconds":19}}})==4
+
+
+
+def test_body_precision_transfer_matches_its_gate_and_cohort(monkeypatch):
+    from tools.engaging import body_transfer
+
+    def manifest(phase):
+        if phase == "confirmation":
+            return [{"prompt_id": "previous"}]
+        return [{"prompt_id": f"{d}/{i}", "dataset": d} for d in ("gsm8k", "mbpp") for i in range(80)]
+
+    monkeypatch.setattr(body_transfer, "panel", manifest)
+    rows = body_transfer.cohort()
+    assert [r["dataset"] for r in rows] == ["gsm8k", "mbpp"] * 64
+    assert len({r["prompt_id"] for r in rows}) == 128
+    monkeypatch.setattr(body_transfer, "panel", lambda phase: list(reversed(manifest(phase))))
+    assert body_transfer.cohort() == rows
+
+    gate = lambda r: {"all": {"completion_time_speedup": {"estimate": r}}}
+    pairs = {"hier-exact-matched_vs_dflash-default": gate(1.10),
+             "hier-relaxed-matched_vs_dflash-relaxed-default": gate(1.11)}
+    scheduler = {"development": {"chosen": "default"}, "heldout": {"pairs": pairs}}
+    assert body_transfer.qualifies(scheduler)
+    pairs["hier-exact-matched_vs_dflash-default"] = gate(1.099)
+    assert not body_transfer.qualifies(scheduler)
