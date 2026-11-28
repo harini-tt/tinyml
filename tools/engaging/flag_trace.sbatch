@@ -4,7 +4,7 @@
 #SBATCH -t 00:40:00
 set -euo pipefail
 state=$1
-cd "$state/repo"
+cd "${TINYML_AUDIT_REPO:-$state/repo}"
 shopt -s nullglob
 donefiles=("$state"/fidelity/"$2"/attempt-*/adjudication.json)
 test "${#donefiles[@]}" -eq 1
@@ -14,4 +14,4 @@ export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1 APPTAINERE
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?}" APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID"
 export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
-apptainer exec --cleanenv --nv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.flag_trace --adjudication "${donefiles[0]}" --prior "$3" --panel "$4" --replica "$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt" --out "$state/runs/$SLURM_JOB_ID/flag-trace-${SLURM_RESTART_COUNT:-0}"
+apptainer exec --cleanenv --nv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.flag_trace --adjudication "${donefiles[0]}" --prior "$3" --panel "$4" --replica "${5:-$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt}" --out "$state/runs/$SLURM_JOB_ID/flag-trace-${SLURM_RESTART_COUNT:-0}"

@@ -78,7 +78,7 @@ def main():
     p.add_argument("--prior", type=Path, required=True)
     p.add_argument("--adjudication", type=Path, required=True)
     p.add_argument("--replica", type=Path, required=True)
-    p.add_argument("--panel", choices=("evaluation", "confirmation"), required=True)
+    p.add_argument("--panel", choices=("evaluation", "confirmation", "extension"), required=True)
     p.add_argument("--method", choices=("hier-exact", "hier-relaxed"))
     args = p.parse_args()
     out = args.out.resolve()
@@ -90,8 +90,10 @@ def main():
     if args.method:
         method = args.method
         wanted = {e["prompt_id"] for e in events[method]}
-        study, trial = configuration(method, args.panel, args.replica, doc["device"], out)
-        prompts = flagged_prompts(study, panel(args.panel), wanted)
+        phase = "confirmation" if args.panel == "extension" else args.panel
+        study, trial = configuration(method, phase, args.replica, doc["device"], out)
+        raw = panel(args.panel)
+        prompts = flagged_prompts(study, raw, {p["prompt_id"] for p in raw} if args.panel == "extension" else wanted)
         study["sglang"]["extra_env"].update(
             TINYML_HIER_TRACE=str(out / method / "cycles.jsonl"), TINYML_HIER_MARGIN="0"
         )
@@ -152,7 +154,10 @@ def main():
         original = {r["prompt_id"]: r["token_ids"] for r in read_jsonl(orig_file)}
         traced = read_jsonl(dest / "method/records.jsonl")
         wanted = {e["prompt_id"] for e in positions}
-        check_records(traced, [p["prompt_id"] for p in panel(args.panel) if p["prompt_id"] in wanted])
+        ids = [p["prompt_id"] for p in panel(args.panel) if args.panel == "extension" or p["prompt_id"] in wanted]
+        check_records(traced, ids)
+        if [r["prompt_id"] for r in traced] != ids:
+            raise ValueError("Tracing changed the original input order")
         trace = read_jsonl(dest / "cycles.jsonl")
         proof = check_trace(traced, trace, METHODS[method][3])
         by_req = defaultdict(list)
@@ -163,7 +168,8 @@ def main():
         for e in positions:
             r = by_id[e["prompt_id"]]
             diagnoses.append(locate(r, by_req[r["request_ids"][0]], e, original[r["prompt_id"]]))
-        results[method] = dict(proof=proof, cases=diagnoses, trace_sha256=digest(dest / "cycles.jsonl"))
+        results[method] = dict(proof=proof, cases=diagnoses, trace_sha256=digest(dest / "cycles.jsonl"),
+                               prompts=len(traced), identical_full_sequences=sum(r["token_ids"] == original[r["prompt_id"]] for r in traced))
     write_json(
         out / "flag-decisions.json",
         dict(

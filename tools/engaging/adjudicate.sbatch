@@ -4,7 +4,7 @@
 #SBATCH -t 00:40:00
 set -euo pipefail
 state=$1
-cd "$state/repo"
+cd "${TINYML_AUDIT_REPO:-$state/repo}"
 out="$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}"
 export HF_HOME="$state/hf" HF_HUB_OFFLINE=1
 "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.adjudicate hf --run "$2" --panel "$3" --fidelity "$4" --out "$out"

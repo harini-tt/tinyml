@@ -209,7 +209,7 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--fidelity", type=Path)
     p.add_argument("--run", type=Path)
-    p.add_argument("--panel", choices=("evaluation", "confirmation"))
+    p.add_argument("--panel", choices=("evaluation", "confirmation", "extension"))
     args = p.parse_args()
     (hf if args.mode == "hf" else native)(args)
 
