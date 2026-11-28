@@ -57,9 +57,9 @@ def prefixes(rt, task):
     return result
 
 
-def scenario(method, rep, gpu, dest):
+def scenario(method, rep, gpu, dest, max_cap=CAP):
     study, trial = configuration(method, "smoke-fast", rep, gpu, dest)
-    study.update(max_seq_len=4608, max_new_tokens=CAP)
+    study.update(max_seq_len=max(4608, 4096 + max_cap), max_new_tokens=max_cap)
     for flags in study["sglang"]["extra_args"].values():
         if "--context-length" in flags:
             i = flags.index("--context-length")
@@ -67,7 +67,7 @@ def scenario(method, rep, gpu, dest):
     return SGLangRuntime(trial.experiment, study)
 
 
-def server(rt, role):
+def server(rt, role, max_cap=CAP):
     import sglang
     from sglang.srt.server_args import prepare_server_args
 
@@ -75,7 +75,7 @@ def server(rt, role):
     argv = launch.argv(spec)
     if (
         argv.count("--context-length") != 1
-        or int(argv[argv.index("--context-length") + 1]) < 4096 + CAP + 64
+        or int(argv[argv.index("--context-length") + 1]) < 4096 + max_cap + 64
     ):
         raise ValueError("Insufficient or ambiguous server context")
     os.environ.update(launch.environment(spec))
@@ -100,19 +100,20 @@ def sample(case, stage, args):
         raise ValueError("Wrong GPU allocation")
     if stage != "guard" and not (args.out / "long-smoke.json").is_file():
         raise ValueError("Missing long-prompt guard")
-    rt = scenario(case, args.replica, proof["gpu"], out)
+    rt = scenario(case, args.replica, proof["gpu"], out, max(args.caps))
     plan = []
     for p in tasks(stage == "guard"):
         for length, hist in prefixes(rt, p).items():
             for cache in CACHE:
-                plan.append((p, length, hist, cache))
+                for cap in ((8,) if stage == "guard" else args.caps):
+                    plan.append((p, length, hist, cache, cap))
     random.Random("engaging-context-order/" + stage).shuffle(plan)
-    eng = server(rt, "inner" if case == "hier-exact" else "target_drafted")
+    eng = server(rt, "inner" if case == "hier-exact" else "target_drafted", max(args.caps))
     rows = []
     try:
         warm = tuple(rt.encode("Write a short explanation of dew on grass.", False))
         eng.generate(**fill_request(warm, 32, rt.eos_token_ids))
-        for p, length, hist, cache in plan:
+        for p, length, hist, cache, cap in plan:
             eng.flush_cache()
             shared = 0
             if cache == "primed":
@@ -125,7 +126,6 @@ def sample(case, stage, args):
                 if sibling_tail[0] == hist[shared]:
                     raise ValueError("Priming request extended the shared prefix")
                 eng.generate(**fill_request(hist[:shared] + tuple(sibling_tail), 1, rt.eos_token_ids))
-            cap = 8 if stage == "guard" else CAP
             req = fill_request(hist, cap, rt.eos_token_ids)
             start = perf_counter()
             response = eng.generate(**req)
@@ -172,9 +172,9 @@ def sample(case, stage, args):
 
 def guard(args):
     proof = json.loads((args.out / "gpu-smoke-passed.json").read_text())["identity"]
-    rt = scenario("bf16", args.replica, proof["gpu"], args.out)
+    rt = scenario("bf16", args.replica, proof["gpu"], args.out, max(args.caps))
     lookup = {(p["prompt_id"], k): v for p in tasks(True) for k, v in prefixes(rt, p).items()}
-    eng = server(rt, "target")
+    eng = server(rt, "target", max(args.caps))
     results = []
     try:
         for m in METHODS:
@@ -220,13 +220,13 @@ def guard(args):
     )
 
 
-def summarize(folder):
+def summarize(folder, cap=CAP):
     tables = {m: read_jsonl(folder / m / "records.jsonl") for m in METHODS}
     result = {}
     for length in LENGTHS:
         for cache in CACHE:
             groups = [
-                [r for r in tables[m] if r["length"] == length and r["cache"] == cache] for m in METHODS
+                [r for r in tables[m] if r["length"] == length and r["cache"] == cache and r["generation_budget"] == cap] for m in METHODS
             ]
             ids = [{r["prompt_id"]: r["input_sha256"] for r in rows} for rows in groups]
             if ids[0] != ids[1] or len(ids[0]) != 32 or any(len(g) != 32 for g in groups):
@@ -255,7 +255,10 @@ def main():
     p.add_argument("--replica", type=Path, required=True)
     p.add_argument("--worker", nargs=2)
     p.add_argument("--verify", action="store_true")
+    p.add_argument("--caps", type=int, nargs="+", choices=(96, 512), default=[CAP])
     args = p.parse_args()
+    if len(args.caps) != len(set(args.caps)):
+        p.error("Duplicate output cap")
     if args.worker:
         sample(*args.worker, args)
         return
@@ -271,13 +274,13 @@ def main():
     proof = json.loads((out / "gpu-smoke-passed.json").read_text())["identity"]
     if identity(args.replica) != proof:
         raise ValueError("Changed allocation")
-    out_args = ["tools.engaging.context_sweep", "--out", str(out), "--replica", str(args.replica)]
+    out_args = ["tools.engaging.context_sweep", "--out", str(out), "--replica", str(args.replica), "--caps", *(str(c) for c in args.caps)]
     write_json(
         out / "design.json",
         dict(
             lengths=["native", 1024, 4096],
             cached_prefix_fraction=0.75,
-            cap=CAP,
+            caps=args.caps,
             calibration=digest(MAN / "calibration.jsonl"),
             script_sha256=digest(Path(__file__)),
             measurement="batch one; cold cache or separate untimed sibling request with 75% shared IDs; mean wall completion and mean server TTFT",
@@ -299,8 +302,12 @@ def main():
         if stage == "guard":
             invoke([*out_args, "--verify"], out / "guard-oracle.log")
         else:
-            runs[stage] = summarize(out / stage)
-    write_json(out / "context-results.json", runs)
+            if args.caps == [CAP]:
+                runs[stage] = summarize(out / stage, CAP)
+            else:
+                runs[stage] = {str(cap): summarize(out / stage, cap) for cap in args.caps}
+    filename = "context-results.json" if args.caps == [CAP] else "context-cap-results.json"
+    write_json(out / filename, runs)
 
 
 if __name__ == "__main__":

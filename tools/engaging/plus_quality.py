@@ -153,6 +153,11 @@ def main():
         metavar=("NAME", "PHASE", "DIR"),
         required=True,
     )
+    parser.add_argument(
+        "--variable-methods",
+        action="store_true",
+        help="Read comparisons and timed method names from the study's paired.json",
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True)
     wheel = args.assets / WHEEL
@@ -234,8 +239,25 @@ def main():
                     raise ValueError(f"Missing original grades for {name}")
                 scores = {}
                 proof = {}
-                for method in METHODS:
-                    raw = path / method / "records.jsonl"
+                contrasts_to_score = [
+                    ("hier-exact", "bf16"),
+                    ("hier-relaxed", "bf16"),
+                    ("hier-exact", "dflash"),
+                    ("hier-relaxed", "dflash-relaxed"),
+                ]
+                method_names = list(METHODS)
+                if args.variable_methods:
+                    timed = json.loads((path / "paired.json").read_text())
+                    contrasts_to_score = [name.split("_vs_") for name in timed]
+                    method_names = sorted(
+                        {m for pair in contrasts_to_score for m in pair}
+                    )
+                for method in method_names:
+                    raw = (
+                        path / phase / method / "method"
+                        if args.variable_methods
+                        else path / method
+                    ) / "records.jsonl"
                     graded = path / "graded" / (method + ".jsonl")
                     before = read_jsonl(raw)
                     original_grades = read_jsonl(graded)
@@ -299,12 +321,7 @@ def main():
                 }
                 contrasts = {
                     f"{m}_vs_{ref}": comparison(scores[ref], scores[m])["all"]
-                    for ref, m in (
-                        ("bf16", "hier-exact"),
-                        ("bf16", "hier-relaxed"),
-                        ("dflash", "hier-exact"),
-                        ("dflash-relaxed", "hier-relaxed"),
-                    )
+                    for m, ref in contrasts_to_score
                 }
                 item_rows = {
                     k: [
