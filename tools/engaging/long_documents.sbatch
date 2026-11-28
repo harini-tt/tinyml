@@ -12,6 +12,14 @@ if [[ "$2" == score ]];then
  test "${#complete[@]}" -eq 1
  exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.long_documents score --assets "$assets" --out "$(dirname "${complete[0]}")"
 fi
+prefix=documents
+extra=()
+if [[ "$2" == horizon ]]; then
+  donefiles=("$state/runs/30811776"/documents-*/long-document-results.json)
+  test "${#donefiles[@]}" -eq 1
+  prefix=document-horizon
+  extra+=(--horizon-source "${donefiles[0]}")
+fi
 pilot=("$state/runs/$3"/shared-prefill-*/prefill-results.json)
 test "${#pilot[@]}" -eq 1
 module load apptainer/1.4.2
@@ -19,4 +27,4 @@ export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1 APPTAINERE
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?}" APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID" APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
-exec apptainer exec --cleanenv --nv -B "$state" "$state/images/serve.sif" python -m tools.engaging.long_documents panel --replica "$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt" --out "$state/runs/$SLURM_JOB_ID/documents-${SLURM_RESTART_COUNT:-0}" --assets "$assets" --pilot "${pilot[0]}"
+exec apptainer exec --cleanenv --nv -B "$state" "$state/images/serve.sif" python -m tools.engaging.long_documents panel "${extra[@]}" --replica "$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt" --out "$state/runs/$SLURM_JOB_ID/$prefix-${SLURM_RESTART_COUNT:-0}" --assets "$assets" --pilot "${pilot[0]}"

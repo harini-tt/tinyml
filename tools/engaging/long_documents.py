@@ -107,6 +107,47 @@ def subset_guard(rows):
     ]
 
 
+def horizon_rows(rows):
+    def rank(r):
+        return hashlib.sha256(("tinyml-summary-horizon/" + r["prompt_id"]).encode()).digest()
+    chosen = [r for name in ("gov_report", "multi_news") for r in sorted(
+        (r for r in rows if r["dataset"] == name), key=rank)[:8]]
+    if len(chosen) != 16:
+        raise ValueError("The diagnostic requires eight documents per workload")
+    return sorted(chosen, key=rank)
+
+
+def document_schedule(rows, stage, horizons):
+    if stage == "guard":
+        return [(r, 8) for r in subset_guard(rows)]
+    plan = [(r, k) for r in rows for k in ((96, CAP) if horizons else (CAP,))]
+    if horizons:
+        plan.sort(key=lambda v: hashlib.sha256(
+            f"tinyml-document-cap-order/{v[0]['prompt_id']}/{v[1]}".encode()).digest())
+    return list(reversed(plan)) if stage == "reverse" else plan
+
+
+def horizon_results(folder):
+    table = {}
+    for order in ("forward", "reverse"):
+        arms = {}
+        for method in ("direct", "seeded"):
+            rows = read_jsonl(folder / order / method / "records.jsonl")
+            arms[method] = {k: [r for r in rows if r["generation_budget"] == k] for k in (96,CAP)}
+            if any(len(group) != 16 or len({r["prompt_id"] for r in group}) != 16 for group in arms[method].values()):
+                raise ValueError("Incomplete horizon comparison")
+        entry = {}
+        for cap in (96, CAP):
+            a, b = [arms[m][cap] for m in ("direct", "seeded")]
+            entry[str(cap)] = comparison(a, b)
+        prefix = {}
+        for method, by in arms.items():
+            keep = {r["prompt_id"]: r for r in by[CAP]}
+            prefix[method] = sum(r["token_ids"] == keep[r["prompt_id"]]["token_ids"][:96] for r in by[96])
+        table[order] = dict(paired=entry, identical_full_prefix=prefix)
+    return table
+
+
 def measure(args, rows, condition, stage):
     arm = "seeded" if condition == "seeded" else "ordinary"
     method = "dflash" if condition == "direct" else "hier-exact"
@@ -125,13 +166,8 @@ def measure(args, rows, condition, stage):
     try:
         warm = tuple(rt.encode("Explain why a glass fogs up.", False))
         eng.generate(**fill_request(warm, 32, rt.eos_token_ids))
-        for r in (
-            subset_guard(rows)
-            if stage == "guard"
-            else (list(reversed(rows)) if stage == "reverse" else rows)
-        ):
+        for r, cap in document_schedule(rows, stage, bool(args.horizon_source)):
             ids = tuple(r["token_ids"])
-            cap = 8 if stage == "guard" else CAP
             eng.flush_cache()
             req = fill_request(ids, cap, rt.eos_token_ids)
             start = perf_counter()
@@ -335,6 +371,7 @@ def analyze(args, rows):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--horizon-source", type=Path)
     p.add_argument("action", choices=("freeze", "panel", "score"))
     for k in ("assets", "out", "tokenizer", "pilot", "replica"):
         p.add_argument("--" + k, type=Path, required=k in ("assets", "out"))
@@ -354,6 +391,13 @@ def main():
         for r in rows
     ):
         raise ValueError("Document lock failed")
+    if args.horizon_source:
+        source = json.loads(args.horizon_source.read_text())
+        if (source["manifest"] != lock["sha256"] or not all(
+                source["paired"][o]["seeded_vs_direct"]["all"]["completion_time_speedup"]["estimate"] < .95
+                for o in ("forward","reverse"))):
+            raise ValueError("The full long-document experiment did not trigger the horizon diagnostic")
+        rows = horizon_rows(rows)
     if args.action == "score":
         analyze(args, rows)
         return
@@ -391,12 +435,15 @@ def main():
         str(args.replica),
         "--pilot",
         str(args.pilot),
+        *(["--horizon-source", str(args.horizon_source)] if args.horizon_source else []),
     ]
     write_json(
         args.out / "design.json",
         dict(
             arms=arms,
             pilot_sha256=digest(args.pilot),
+            horizon_source=digest(args.horizon_source) if args.horizon_source else None,
+            horizon_ids=[r["prompt_id"] for r in rows] if args.horizon_source else None,
             lock=lock,
             script_sha256=digest(Path(__file__)),
         ),
@@ -420,7 +467,7 @@ def main():
             "identity"
         ] != identity(args.replica):
             raise ValueError("Smoke and document GPU differ")
-    order = ["direct", *arms]
+    order = ["direct", "seeded"] if args.horizon_source else ["direct", *arms]
     for stage in ("guard", "forward", "reverse"):
         for c in reversed(order) if stage == "reverse" else order:
             d = args.out / stage / c
@@ -432,6 +479,8 @@ def main():
         if stage == "guard":
             invoke([*base, "--oracle", "guard"], args.out / "document-guard.log")
     invoke([*base, "--oracle", "forward", "reverse"], args.out / "native-replay.log")
+    if args.horizon_source:
+        write_json(args.out / "horizon-results.json", horizon_results(args.out))
     write_json(
         args.out / "timing-ready.json",
         dict(
