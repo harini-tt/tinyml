@@ -40,19 +40,26 @@ def ordered_tasks(held_out=False):
     return [v for pair in zip(by["gsm8k"], by["humaneval"], strict=True) for v in pair]
 
 
-def start_engine(case, replica, gpu, dest):
+def start_engine(case, replica, gpu, dest, *, hier_concurrency=1, fixed_rounds=None, lane_trace=None):
     import sglang
     from sglang.srt.server_args import prepare_server_args
 
     is_w8_direct = case.startswith("w8-direct-")
     method = "hier-exact" if case.endswith("-hier") else "dflash"
-    batch = int(case.rsplit("-", 1)[1]) if method == "dflash" else 1
+    batch = int(case.rsplit("-", 1)[1]) if method == "dflash" else hier_concurrency
     study, trial = configuration(method, "smoke-fast", replica, gpu, dest)
     if is_w8_direct:
         study["sglang"]["extra_env"]["TINYML_HIER_MODE"] = "draft-w8"
     if case == "w8-early-hier":
         from tools.engaging_pilot import POLICIES
         study["sglang"]["extra_env"].update(POLICIES["cumulative-risk"])
+    if fixed_rounds is not None:
+        if method != "hier-exact" or case == "w8-early-hier":
+            raise ValueError("Fixed batched rounds require the fixed exact hierarchy")
+        env = study["sglang"]["extra_env"]
+        env["TINYML_BATCHED_HIER_ROUNDS"] = str(fixed_rounds)
+        if lane_trace is not None:
+            env["TINYML_HIER_TRACE"] = str(lane_trace)
     rt = SGLangRuntime(trial.experiment, study)
     spec = rt._server_spec("target_drafted" if method == "dflash" else "inner", 16)
     argv = launch.argv(spec)
@@ -74,8 +81,9 @@ def start_engine(case, replica, gpu, dest):
     return rt, engine, batch
 
 
-def execute_case(case, stage, replica, gpu, dest):
-    rt, engine, batch = start_engine(case, replica, gpu, dest)
+def execute_case(case, stage, replica, gpu, dest, *, hier_concurrency=1, fixed_rounds=None, lane_trace=None):
+    rt, engine, batch = start_engine(case, replica, gpu, dest, hier_concurrency=hier_concurrency,
+                                     fixed_rounds=fixed_rounds, lane_trace=lane_trace)
     eos = rt.eos_token_ids
     tasks = ordered_tasks(stage.startswith("confirm-"))
     if stage == "guard":

@@ -820,6 +820,8 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def __init__(self, *args, **kwargs):
             self._hier_verifier = None
+            self._fixed_hier_rounds = int(os.environ.get("TINYML_BATCHED_HIER_ROUNDS", "0"))
+            self._seen_hier_batches = set()
             self._shared_prefill = _flag(os.environ.get("TINYML_HIER_SHARED_PREFILL", "0"), default=False)
             self._relaxed_stop_sets = ()
             self._relaxed_stop_key = self._relaxed_stop_tensor = None
@@ -952,6 +954,16 @@ def build_worker_class(base: type, mode: str) -> type:
                 result.next_token_ids = first
                 result.next_draft_input.bonus_tokens = first
                 return result
+            if self._fixed_hier_rounds:
+                from .batched import fixed_round_step
+
+                publish = args[0] if args else kwargs.get("on_publish")
+                # Inner advances are private. Publish only the verified lanes.
+                tail = args[1:] if args else ()
+                opts = {k:v for k,v in kwargs.items() if k != "on_publish"}
+                native = super().forward_batch_generation
+                return fixed_round_step(self, batch, lambda b: native(b, None, *tail, **opts),
+                                        self._fixed_hier_rounds, publish)
             return self._hier_cycle(batch, args, kwargs)
 
         def _hier_cycle(self, batch, args, kwargs):
