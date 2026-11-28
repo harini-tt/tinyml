@@ -20,6 +20,8 @@ TEMPLATES = "56d22ad4f382169c2b8a11ff4c982a4a1bea096c8152b0f0b85b64686b157c30"
 TOK = "b968826d9c46dd6066d109eabc6255188de91218"
 WHEEL = "rouge-1.0.1-py3-none-any.whl"
 WHEEL_HASH = "28d118536e8c774dc47d1d15ec266479b4dd0914c4672ce117d4002789bdc644"
+SIX_WHEEL = "six-1.17.0-py2.py3-none-any.whl"
+SIX_HASH = "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
 CAP = 512
 
 
@@ -232,7 +234,10 @@ def analyze(args, rows):
     wheel = args.assets / WHEEL
     if digest(wheel) != WHEEL_HASH:
         raise ValueError("Unexpected ROUGE implementation")
-    sys.path.insert(0, str(wheel))
+    six_wheel = args.assets / SIX_WHEEL
+    if digest(six_wheel) != SIX_HASH:
+        raise ValueError("Unexpected ROUGE dependency")
+    sys.path[:0] = [str(wheel), str(six_wheel)]
     from rouge import Rouge
 
     rouge = Rouge()
@@ -323,6 +328,7 @@ def analyze(args, rows):
             paired=timed,
             manifest=digest(args.assets / "long-documents.jsonl"),
             rouge_wheel=WHEEL_HASH,
+            six_wheel=SIX_HASH,
         ),
     )
 

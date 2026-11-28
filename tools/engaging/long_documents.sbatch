@@ -4,7 +4,7 @@
 #SBATCH -t 02:05:00
 set -euo pipefail
 state=$1
-cd "$state/prefill-repo"
+cd "${TINYML_DOCUMENT_REPO:-$state/prefill-repo}"
 shopt -s nullglob
 assets="$state/long-document-assets"
 if [[ "$2" == score ]];then
