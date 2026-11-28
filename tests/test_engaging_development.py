@@ -360,3 +360,19 @@ def test_body_precision_transfer_matches_its_gate_and_cohort(monkeypatch):
     assert body_transfer.qualifies(scheduler)
     pairs["hier-exact-matched_vs_dflash-default"] = gate(1.099)
     assert not body_transfer.qualifies(scheduler)
+
+
+def test_cache_primer_sets_exact_common_prefix_and_matched_control():
+    from tools.engaging.cache_lineage import priming_tokens, select_controls, treatments
+
+    prefix = (3, 17, 42, 44, 42, 6)
+    for hit in (2, 3, 4):
+        short = priming_tokens(prefix, hit, 32)
+        long = priming_tokens(prefix, hit, 512)
+        assert short == long[:len(short)]
+        assert short[:hit] == prefix[:hit] and short[hit] != prefix[hit]
+        assert len(short) == hit + 32 and len(long) == hit + 512
+    assert treatments([3, 3]) == [(0,0), (3,32), (3,512)]
+    rows = [dict(prompt_id=pid, dataset=d, prompt_tokens=n) for pid,d,n in (
+        ("a","math",12),("b","math",15),("c","math",14),("d","math",12),("e","code",12))]
+    assert select_controls(["b","a"], rows) == {"a":"d","b":"c"}
