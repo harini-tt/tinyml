@@ -96,6 +96,11 @@ def configuration(name, stage, replica, gpu, destination):
         for role in ("target", "target_drafted", "inner", "replica"):
             options["extra_args"].setdefault(role, []).extend([
                 "--disable-radix-cache", "--attention-backend", "flashinfer", "--enable-deterministic-inference"])
+    if os.environ.get("TINYML_BENCH_B200_ACTIVATIONS") == "1" and replica is not None:
+        if os.environ.get("TINYML_BENCH_B200_CUTEDSL") != "1" or gpu != "NVIDIA B200":
+            raise ValueError("FP4 activation comparison requires native B200")
+        scheme = json.loads((Path(replica) / "sglang_engine_prepare.json").read_text())["plan"]["scheme"]
+        options["nvfp4_activations"] = {"NVFP4": "fp4", "NVFP4A16": "bf16"}[scheme]
     options.setdefault("checkpoints", {})[f"{MODEL}/replica/nvfp4"] = str(replica)
     env = {"TINYML_HIER_MODE": mode, "TINYML_HIER_TARGET": spec["target"],
            "TINYML_HIER_TARGET_REVISION": spec["revision"], "TINYML_HIER_BUFFER": str(width),
@@ -263,7 +268,10 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
         raise ValueError(f"No checkpoint shards under {replica}")
     prep = replica / "sglang_engine_prepare.json"
     details = json.loads(prep.read_text())
-    if (details["plan"]["algorithm"], details["plan"]["source"], details["plan"]["scheme"]) != ("gptq", TARGET, "NVFP4A16"):
+    permitted_schemes = {"NVFP4A16"}
+    if os.environ.get("TINYML_BENCH_B200_ACTIVATIONS") == "1" and prop["name"] == "NVIDIA B200" and os.environ.get("TINYML_BENCH_B200_CUTEDSL") == "1":
+        permitted_schemes.add("NVFP4")
+    if (details["plan"]["algorithm"], details["plan"]["source"]) != ("gptq", TARGET) or details["plan"]["scheme"] not in permitted_schemes:
         raise ValueError(f"Expected a GPTQ {TARGET} replica")
     trained = details.get("calibration_prompt_ids")
     expected = [r["prompt_id"] for r in read_jsonl(MAN / "quantcal.jsonl")]

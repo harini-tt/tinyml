@@ -108,7 +108,7 @@ def check_packed_weights(directory):
     return dict(packed_tensors=packed, layers=layers, verified_fused_groups=2*layers)
 
 
-def quant_smoke(dest):
+def quant_smoke(dest, nvfp4_activations="bf16"):
     import torch
     from tokenizers import Tokenizer
     from tokenizers.models import WordLevel
@@ -129,7 +129,7 @@ def quant_smoke(dest):
         write_jsonl(tiny_data, [{"prompt_id": f"fixture/{i}", "token_ids":
                                 torch.randint(0, 256, (48,)).tolist()} for i in range(4)])
         test = replica_plan({"target": str(src)}, "tiny", "nvfp4", tmp, calibration=str(tiny_data),
-                            nvfp4_activations="bf16", algorithm="gptq", samples=4, max_seq_length=64)
+                            nvfp4_activations=nvfp4_activations, algorithm="gptq", samples=4, max_seq_length=64)
         Path(test.output).mkdir()
         run_replica(test)
         packed = Path(test.output)
@@ -137,6 +137,9 @@ def quant_smoke(dest):
         if proof["calibration_sequences"] != 4:
             raise RuntimeError("Small GPTQ smoke lost calibration samples")
         proof["serving_layout"] = check_packed_weights(packed)
+        if nvfp4_activations == "fp4":
+            from tools.engaging.blackwell_activations import activation_layout
+            proof["activation_layout"] = activation_layout(packed)
         write_json(dest / "quant-smoke-passed.json", proof)
 
 
