@@ -15,7 +15,7 @@ from sglang_engine.client import fill_request,parse_fill
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.backlog import ordered_tasks,start_engine
 from tools.engaging.variant_oracle import check_variants
-from tools.engaging import request_bursts
+from tools.engaging import lane_arrivals, request_bursts
 from tools.engaging.development import invoke
 from tools.engaging_bench import check_records,configuration,digest,identity,monitor_gpu,panel
 
@@ -65,15 +65,24 @@ def summarize(rows):
 
 def worker(out,rep,gpu,method,stage,rate,services=None):
     dest=out/stage/method
-    rt,engine,batch=start_engine(method,rep,gpu,dest)
-    guarding=stage in ("guard","guard-bursts")
+    two_lane=method=="r3-hier-2"
+    turnover=stage.startswith("guard-turnover")
+    opts={}
+    if two_lane:
+        opts=dict(hier_concurrency=2,fixed_rounds=3,lane_trace=dest/"cycles.jsonl" if stage=="guard-turnover-traced" else None)
+    rt,engine,batch=start_engine("w8-hier" if two_lane else method,rep,gpu,dest,**opts)
+    guarding=stage in ("guard","guard-bursts") or turnover
     burst = services is not None and stage != "guard"
     cohort=ordered_tasks()[:8] if guarding else (request_bursts.paired_tasks() if burst else tasks())
     schedule=[0.]*len(cohort) if guarding or burst else arrivals(rate)
+    if turnover:
+        schedule=[0., .015, .045, .080, .10, .14, .20, .24]
     requests=[]
     for i,task in enumerate(cohort):
         hist=rt.encode(format_prompt(task),False)
         cap=(64,48,1,2,32,40,16,24)[i] if guarding else 1024-len(hist)
+        if turnover:
+            cap=(160,16,32,24,128,32,48,24)[i]
         requests.append((task,fill_request(hist,cap,rt.eos_token_ids),cap))
     try:
         warm=[rt.encode(f"Give an example of velocity on train {i}.",False) for i in range(batch)]
@@ -136,8 +145,10 @@ def main():
     p.add_argument("--grade",type=Path)
     p.add_argument("--burst-source",type=Path)
     p.add_argument("--service-times",type=Path)
+    p.add_argument("--lanes-source",type=Path)
     a=p.parse_args()
     out,rep=a.out.resolve(),a.replica.resolve()
+    if a.lanes_source and a.burst_source:raise ValueError("Select one workload design")
     if bool(a.burst_source) != bool(a.service_times):
         raise ValueError("Both prior arrival trace and task service times are required")
     cohort=request_bursts.paired_tasks() if a.burst_source else tasks()
@@ -167,7 +178,11 @@ def main():
     if proof!=identity(rep) or proof["gpu"]!="NVIDIA RTX A6000":raise ValueError("Wrong source hardware")
     capacity=64/sum(past[o]["w8-hier"]["seconds"] for o in ("forward","reverse"))
     methods=("w8-early-hier",f"w8-direct-{b}","w8-direct-1")
-    write_json(out/"design.json",dict(batch=b,calibration_capacity=capacity,source_sha256=digest(a.backlog),
+    if a.lanes_source:
+        width=lane_arrivals.selected_width(json.loads(a.lanes_source.read_text()))
+        methods=("r3-hier-2","w8-early-hier",f"w8-direct-{width}",f"w8-direct-{b}")
+        if len(set(methods))!=4:raise ValueError("Expected distinct direct concurrency controls")
+    write_json(out/"design.json",dict(batch=b,cases=methods,lanes_sha256=digest(a.lanes_source) if a.lanes_source else None,calibration_capacity=capacity,source_sha256=digest(a.backlog),
         ids=[p["prompt_id"] for p in cohort],loads=request_bursts.GAPS if previous else LOADS,script_sha256=digest(Path(__file__)),
         idle_gate=previous, service_sha256=digest(a.service_times) if previous else None,
         arrival_sha256=digest(a.burst_source/"results.json") if previous else None))
@@ -176,18 +191,27 @@ def main():
         dest.mkdir(parents=True)
         invoke(["tools.engaging.arrival_load","--out",str(out),"--replica",str(rep),"--backlog",str(a.backlog),
                 *(["--burst-source",str(a.burst_source),"--service-times",str(a.service_times)] if previous else []),
+                *(["--lanes-source",str(a.lanes_source)] if a.lanes_source else []),
                 "--worker",m,stage,"--rate",str(rate)],dest/"run.log")
         log=(dest/"run.log").read_text()
         w8="tinyml draft W8 ready" in log and any(m in log for m in ("tinyml draft W8 graph sampler installed","tinyml draft W8 eager sampler used"))
-        if w8!=m.startswith("w8-direct") or ("(mode=hier)" in log)!=m.endswith("-hier"):
+        if m=="r3-hier-2" and stage.startswith("guard") and "tinyml fixed-round BF16 verification active: lanes=2 rounds=3" not in log:
+            raise ValueError("Two-lane hierarchical verification did not activate")
+        if w8!=m.startswith("w8-direct") or ("(mode=hier)" in log)!=(m.endswith("-hier") or m=="r3-hier-2"):
             raise ValueError("Wrong learned draft head or hierarchy activation")
         return read_jsonl(dest/"records.jsonl")
     guard={m:measure(m,"guard",1.) for m in methods}
+    if a.lanes_source:
+        native="r3-hier-2"
+        for stage in ("guard-turnover-traced","guard-turnover"):
+            guard[stage]=measure(native,stage,1.)
+        cycles=read_jsonl(out/"guard-turnover-traced"/native/"cycles.jsonl")
+        write_json(out/"turnover.json",lane_arrivals.check_turnover(guard["guard-turnover-traced"],cycles))
     study,trial=configuration("bf16","smoke",rep,proof["gpu"],out)
     rt=sglang_runtime(trial.experiment,study)
     try:
         checks=check_variants(guard,rt,{r["prompt_id"]:r for r in ordered_tasks()},
-                              {m:("hier-exact" if m.endswith("-hier") else "dflash") for m in methods})
+                              {m:("dflash" if m.startswith("w8-direct") else "hier-exact") for m in guard})
     finally:rt.close()
     write_json(out/"arrival-smoke.json",checks)
     if previous:

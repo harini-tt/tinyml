@@ -10,6 +10,11 @@ study=${5:-arrival}
 extra=()
 case "$study" in
  arrival) ;;
+ lanes-arrival)
+  parent=("$state/runs/30828097"/lanes-*/summary.json)
+  test "${#parent[@]}" -eq 1
+  extra+=(--lanes-source "${parent[0]}")
+  ;;
  burst)
   parent=("$state/runs/30827448"/arrival-*/results.json)
   service=("$state/runs/30808958"/scheduler-*/confirmation/hier-exact-matched-risk/method/records.jsonl)

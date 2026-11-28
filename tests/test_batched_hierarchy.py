@@ -91,3 +91,23 @@ def test_native_unequal_rounds_and_corrected_next_bonus():
     assert result.accept_lens.tolist() == [2, 2]
     assert result.next_draft_input.bonus_tokens.tolist() == [9, 7]
     assert sent == [[9, 13]] and len(calls) == 2
+
+
+def test_asynchronous_replacement_requires_one_request_to_change_partners():
+    from tools.engaging.lane_arrivals import check_turnover
+    import pytest
+
+    rows = [
+        dict(request_ids=[r], generation_budget=len(ids), token_ids=ids)
+        for r,ids in (("a",[8,4,3]),("b",[7,2]),("c",[5,1]))
+    ]
+    def cycle(r, start, left, candidate, correct):
+        return dict(request=r, start=start, batch_size=2, remaining=left,
+                    candidates=[candidate], best=[correct], accepted=int(candidate==correct), emitted=[correct])
+    trace = [cycle("a",10,2,2,4),cycle("b",12,1,2,2),
+             cycle("a",11,1,3,3),cycle("c",14,1,1,1)]
+    assert check_turnover(rows, trace)["requests_with_new_partners"] == 1
+    for cycle_record in trace[2:]:
+        cycle_record["batch_size"] = 1
+    with pytest.raises(ValueError, match="replacement partner"):
+        check_turnover(rows, trace)
