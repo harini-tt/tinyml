@@ -139,3 +139,34 @@ def test_suffix_overlap_aligns_after_correction_and_stops_at_first_difference():
     assert got["events"][0]["prefix_match"] == 2
     assert got["unique_matched_positions"] == 2
     assert got["fraction_of_visible_tokens"] == 2/6
+
+
+def test_flag_attribution_distinguishes_a_correction_from_an_accepted_proposal():
+    from tools.engaging.flag_trace import locate
+    from tools.engaging.adjudicate import bound
+
+    r = dict(prompt_id="task", token_ids=[4, 6, 7])
+    c = dict(committed=2, drafted=3, accepted=1, emitted=[6, 7], rejected_token=9,
+             argmax_matches=[True, False, True], stop_mismatches=[False, True, False],
+             gaps=[0., 0.5, 0.], delta=1.)
+    actual = locate(r, [c], dict(position=2), [4, 6, 7])
+    assert actual["decision"] == "bf16_correction"
+    assert actual["traced_token"] == 7 and actual["proposed_token"] == 9
+    assert bound("hier-relaxed", 7, 9, {9}) == .25
+    assert bound("hier-relaxed", 7, 8, {9}) == 1.25
+    assert not locate(r, [c], dict(position=2), [4, 5, 7])["same_history"]
+
+
+def test_nvfp4_head_packing_preserves_group_scales_and_nibble_order():
+    torch = pytest.importorskip("torch")
+    from tools.engaging.fp4_head import check_rows, pack, reconstruct
+
+    seed = torch.Generator().manual_seed(3023)
+    w = torch.randn(17, 64, generator=seed, dtype=torch.bfloat16)
+    w[0].zero_()
+    packed, scales, divisor = pack(w)
+    assert packed.shape == (17, 32) and scales.shape == (17, 4)
+    ids = torch.arange(len(w))
+    reference = check_rows(w, packed, scales, divisor, ids)
+    assert torch.equal(reconstruct(packed, scales, divisor), reference)
+    assert reference[0].count_nonzero() == 0
