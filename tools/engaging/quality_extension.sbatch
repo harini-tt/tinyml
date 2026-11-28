@@ -4,7 +4,7 @@
 #SBATCH -t 04:00:00
 set -euo pipefail
 state=$1
-cd "$state/quality-repo"
+cd "${TINYML_STUDY_SOURCE:-$state/quality-repo}"
 stage=$2
 module load apptainer/1.4.2
 export HF_HOME="$state/hf" HF_HUB_OFFLINE=1

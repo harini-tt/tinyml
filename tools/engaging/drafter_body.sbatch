@@ -4,7 +4,7 @@
 #SBATCH -t 03:00:00
 set -euo pipefail
 state=$1
-cd "$state/body-repo"
+cd "${TINYML_STUDY_SOURCE:-$state/body-repo}"
 module load apptainer/1.4.2
 shopt -s nullglob
 if [[ "$2" == grade ]]; then

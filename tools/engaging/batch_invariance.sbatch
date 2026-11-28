@@ -4,7 +4,7 @@
 #SBATCH -t 04:00:00
 set -euo pipefail
 state=$1
-cd "$state/invariance-repo"
+cd "${TINYML_STUDY_SOURCE:-$state/invariance-repo}"
 module load apptainer/1.4.2
 replica="$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt"
 if [[ -n "${2:-}" ]]; then

@@ -4,7 +4,7 @@
 #SBATCH -t 03:30:00
 set -euo pipefail
 state=$1
-cd "$state/draft-head-repo"
+cd "${TINYML_STUDY_SOURCE:-$state/draft-head-repo}"
 mode=$2
 if [[ "$mode" == w8 ]]; then
  phase=confirmation
