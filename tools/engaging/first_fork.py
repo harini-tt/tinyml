@@ -82,11 +82,16 @@ def generate(args):
 
     def score(hist, tokens):
         engine.flush_cache()
-        return parse_score(
+        scored = parse_score(
             engine.generate(**score_request(tuple(hist), tuple(tokens), 5)),
             tuple(hist),
             tuple(tokens),
-        ).rows
+        )
+        # The final distribution predicts the next token, which has no supplied candidate.
+        rows = scored.rows[:-1]
+        if len(rows) != len(tokens) or any(row.candidate_logprob is None for row in rows):
+            raise ValueError("Fork scorer returned incomplete candidate log probabilities")
+        return rows
 
     def score_one(hist, token):
         r = score(hist, [token])[0]
