@@ -124,3 +124,18 @@ def test_mix_promotion_respects_speed_budget_and_domain_regressions():
     }
     assert choose(scores, {"small": 531, "large": 1043, "regresses": 786}) == "small"
     assert choose({"small": score(1.025, 1.03, 1.02)}, {"small": 531}) is None
+
+
+def test_suffix_overlap_aligns_after_correction_and_stops_at_first_difference():
+    from tools.engaging.full_trace import suffix_overlap
+
+    rows = [dict(prompt_id="p", request_ids=["r"], dataset="gsm8k",token_ids=[100,10,20,30,99,88])]
+    cycles = [
+        dict(request="r", draft_ids=[10,19,30,99,77], drafted=5, accepted=1, emitted=[10,20],
+             rejected_token=19,second=True),
+        dict(request="r", draft_ids=[30,99,88],drafted=3, accepted=3, emitted=[30,99,88]),
+    ]
+    got = suffix_overlap(rows,cycles)
+    assert got["events"][0]["prefix_match"] == 2
+    assert got["unique_matched_positions"] == 2
+    assert got["fraction_of_visible_tokens"] == 2/6
