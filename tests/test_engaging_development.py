@@ -191,3 +191,22 @@ def test_scheduler_controls_change_only_reserve_and_overlap(tmp_path):
         if reference is None:reference=normalized
         assert normalized==reference
         rt.close()
+
+
+def test_study_variants_replay_with_native_method_names(monkeypatch):
+    from tools.engaging import variant_oracle
+
+    calls = []
+
+    def legacy_oracle(records, oracle, prompts):
+        method, values = next(iter(records.items()))
+        calls.append((method, values, oracle, prompts))
+        return {method: len(values)}
+
+    monkeypatch.setattr(variant_oracle, "oracle_check", legacy_oracle)
+    rows = {"first": [1], "second": [2, 3], "third": [4]}
+    methods = {"first": "hier-exact", "second": "dflash-relaxed", "third": "hier-exact"}
+    assert variant_oracle.check_variants(rows, "engine", "tasks", methods) == {
+        "first": 1, "second": 2, "third": 1,
+    }
+    assert calls == [(methods[key], values, "engine", "tasks") for key, values in rows.items()]

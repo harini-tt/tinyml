@@ -8,13 +8,13 @@ from data import read_jsonl, write_json
 from run import run
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.development import invoke
+from tools.engaging.variant_oracle import check_variants
 from tools.engaging_bench import (
     check_records,
     configuration,
     digest,
     identity,
     monitor_gpu,
-    oracle_check,
     panel,
 )
 from tools.engaging_stats import comparison
@@ -204,13 +204,11 @@ def main():
         study, trial = configuration("bf16", "smoke", args.replica, info["gpu"], out)
         oracle = sglang_runtime(trial.experiment, study)
         try:
-            result = oracle_check(
+            result = check_variants(
                 tables,
                 oracle,
                 {p["prompt_id"]: p for p in panel("smoke")},
-                policy_deltas={
-                    m + "-" + case: float("relaxed" in m) for m, case in cases
-                },
+                methods={m + "-" + case: m for m, case in cases},
             )
         finally:
             oracle.close()

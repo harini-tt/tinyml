@@ -14,10 +14,10 @@ from tools.engaging_bench import (
     digest,
     identity,
     monitor_gpu,
-    oracle_check,
     panel,
 )
 from tools.engaging.development import invoke
+from tools.engaging.variant_oracle import check_variants
 from tools.engaging_stats import comparison
 
 DEV = (
@@ -220,13 +220,11 @@ def main():
         study, trial = configuration("bf16", "smoke", args.replica, proof["gpu"], out)
         oracle = sglang_runtime(trial.experiment, study)
         try:
-            return oracle_check(
+            return check_variants(
                 groups,
                 oracle,
                 {r["prompt_id"]: r for r in panel("smoke")},
-                policy_deltas={
-                    m + "-" + s: (1.0 if "relaxed" in m else 0.0) for m, s in cases
-                },
+                methods={m + "-" + s: m for m, s in cases},
             )
         finally:
             oracle.close()
