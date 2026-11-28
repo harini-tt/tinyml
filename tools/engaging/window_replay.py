@@ -7,6 +7,7 @@ from pathlib import Path
 
 from data import read_jsonl, write_json
 from tinyml_sglang.causality import prompt_key, row_scores
+from tools.engaging.cold_request import cold_generate
 from tools.engaging.development import invoke
 from tools.engaging_bench import configuration, digest
 
@@ -100,29 +101,42 @@ def native(plans, method, out, replica, gpu):
     ss = rt._server_spec("inner", 16)
     os.environ.update(launch.environment(ss))
     engine = sglang.Engine(server_args=prepare_server_args(launch.argv(ss)))
+    cold_ids = {}
     try:
         for key, p in sorted(
             plans.items(), key=lambda item: (not item[1]["initial"], item[0])
         ):
-            engine.flush_cache()
-            output = engine.generate(
-                input_ids=p["hist"],
-                sampling_params=dict(
-                    temperature=0, max_new_tokens=2, min_new_tokens=2, ignore_eos=True
+            # The native server receives token IDs and skips tokenizer initialization.
+            # ignore_eos keeps the sole verification step reachable without min_new_tokens.
+            response, _, retries = cold_generate(
+                engine,
+                dict(
+                    input_ids=p["hist"],
+                    sampling_params=dict(
+                        temperature=0, max_new_tokens=2, ignore_eos=True
+                    ),
                 ),
             )
-            if (
-                len(output["output_ids"]) != 2
-                or int(output["meta_info"].get("cached_tokens", 0)) != 0
-            ):
+            meta = response["meta_info"]
+            if len(response["output_ids"]) != 2 or not meta.get("id"):
                 raise ValueError(
                     "Expected a new cold request and one verification step"
                 )
+            cold_ids[key] = dict(
+                request=meta["id"], cached_tokens=meta["cached_tokens"], retries=retries
+            )
     finally:
         engine.shutdown()
-    replays = read_jsonl(folder / "interventions.jsonl")
+    write_json(folder / "cold-receipts.json", cold_ids)
+    replays = [
+        r
+        for r in read_jsonl(folder / "interventions.jsonl")
+        if r["key"] in cold_ids and r["request"] == cold_ids[r["key"]]["request"]
+    ]
     if {x["key"] for x in replays} != set(plans) or len(replays) != len(plans):
-        raise ValueError("Cold graph did not see every input prefix exactly once")
+        raise ValueError(
+            "Cold graph did not see every confirmed zero-hit request exactly once"
+        )
     by = {x["key"]: x for x in replays}
     metrics = []
     for key, p in plans.items():

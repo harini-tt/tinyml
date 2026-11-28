@@ -4,7 +4,7 @@
 #SBATCH -t 00:45:00
 set -euo pipefail
 state=$1
-cd "$state/causal-repo"
+cd "${TINYML_STUDY_SOURCE:-$state/causal-repo}"
 shopt -s nullglob
 causal=("$state/runs/$2"/causal-*/causal-diagnostic.json)
 adjud=("$state/fidelity/$3"/attempt-*/adjudication.json)
