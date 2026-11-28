@@ -80,6 +80,15 @@ class PrefillFromVerifier:
                 "Shared prefill requires single-request Qwen3 eager prompt execution with full DFlash capture"
             )
         self.calls += 1
+        # In this diagnostic only, materialize both models' prompt states before choosing
+        # which KV rows and which auxiliary hidden states the unmodified decoder consumes.
+        sources = os.environ.get("TINYML_HIER_PREFILL_COMPONENTS")
+        replica_output = None
+        if sources is not None:
+            if sources not in ("replica-replica", "bf16-replica", "replica-bf16", "bf16-bf16"):
+                raise ValueError(f"Unknown prompt KV and hidden sources: {sources}")
+            with torch.inference_mode():
+                replica_output = self.replica.forward_batch_generation(batch, **kwargs)
         previous = (model.capture_aux_hidden_states, model.model.layers_to_capture)
         with torch.inference_mode(), v._scope(width=False):
             try:
@@ -110,14 +119,27 @@ class PrefillFromVerifier:
                     "BF16 prompt hidden states or newly allocated KV rows differ from the DFlash layout"
                 )
             verify = os.environ.get("TINYML_HIER_CHECK_PREFILL_KV") == "1"
-            copy_prompt_kv(
-                torch,
-                v.runner.token_to_kv_pool,
-                replica.token_to_kv_pool,
-                src,
-                dst,
-                verify=verify,
-            )
+            if replica_output is not None:
+                rk = replica_output.iteration_ids.write_ids(replica.runner_ids)
+                rhidden = replica_output.logits_output.hidden_states
+                if rhidden is None or (rhidden.shape, rhidden.dtype, rhidden.device) != (hidden.shape, hidden.dtype, hidden.device):
+                    raise ValueError("Captured proposal and BF16 feature shapes differ")
+                if verify and (not torch.equal(dst, rk) or torch.equal(rhidden[:expected], hidden[:expected])):
+                    raise ValueError("Prompt KV slot maps differ, or hidden-state intervention is inert")
+                if sources.endswith("-replica"):
+                    result.logits_output.hidden_states = rhidden
+                if verify:
+                    layer = replica.token_to_kv_pool.start_layer + replica.token_to_kv_pool.layer_num - 1
+                    sk = v.runner.token_to_kv_pool.get_key_buffer(layer).index_select(0, src.long())
+                    dk = replica.token_to_kv_pool.get_key_buffer(layer).index_select(0, dst.long())
+                    if torch.equal(sk, dk):
+                        raise ValueError("Quantized and target prompt KV intervention is inert")
+            copy_kv = sources is None or sources.startswith("bf16-")
+            if copy_kv:
+                copy_prompt_kv(torch, v.runner.token_to_kv_pool, replica.token_to_kv_pool, src, dst, verify=verify)
+            if sources is not None and not getattr(v, "_reported_prefill_components", False):
+                logger.warning("tinyml dual-forward prompt sources=%s checked=%s", sources, verify)
+                v._reported_prefill_components = True
             if not getattr(v, "_reported_shared_prefill", False):
                 logger.warning(
                     "tinyml shared BF16 prefill active: %d KV layers, %d hidden layers, verified copies=%s",
