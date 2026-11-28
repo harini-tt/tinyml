@@ -1,5 +1,7 @@
 # Handoff: hierarchical speculative decoding
 
+The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) links the per-task results and raw evidence.
+
 Read this first if you are picking the project up. It is organised so that you can stop
 after any section:
 
