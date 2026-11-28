@@ -234,3 +234,34 @@ def test_export_saved_rollouts_looks_up_encoded_prefix_by_prompt_id(tmp_path, mo
     data = read_jsonl(tmp_path/"q276-tokens.jsonl")
     assert len(data) == 276 and data[-1]["prompt_ids"] == [275]
     assert data[-1]["completion_ids"] == rows[-1]["token_ids"]
+
+
+def test_grade_publication_recovers_before_summary_and_reuses_complete_inputs(tmp_path, monkeypatch):
+    from tools import engaging_grade as grade
+
+    image = tmp_path / "image"
+    raw = tmp_path / "raw.jsonl"
+    image.write_bytes(b"image")
+    raw.write_text("raw")
+    (tmp_path / "evaluation.jsonl").write_text("panel")
+    monkeypatch.setattr(grade, "MAN", tmp_path)
+    calls = []
+
+    def grade_once(image, dest, phase, files, staging):
+        calls.append(phase)
+        staging.mkdir()
+        return {"method": []}
+
+    monkeypatch.setattr(grade, "grade_tables", grade_once)
+    def fail(rows):
+        raise ValueError("incomplete")
+
+    with pytest.raises(ValueError, match="incomplete"):
+        grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)
+    assert not (tmp_path / "graded").exists()
+    grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, lambda rows: {"ok": True})
+    grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)
+    assert calls == ["evaluation", "evaluation"]
+    raw.write_text("different")
+    with pytest.raises(ValueError, match="Existing grades"):
+        grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)

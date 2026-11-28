@@ -1,5 +1,6 @@
 """Grade Engaging code completions in fresh, network-isolated CPU containers."""
 import argparse
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -70,6 +71,28 @@ def grade_tables(image, dest, phase, method_files, grade_dir):
     return rows
 
 
+def publish_grades(image, dest, phase, files, analyze):
+    """Publish only a complete score set, and reuse a result with matching raw inputs."""
+    final = dest / "graded"
+    raw_hashes = {name: digest(path) for name, path in files.items()}
+    proof = {"records": raw_hashes, "image": digest(image), "panel": digest(MAN / f"{phase}.jsonl")}
+    if (final / "inputs.json").is_file():
+        if json.loads((final / "inputs.json").read_text()) != proof or not (final / "paired.json").is_file():
+            raise ValueError("Existing grades do not match the current study")
+        return
+    with TemporaryDirectory(dir=dest, prefix=".grading-") as tmp:
+        staging = Path(tmp) / "graded"
+        rows = grade_tables(image, dest, phase, files, staging)
+        write_json(staging / "paired.json", analyze(rows))
+        write_json(staging / "inputs.json", proof)
+        try:
+            staging.rename(final)
+        except OSError:
+            # Another complete grader may have won the same atomic rename.
+            if not (final / "inputs.json").is_file() or json.loads((final / "inputs.json").read_text()) != proof:
+                raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, required=True)
@@ -77,10 +100,8 @@ def main():
     parser.add_argument("--image", type=Path, required=True)
     args = parser.parse_args()
     dest = args.run.resolve()
-    grade_dir = dest / "graded"
     files = {name:dest / name / "records.jsonl" for name in METHODS}
-    rows = grade_tables(args.image.resolve(strict=True), dest, args.panel, files, grade_dir)
-    write_json(grade_dir / "paired.json", summarize(rows))
+    publish_grades(args.image.resolve(strict=True), dest, args.panel, files, summarize)
 
 
 if __name__ == "__main__":
