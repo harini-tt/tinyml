@@ -96,3 +96,32 @@ def test_a_second_unsure_token_brings_the_check_forward():
     assert (late["drafted"], late["paired"], late["used"]) == (13, 6, 0)
     assert (early["drafted"], early["paired"], early["used"]) == (10, 3, 0)
     assert late["committed"] == early["committed"] == 8
+
+
+def tied_request():
+    # BF16's best logit is shared by two tokens at the third position: the replica's
+    # token has a gap of 0 there, yet the engine rejected it (BF16's argmax was the other).
+    first = {"round_tokens": [3, 3], "drafted": 6, "gaps": [0, 0, 0, 0, 0.5, 0], "second": True, "delta": 0.0,
+             "margins": [9, 9, 0.1, 9, 9, 9], "accepted": 2, "committed": 3}
+    last = {"round_tokens": [2, 2], "drafted": 4, "gaps": [0, 0, 0, 0], "second": False, "delta": 0.0,
+            "margins": [9, 9, 9, 9], "accepted": 4, "committed": 4}
+    return [first, last]
+
+
+def test_an_exact_check_stops_at_a_tie_and_any_threshold_keeps_it():
+    analyze = load_analyze()
+    row = tied_request()[0]
+    assert analyze.kept(row, 0.0) == 2 and analyze.rejected_at(row) == 2  # The engine's own count.
+    assert analyze.kept(row, analyze.TIES) == 4  # Ties kept: up to the first real gap.
+    assert analyze.kept(row, 0.5) == 6
+    assert analyze.rejected_at(tied_request()[1]) is None
+
+
+def test_keeping_ties_in_the_replay_removes_only_tie_rejections():
+    analyze = load_analyze()
+    # As run: 6 drafted for 3 committed, then 4. With ties kept the rejection is gone, and
+    # the 7 tokens fill one buffer (it reaches 6 only at the end of the fourth round).
+    assert analyze.simulate([tied_request()], budget=6) == (10, 2, 7)
+    assert analyze.simulate([tied_request()], budget=6, ties=True) == (7, 1, 7)
+    # The first request's rejection is a real one (gap 1.0), so keeping ties changes nothing.
+    assert analyze.simulate([request()], budget=6, ties=True) == analyze.simulate([request()], budget=6)

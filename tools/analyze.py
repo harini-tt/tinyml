@@ -199,7 +199,8 @@ TRACES = [  # label, trace file stem (also the run whose records give each reque
     ("L40S · Qwen3-8B, natural language, exact", "traceL2_nl"),
     ("B200 · Qwen3-32B, math and code, exact", "trace32b"),
 ]
-THRESHOLDS = (0.0, 0.25, 0.5, 1.0, 2.0)
+TIES = 1e-4  # Below the spacing of BF16's logits: forgives only a token level with BF16's best.
+THRESHOLDS = (0.0, TIES, 0.25, 0.5, 1.0, 2.0)
 GAP_EDGES = ((0, 0.25, "under 0.25"), (0.25, 0.5, "0.25 to 0.5"), (0.5, 1.0, "0.5 to 1"), (1.0, 2.0, "1 to 2"),
              (2.0, 4.0, "2 to 4"), (4.0, 1e9, "4 or more"))
 
@@ -236,8 +237,21 @@ def requests(name: str) -> list[tuple[str | None, list[dict]]]:
 
 
 def kept(row, threshold):
-    """Leading buffer tokens BF16 keeps when it forgives gaps up to `threshold`."""
+    """Leading buffer tokens BF16 keeps when it forgives gaps up to `threshold`.
+
+    At the run's own threshold this is the engine's count, which the gaps alone do not
+    give for an exact check: two tokens often share BF16's best logit, the replica's
+    token then has a gap of 0, and the engine still rejects it when BF16's argmax
+    returned the other one. Any larger threshold keeps such a tie.
+    """
+    if abs(threshold - row.get("delta", 0.0)) < 1e-9:
+        return row["accepted"]
     return next((i for i, gap in enumerate(row["gaps"]) if gap > threshold + 1e-6), len(row["gaps"]))
+
+
+def rejected_at(row):
+    """Buffer index of the token the engine rejected, or None when it kept the whole buffer."""
+    return row["accepted"] if row["accepted"] < row["drafted"] else None
 
 
 def gap_label(margin):
@@ -276,18 +290,19 @@ def streams(group):
             total += n
             ends.add(total - 1)
         margins = row["margins"] or [9.0] * row["drafted"]
-        first = kept(row, 0.0)
+        first = row["accepted"]
         tokens = [(margins[i], i in ends) for i in range(min(row["drafted"], len(margins)))]
         current += tokens[:first]
         if first < row["drafted"]:
             segments.append({"tokens": current, "rejected": tokens[first], "doomed": tokens[first + 1:],
-                             "second": row["second"]})
+                             "second": row["second"], "bf16_gap": row["gaps"][first]})
             current = []
     segments.append({"tokens": current, "rejected": None, "doomed": [], "second": False})
     return segments
 
 
-def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=5.6, risk=None):
+def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=5.6, risk=None, faithful=None,
+             ties=False):
     """Replay a check schedule over traced requests. Returns drafted, checks, committed.
 
     A buffer grows one replica round at a time and is checked once it holds `budget`
@@ -297,7 +312,10 @@ def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=
     choice, costs nothing: the buffer carries on into BF16's continuation. With
     `risk=(margin, cap)` each token adds max(0, 1 - gap / margin) and the buffer is checked
     at the end of a round once the sum reaches `cap` and it holds `minimum` tokens (the
-    plugin's TINYML_HIER_RISK_CAP).
+    plugin's TINYML_HIER_RISK_CAP). With `faithful`, the replica is assumed never to lose
+    a token that BF16 prefers by more than that many logits: those rejections do not
+    happen, and the buffer carries on as it did after BF16's correction. With `ties`, a
+    token level with BF16's best logit is kept (the same, for rejections at a gap of 0).
     """
     def risky(margin, flagged):
         if risk is not None:
@@ -314,7 +332,10 @@ def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=
         for index, segment in enumerate(segments):
             last = index == len(segments) - 1
             rejected = segment["rejected"]
-            survives = (rejected is not None and branch is not None and rejected[0] < branch and segment["second"])
+            survives = rejected is not None and (
+                (branch is not None and rejected[0] < branch and segment["second"])
+                or (faithful is not None and segment["bf16_gap"] > faithful)
+                or (ties and segment["bf16_gap"] == 0))
             stream = list(segment["tokens"]) + ([rejected] if rejected and survives else [])
             position = 0
             while position < len(stream):
@@ -354,7 +375,9 @@ SCHEDULES = [  # label, simulate() options given the trace's own buffer target
     ("The same with gap under 0.25, once the buffer holds 16", {"unsure": 0.25, "minimum": 16}),
     ("Two-way branch at gap under 0.5, branch drafted for free", {"branch": 0.5}),
     ("Two-way branch at gap under 1.0, branch drafted for free", {"branch": 1.0}),
-    ("No rejections at all (the ceiling)", {"branch": 1e9, "all": True}),
+    ("Keep a token level with BF16's best (ties kept)", {"ties": True}),
+    ("Ties kept, and check after a gap under 0.5 once the buffer holds 16", {"ties": True, "unsure": 0.5, "minimum": 16}),
+    ("No rejections at all (the ceiling)", {"faithful": -1.0}),
 ]
 
 
@@ -376,7 +399,8 @@ def trace_studies():
                 continue  # Positions past a forgiven token were scored after it; no stricter replay.
             keep = [kept(r, threshold) for r in whole]
             sent = sum(r["drafted"] for r in whole)
-            replay.append({"setup": setup, "threshold": threshold, "buffers": len(whole),
+            replay.append({"setup": setup, "buffers": len(whole),
+                           "threshold": "0, ties kept" if threshold == TIES else "0 (exact)" if not threshold else threshold,
                            "buffer": round(sent / len(whole), 1),
                            "kept_mean": round(statistics.mean(keep), 1), "kept_pct": pct(sum(keep), sent),
                            "whole_pct": pct(sum(k == r["drafted"] for k, r in zip(keep, whole)), len(whole)),
@@ -392,7 +416,7 @@ def trace_studies():
         if actual != 0:
             continue
         # (b) Where in the buffer the first rejection falls.
-        firsts = [(kept(r, 0.0), r["drafted"]) for r in whole]
+        firsts = [(r["accepted"], r["drafted"]) for r in whole]
         misses = sum(first < length for first, length in firsts)
         for low, high in ((0, 8), (8, 16), (16, 32), (32, 48), (48, 64), (64, 128)):
             judged = sum(max(0, min(first + 1, length, high) - low) for first, length in firsts)
@@ -403,7 +427,7 @@ def trace_studies():
         # (c) Rejections by how sure the replica was, and whether BF16 took its second choice.
         judged, lost = collections.Counter(), collections.defaultdict(lambda: [0, 0, 0])
         for r in rows:
-            first = kept(r, 0.0)
+            first = r["accepted"]
             for position, margin in enumerate(r["margins"][: first + 1]):
                 judged[gap_label(margin)] += 1
                 if position == first and first < r["drafted"]:
@@ -420,10 +444,12 @@ def trace_studies():
                              "second_choice_pct": pct(second, count) if count else None,
                              "discarded_per_rejection": round(discarded / count, 1) if count else None, "trace": name})
         # (d) How far BF16's own choice was ahead of the replica's token when it rejected.
-        wrong = [r["gaps"][kept(r, 0.0)] for r in rows if kept(r, 0.0) < r["drafted"]]
+        wrong = [r["gaps"][r["accepted"]] for r in rows if rejected_at(r) is not None]
+        sizes.append({"setup": setup, "bf16_gap": "0: the two tokens tie", "rejections_pct": pct(sum(g == 0 for g in wrong), len(wrong)),
+                      "trace": name})
         for low, high, label in GAP_EDGES:
-            hits = sum(low < g <= high for g in wrong) if low else sum(g <= high for g in wrong)
-            sizes.append({"setup": setup, "bf16_gap": "0.25 or less" if not low else label.replace(" to ", " to "),
+            hits = sum(low < g <= high for g in wrong)
+            sizes.append({"setup": setup, "bf16_gap": "up to 0.25" if not low else label,
                           "rejections_pct": pct(hits, len(wrong)), "trace": name})
         # (f) The same numbers per prompt set.
         for dataset in sorted({d for d, _ in grouped if d}):
@@ -440,11 +466,6 @@ def trace_studies():
             groups = [group for _, group in grouped]
             mean_round = statistics.mean(emitted)
             for label, options in SCHEDULES:
-                options = dict(options)
-                if options.pop("all", False):
-                    for group in groups:
-                        for row in group:
-                            row["second"] = True
                 result = simulate(groups, **{"budget": target, "mean_round": mean_round, **options})
                 drafted, checks, committed = result
                 ms = (drafted / mean_round * cost["round_ms"] + checks * cost["check_ms"]
@@ -463,7 +484,7 @@ def tables() -> dict:
             "pair_by_length": lengths, "tail_reuse": tail_reuse(), "trace_replay": replay,
             "trace_positions": positions, "trace_gaps": gaps, "trace_bf16_gaps": sizes, "trace_rounds": round_rows,
             "trace_datasets": datasets, "trace_schedules": schedules, "trace_forks": branch_costs(),
-            "trace_chosen": who_chose()}
+            "trace_chosen": who_chose(), "trace_faithful": faithful_replica()}
 
 
 def path(group):
@@ -598,6 +619,40 @@ def branch_costs():
     return out
 
 
+FAITHFUL = ((None, "The replica as it is"), (2.0, "by more than 2.0"), (1.0, "by more than 1.0"),
+            (0.5, "by more than 0.5"), (0.25, "by more than 0.25"), (-1.0, "at all (no rejections)"))
+
+
+def faithful_replica():
+    """What a replica that stops making its clearest mistakes would give, replayed on each exact trace."""
+    out = []
+    for setup, name in TRACES:
+        cost, grouped = COSTS.get(name), requests(name)
+        if not cost or not grouped:
+            continue
+        groups = [group for _, group in grouped]
+        whole = [row for group in groups for row in group[:-1]]
+        target = sorted(r["drafted"] for r in whole)[len(whole) // 10]
+        mean_round = statistics.mean(n for group in groups for row in group for n in row["round_tokens"])
+        wrong = [row["gaps"][row["accepted"]] for group in groups for row in group if rejected_at(row) is not None]
+        committed = sum(row["committed"] for group in groups for row in group)
+
+        def ratio(**options):
+            drafted, checks, kept_tokens = simulate(groups, budget=target, mean_round=mean_round, **options)
+            ms = (drafted / mean_round * cost["round_ms"] + checks * cost["check_ms"]
+                  + len(groups) * cost["request_ms"]) / kept_tokens
+            return round(cost["dflash_ms_token"] / ms, 2)
+
+        for limit, label in FAITHFUL:
+            left = len(wrong) if limit is None else sum(gap <= limit for gap in wrong)
+            out.append({"setup": setup, "never_loses": label, "removed_pct": pct(len(wrong) - left, len(wrong)),
+                        "agreement_pct": round(100 - 100 * left / committed, 2),
+                        "tokens_per_rejection": round(committed / left) if left else None,
+                        "as_run": ratio(faithful=limit), "early_check": ratio(faithful=limit, unsure=0.5, minimum=16),
+                        "ties_early": ratio(faithful=limit, ties=True, unsure=0.5, minimum=16), "trace": name})
+    return out
+
+
 CHOSEN_GAPS = ((0, 0.25, "under 0.25"), (0.25, 0.5, "0.25 to 0.5"), (0.5, 1.0, "0.5 to 1"), (1.0, 1e9, "1 or more"),
                (0, 1e9, "any"))
 
@@ -617,7 +672,7 @@ def who_chose():
             continue
         seen = {}  # (replica's own token, gap) for every scored token; rejected or not
         for row in rows:
-            first, own, total = kept(row, 0.0), set(), 0
+            first, own, total = row["accepted"], set(), 0
             for n in row["round_tokens"]:
                 total += n
                 if n < BLOCK:
@@ -678,7 +733,9 @@ STUDIES = [  # table name, heading, how to read it, columns
      "One-server engine, full buffers only. Each BF16 check records, for every buffer position, how far BF16's "
      "best logit is above its logit for the replica's token. The prefix kept under a threshold is everything "
      "before the first gap above it, so one run answers all thresholds for the buffers it sent. Rows marked "
-     "*measured* are the threshold the run actually used; the others are replays.",
+     "*measured* are the threshold the run actually used; the others are replays. *0, ties kept* is the exact "
+     "check that also keeps a token whose logit equals BF16's best (a gap of 0, which the exact engine rejects "
+     "when BF16's argmax returned the other token of the tie).",
      [("setup", "Run"), ("threshold", "Threshold (delta)"), ("buffer", "Buffer"), ("buffers", "Full buffers"),
       ("kept_mean", "Tokens kept"), ("kept_pct", "Kept", "%"), ("whole_pct", "Buffers kept whole", "%"), ("measured", "Measured")]),
     ("trace_positions", "Study 4. Where in the buffer the first rejection falls",
@@ -697,8 +754,9 @@ STUDIES = [  # table name, heading, how to read it, columns
       ("second_choice_pct", "BF16 took the second choice", "%"), ("discarded_per_rejection", "Discarded per rejection")]),
     ("trace_bf16_gaps", "Study 6. How far off the replica's token was when BF16 rejected it",
      "Exact check. The gap is BF16's best logit minus its logit for the replica's token. BF16 logits move in "
-     "steps of 0.25 at these magnitudes, so the first row is a one-step difference. This is what a relaxed "
-     "threshold forgives.",
+     "steps of 0.125 to 0.25 at these magnitudes. In the first row the gap is 0: the replica's token has "
+     "exactly BF16's best logit and BF16's argmax returned another token with the same one. The second row is "
+     "a difference of one or two steps. This is what a relaxed threshold forgives.",
      [("setup", "Run"), ("bf16_gap", "BF16 gap at the rejection"), ("rejections_pct", "Share of rejections", "%")]),
     ("trace_rounds", "Study 7. What one BF16 check is made of",
      "One-server engine, all checks including the short last one of each request. A round drafts 16 tokens; "
@@ -731,9 +789,13 @@ STUDIES = [  # table name, heading, how to read it, columns
      "check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the "
      "measured time of a replica round plus checks times the measured time of a BF16 check (`COSTS`), and "
      "plus each request's two prompt passes, and compared with DFlash's measured time per token on the same "
-     "prompts. Read the rows against the first one, which replays the schedule that actually ran. "
-     "The branch rows assume the second branch costs nothing to draft: they are the most a two-way "
-     "branch could give, not a forecast.",
+     "prompts. The first row replays the schedule that was traced, a 64-token buffer; *buffer target 33* is "
+     "the 48-token buffer of the headline L40S run and *buffer target 17* the 32-token buffer of the B200 run. "
+     "Checked against measured speeds, the model is within 3%: L40S traced run 4.82 ms a token modelled and "
+     "4.81 measured, 48-token buffer 1.15x modelled and 1.14x measured; B200 traced run 3.88 ms and 3.95, "
+     "32-token buffer 0.75x and 0.78x. The branch rows assume the second branch costs nothing to draft: "
+     "they are the most a two-way branch could give, not a forecast (Study 13 charges for it). *Ties kept* "
+     "keeps a token whose logit equals BF16's best (`TINYML_HIER_DELTA=0.0001`).",
      [("setup", "Run"), ("schedule", "Schedule"), ("sent_per_check", "Sent per check"),
       ("committed_per_check", "Committed per check"), ("discarded_pct", "Discarded", "%"),
       ("ms_token", "Modelled time per token", " ms"), ("vs_dflash", "Modelled vs DFlash", "x")]),
@@ -761,6 +823,18 @@ STUDIES = [  # table name, heading, how to read it, columns
      [("setup", "Run"), ("chosen_by", "Token chosen by"), ("replica_gap", "Replica's top-two gap"),
       ("tokens_pct", "Share of tokens", "%"), ("rejected_pct", "Rejected by BF16", "%"),
       ("rejections_pct", "Share of rejections", "%")]),
+    ("trace_faithful", "Study 15. What a more faithful replica would give",
+     "Exact check, same replay and cost model as Study 12. Each row assumes a replica that never loses a token "
+     "BF16 prefers by more than the stated number of logits: those rejections are taken out of the trace and "
+     "everything else is left as measured. *Agreement* is the share of committed tokens BF16 did not have to "
+     "correct. The last two columns are the modelled speed over DFlash with the schedule that ran and with the "
+     "early check of Study 12 (after a token with a replica gap under 0.5, once the buffer holds 16). The rows "
+     "from 0.5 down ask the replica to reproduce choices BF16 itself makes by a fraction of a logit, which 4-bit "
+     "weights cannot be expected to do; read them as what a relaxed check of that size buys instead.",
+     [("setup", "Run"), ("never_loses", "Replica never loses a token BF16 prefers"), ("removed_pct", "Rejections removed", "%"),
+      ("agreement_pct", "Agreement", "%"), ("tokens_per_rejection", "Tokens per rejection"),
+      ("as_run", "As run", "x"), ("early_check", "With the early check", "x"),
+      ("ties_early", "With ties kept and the early check", "x")]),
 ]
 
 
