@@ -74,8 +74,29 @@ def main():
     p.add_argument("--replica", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--worker", nargs=3, metavar=("METHOD","MODE","STAGE"))
+    p.add_argument("--grade", type=Path)
     args = p.parse_args()
     out = args.out.resolve()
+    if args.grade:
+        from tools.engaging_grade import publish_grades
+
+        dev = json.loads((out/"kernel-development.json").read_text())
+        if not dev["advance"]:
+            return
+        timing = json.loads((out/"kernel-panel.json").read_text())
+        files = {s+"-"+m: out/"kernel-evaluation"/(s+"-"+m)/"method/records.jsonl" for m,s in ORDER}
+        def graded_comparison(tables):
+            measured = analyze(tables)
+            for m, stats in timing.items():
+                for label, comp in stats.items():
+                    if measured[m][label]["identical_sequences"] != comp["identical_sequences"] or any(
+                        measured[m][label]["paired"][g]["completion_time_speedup"] != v["completion_time_speedup"]
+                        for g,v in comp["paired"].items()
+                    ):
+                        raise ValueError("Grading changed sequence agreement or timing")
+            return measured
+        publish_grades(args.grade, out, "evaluation", files, graded_comparison)
+        return
     if args.worker:
         m,s,stage = args.worker
         if m not in ROLES or s not in MODES or stage not in ("smoke","timing","evaluation"):

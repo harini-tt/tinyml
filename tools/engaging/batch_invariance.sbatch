@@ -6,6 +6,13 @@ set -euo pipefail
 state=$1
 cd "$state/invariance-repo"
 module load apptainer/1.4.2
+replica="$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt"
+if [[ -n "${2:-}" ]]; then
+ shopt -s nullglob
+ folders=("$state/runs/$2"/invariance-*/kernel-development.json)
+ test "${#folders[@]}" -eq 1
+ exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.batch_invariance --replica "$replica" --out "$(dirname "${folders[0]}")" --grade "$state/images/grade-python.sif"
+fi
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
 export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1
