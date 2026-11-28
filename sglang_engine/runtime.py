@@ -75,6 +75,8 @@ RESOLVED_KEYS = (
     "mamba_radix_cache_strategy",
     "mamba_ssm_dtype",
     "disable_overlap_schedule",
+    "disable_radix_cache",
+    "enable_deterministic_inference",
     "max_total_num_tokens",
     "device_name",
 )
