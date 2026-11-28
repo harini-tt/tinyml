@@ -132,6 +132,10 @@ LOG = [
      "A little: 1.16x DFlash (interval 1.13x to 1.19x; GSM8K 1.20x, HumanEval 1.04x) with 1,044 prompts (768 GSM8K, 20 HumanEval, 256 MBPP problems rewritten in HumanEval's form), against 1.14x with 276 and 1.09x with the original 32 sequences. BF16 keeps 27.7 tokens per check, against 26.9 and 25.2. HumanEval moved for the first time (1.01x to 1.04x). The returns are shrinking.", "yes", "evalL_pair_q1k, bf16_quantcal2b_8b"),
     ("Where does a one-server cycle's time go on the L40S?", "L40S, 8B, exact check, 48-token buffer, held-out prompts",
      "Median per call: a replica round 14.6 ms, the BF16 pass over the buffer 26.6 ms, BF16's prompt pass 27.1 ms, the replica and drafter's prompt pass 13.6 ms. A check costs 1.8 replica rounds, which is why checking more often does not pay there. A whole step (six rounds and a check) is 114 ms.", "yes", "timingL_q276"),
+    ("Which risk-cap settings should be tried on a GPU?", "L40S 8B and B200 32B, exact check, replay of held-out traces",
+     "Margin 0.5 with a cap of 0.5 to 1.0 and a minimum of 8 to 16 tokens: about 1.26x DFlash modelled on the L40S against 1.21x for the best plain buffer, and 0.83x against 0.80x at 32B on the B200. With the optimized engine's fill target a plain 64-token buffer models worse than a 48-token one on the L40S (1.16x against 1.21x). Not yet measured: the runs that would check this never started.", "mixed", "traceL2_q276, trace32b"),
+    ("What stopped the runs launched on the afternoon of 2026-11-27?", "all jobs",
+     "The Modal workspace reached its spend limit a second time at 13:25 CST, with about a dozen GPU jobs running at once. Nine detached runs stopped during their plain BF16 baseline and stay queued; four more were refused at launch. The handoff lists them and the commands to relaunch.", "no", "eval32a4_*, trace32_a4, evalL_relaxed_pair_d025, evalL_relaxed_pair_d05, eval4_l4, traceL2_nl, evalL_opt_*"),
 ]
 
 

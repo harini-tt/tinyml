@@ -282,15 +282,26 @@ def streams(group):
     return segments
 
 
-def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=5.6):
+def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=5.6, risk=None):
     """Replay a check schedule over traced requests. Returns drafted, checks, committed.
 
     A buffer grows one replica round at a time and is checked once it holds `budget`
     tokens, or (with `unsure`) at the end of a round that emitted a token whose replica
     gap is below `unsure` while the buffer holds at least `minimum`. With `branch`, a
     rejection at a token whose gap is below it, where BF16 took the replica's second
-    choice, costs nothing: the buffer carries on into BF16's continuation.
+    choice, costs nothing: the buffer carries on into BF16's continuation. With
+    `risk=(margin, cap)` each token adds max(0, 1 - gap / margin) and the buffer is checked
+    at the end of a round once the sum reaches `cap` and it holds `minimum` tokens (the
+    plugin's TINYML_HIER_RISK_CAP).
     """
+    def risky(margin, flagged):
+        if risk is not None:
+            return flagged + max(0.0, 1 - margin / risk[0])
+        return flagged or (unsure is not None and margin < unsure)
+
+    def due(flagged):
+        return flagged >= risk[1] if risk is not None else bool(flagged)
+
     drafted = checks = committed = 0
     for group in groups:
         segments = streams(group)
@@ -305,8 +316,8 @@ def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=
                 margin, round_end = stream[position]
                 size += 1
                 position += 1
-                flagged = flagged or (unsure is not None and margin < unsure)
-                if round_end and (size >= budget or (flagged and size >= minimum)):
+                flagged = risky(margin, flagged)
+                if round_end and (size >= budget or (due(flagged) and size >= minimum)):
                     drafted, checks, committed, size, flagged = drafted + size, checks + 1, committed + size, 0, False
             if rejected is None or survives:
                 if last and size:
@@ -323,8 +334,8 @@ def simulate(groups, *, budget, unsure=None, minimum=0, branch=None, mean_round=
                     margin, round_end = 9.0, (cursor - len(tail) + 1) % round(mean_round) == 0
                 size += 1
                 cursor += 1
-                flagged = flagged or (unsure is not None and margin < unsure)
-                checked = round_end and (size >= budget or (flagged and size >= minimum))
+                flagged = risky(margin, flagged)
+                checked = round_end and (size >= budget or (due(flagged) and size >= minimum))
             drafted, checks, committed = drafted + size, checks + 1, committed + accepted_here + 1
             size, flagged = 0, False
     return drafted, checks, committed

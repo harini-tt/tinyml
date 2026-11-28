@@ -16,7 +16,7 @@ after any section:
    [pitfalls](#11-pitfalls).
 
 The one-line-per-experiment record, including everything that did not work, is
-`experiments/LOG.md` (65 entries; "LOG 34" below means entry 34).
+`experiments/LOG.md` (67 entries; "LOG 34" below means entry 34).
 
 ## 1. Summary
 
@@ -670,18 +670,42 @@ with `--set 'sglang.checkpoints.qwen3_8b/replica/nvfp4="checkpoints/sglang/..."'
 
 ## 10. Jobs in flight
 
-Launched on 2026-11-27 with `tools/launch.sh`, all with the one-server engine as it was
-before commit `e30ffb4`. `tools/status.sh` lists what is still running; `tools/sync.sh NAME` downloads a finished run, its console log and its trace.
+**Nothing is running.** The Modal workspace reached its spend limit a second time at
+13:25 CST on 2026-11-27 and has refused jobs since. Three groups of runs are affected.
+
+**Queued on Modal: these restart by themselves, from the beginning, once the limit is
+raised** (about 20 dollars of GPU time in all). Each had only finished part of its plain
+BF16 baseline. To drop one instead, `tools/status.sh` then
+`uv run --locked modal app stop -y APP_ID`.
 
 | Run | GPU | Question it answers |
 | --- | --- | --- |
-| `evalL_relaxed_pair_d05`, `evalL_relaxed_pair_d025` | L40S | The relaxed comparison at thresholds 0.5 and 0.25, each in one job with relaxed DFlash, using the replica quantized on 276 other prompts (1.0 gave 1.34x). |
+| `eval32a4_d025`, `eval32a4_d05`, `eval32a4_d1`, `eval32a4_d1_k128` | B200 | Qwen3-32B with the 4-bit-activation replica (the cheap one) and a relaxed check at thresholds 0.25, 0.5 and 1.0, one server, each in one job with relaxed DFlash. The last uses a 128-token buffer. |
+| `trace32_a4` | B200 | A trace of that replica with an exact check, for the studies in section 5. |
+| `evalL_relaxed_pair_d05`, `evalL_relaxed_pair_d025` | L40S | The relaxed comparison at thresholds 0.5 and 0.25 with the 276-prompt replica (1.0 gave 1.34x). |
 | `eval4_l4` | L4 | Qwen3-4B through the one-server engine on held-out prompts (the A10G gave 0.94x). |
-| `eval32a4_d025`, `eval32a4_d05`, `eval32a4_d1`, `eval32a4_d1_k128` | B200 | Qwen3-32B with the 4-bit-activation replica (the cheap one) and a relaxed check, one server, each in one job with relaxed DFlash. |
-| `trace32_a4`, `traceL2_nl` | B200, L40S | A trace of the 4-bit-activation replica at 32B and a trace of the natural-language sets, for the studies in section 5. |
+| `traceL2_nl` | L40S | A trace of the natural-language sets. |
 
-Two earlier runs were cut short when the Modal workspace reached its spend limit (since
-raised). Their rows are on the Volume and in `.results/part/`:
+**Never started: the first runs of the optimized engine (commit `e30ffb4`) on held-out
+prompts.** Launch them first when jobs are accepted again; all use the 1,044-prompt
+replica and measure DFlash and the hierarchy in one job.
+
+```bash
+tools/launch.sh evalL_opt_k48      L40S study.hc.l40s-hier-k48-q1k.toml   evalL_pair_plan         evaluation
+tools/launch.sh evalL_opt_k48_risk L40S study.hc.l40s-opt-k48-risk.toml   evalL_pair_plan         evaluation
+tools/launch.sh evalL_opt_k64_risk L40S study.hc.l40s-opt-k64-risk.toml   evalL_pair_plan         evaluation
+tools/launch.sh evalL_opt_relaxed  L40S study.hc.l40s-opt-relaxed-q1k.toml evalL_relaxed_pair_plan evaluation
+```
+
+The first is the plain comparison with the 1.16x the older engine measured. The two
+`risk` studies use the risk-cap schedule with settings picked by replaying the L40S trace
+(`simulate(..., risk=(margin, cap))` in `tools/analyze.py`): margin 0.5 with cap 1.0 from 8
+tokens at a 48-token buffer, and cap 0.5 from 16 tokens at a 64-token buffer. Both model
+about 4% above a plain buffer. The same replay says a plain 64-token buffer is too long
+for the exact check now that it fills to 56 before checking (1.16x modelled, against
+1.21x at 48).
+
+**Cut short earlier** (first spend limit; rows on the Volume and in `.results/part/`):
 
 | Run | GPU | What is missing |
 | --- | --- | --- |
@@ -698,7 +722,9 @@ raised). Their rows are on the Volume and in `.results/part/`:
   `uv run --locked modal app stop -y APP_ID`.
 - **Spend limit.** A Modal workspace that reaches its spend limit stops every running
   container at once and refuses new jobs with "Workspace has exceeded its spend limit".
-  This happened on 2026-11-27 and cut two runs short; the limit was raised afterwards.
+  This happened twice on 2026-11-27. A detached job is not lost: its app stays alive
+  with no container and Modal starts it again when the limit is raised. Running a dozen
+  GPU jobs at once is what reached the limit the second time; launch fewer.
 - **Preemption.** Modal restarts a preempted container with the same input; an unfinished
   output folder is then renamed to `NAME.interrupted-N` so the run can start again.
 - **Answers that run to the length limit.** A server refuses an input within 7 tokens of
