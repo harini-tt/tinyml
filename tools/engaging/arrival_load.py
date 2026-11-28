@@ -92,7 +92,9 @@ def worker(out,rep,gpu,method,stage,rate,services=None):
             start=perf_counter()
             async def one(i,entry):
                 task,request,cap=entry
-                await asyncio.sleep(max(0,start+scheduled[i]-perf_counter()))
+                deadline=start+scheduled[i]
+                while (delay:=deadline-perf_counter())>0:
+                    await asyncio.sleep(delay)
                 rid=uuid4().hex
                 sent=perf_counter()-start
                 raw=await engine.async_generate(**request,rid=rid)

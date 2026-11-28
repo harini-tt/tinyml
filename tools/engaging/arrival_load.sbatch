@@ -23,7 +23,7 @@ case "$study" in
   ;;
  *) exit 2 ;;
 esac
-cd "$state/$study-repo"
+cd "${TINYML_ARRIVAL_SOURCE:-$state/$study-repo}"
 source=("$state/runs/$3"/backlog-*/summary.json)
 test "${#source[@]}" -eq 1
 rep="$state/variants/q276-lmhead-w8"
@@ -38,6 +38,7 @@ export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda
 export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1 APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?}"
 export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID" APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID"
-export APPTAINERENV_TMPDIR="$APPTAINERENV_XDG_CACHE_HOME/tmp"
-install -d -m 700 "$APPTAINERENV_TMPDIR"
-exec apptainer exec --cleanenv --nv -B "$state" "$state/images/serve.sif" python -m tools.engaging.arrival_load "${extra[@]}" --out "$state/runs/$SLURM_JOB_ID/$study-${SLURM_RESTART_COUNT:-0}" --backlog "${source[0]}" --replica "$rep"
+export APPTAINERENV_TMPDIR
+APPTAINERENV_TMPDIR=$(mktemp -d "/tmp/tinyml-arrival-$SLURM_JOB_ID.XXXXXX")
+install -d -m 700 "$APPTAINERENV_XDG_CACHE_HOME"
+exec apptainer exec --cleanenv --nv -B "$state,$APPTAINERENV_TMPDIR" "$state/images/serve.sif" python -m tools.engaging.arrival_load "${extra[@]}" --out "$state/runs/$SLURM_JOB_ID/$study-${SLURM_RESTART_COUNT:-0}" --backlog "${source[0]}" --replica "$rep"
