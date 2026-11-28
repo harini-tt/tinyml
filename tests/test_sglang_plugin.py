@@ -1032,3 +1032,16 @@ def test_relaxed_stops_in_both_directions_and_tied_ids():
     ]
     logits[:, 0, 2] = 5.
     assert worker.relaxed_predict(torch, candidates, logits, 2, 3, 0., stops)[:, 0].tolist() == [1, 1]
+
+
+def test_quantized_draft_sampler_skips_each_seed_and_reuses_output_storage():
+    import torch
+    from tinyml_sglang.draft_projection import CaptureSampler
+
+    original = types.SimpleNamespace(block_size=3, out=torch.full((6,), -1, dtype=torch.long))
+    sampler = CaptureSampler(original, lambda states: states)
+    hs = torch.eye(6)
+    sampler(hs)
+    assert original.out.tolist() == [1, 2, 4, 5, -1, -1]
+    sampler(hs[:3].flip(1))
+    assert original.out.tolist() == [4, 3, 4, 5, -1, -1]

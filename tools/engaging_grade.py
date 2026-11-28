@@ -39,15 +39,9 @@ def evaluate(cmd, program, cwd, env):
 
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", type=Path, required=True)
-    parser.add_argument("--panel", choices=["evaluation", "confirmation"], required=True)
-    parser.add_argument("--image", type=Path, required=True)
-    args = parser.parse_args()
-    image = args.image.resolve(strict=True)
-    dest = args.run.resolve()
-    problems = {p["prompt_id"]:p for p in read_jsonl(MAN / f"{args.panel}.jsonl")}
+def grade_tables(image, dest, phase, method_files, grade_dir):
+    """Grade any matched panel against the repository's isolated official tests."""
+    problems = {p["prompt_id"]:p for p in read_jsonl(MAN / f"{phase}.jsonl")}
     # Apptainer build/run options can carry site-specific binds or environment overrides.
     env = {k:v for k,v in os.environ.items() if not k.startswith(("APPTAINER", "SINGULARITY"))}
     cmd = container_command(image)
@@ -60,12 +54,11 @@ def main():
                   "assert {name for _, name in socket.if_nameindex()} <= {'lo'}\n")
         if not evaluate(cmd, policy, tmp, env) or evaluate(cmd, "raise AssertionError('control')", tmp, env):
             raise RuntimeError("Container isolation or grading controls failed")
-        grade_dir = dest / "graded"
         grade_dir.mkdir()
         write_json(grade_dir / "grader.json", {"image":image.name, "sha256":digest(image),
-                                               "panel":args.panel, "manifest_sha256":digest(MAN / f"{args.panel}.jsonl")})
-        for name in METHODS:
-            chosen = read_jsonl(dest / name / "records.jsonl")
+                                               "panel":phase, "manifest_sha256":digest(MAN / f"{phase}.jsonl")})
+        for name, path in method_files.items():
+            chosen = read_jsonl(path)
             check_records(chosen, list(problems))
             for r in chosen:
                 p = problems[r["prompt_id"]]
@@ -74,7 +67,20 @@ def main():
                     r["correct"] = evaluate(cmd, program, tmp, env)
             rows[name] = chosen
             write_jsonl(grade_dir / f"{name}.jsonl", chosen)
-        write_json(grade_dir / "paired.json", summarize(rows))
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--panel", choices=["evaluation", "confirmation"], required=True)
+    parser.add_argument("--image", type=Path, required=True)
+    args = parser.parse_args()
+    dest = args.run.resolve()
+    grade_dir = dest / "graded"
+    files = {name:dest / name / "records.jsonl" for name in METHODS}
+    rows = grade_tables(args.image.resolve(strict=True), dest, args.panel, files, grade_dir)
+    write_json(grade_dir / "paired.json", summarize(rows))
 
 
 if __name__ == "__main__":

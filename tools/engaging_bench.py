@@ -139,6 +139,9 @@ def check_trace(rows, trace, width):
     checks = rollbacks = continued = full = bonus_slots = 0
     for row in rows:
         cycles = groups[row["request_ids"][0]]
+        scheduler_checks = row.get("counters", {}).get("hierarchy_outer_checks")
+        if scheduler_checks is not None and scheduler_checks != len(cycles):
+            raise ValueError("Scheduler outer-check count disagrees with the worker trace")
         replay = []
         for idx, cycle in enumerate(cycles):
             if cycle["start"] != row["prompt_tokens"] + len(replay):
@@ -158,7 +161,7 @@ def check_trace(rows, trace, width):
                 full_matches=full, spare_row_nonterminal_matches=bonus_slots)
 
 
-def oracle_check(records, oracle, prompts):
+def oracle_check(records, oracle, prompts, *, policy_deltas=None):
     """Teacher-force each exact and relaxed answer at its own history, including rollbacks."""
     from sglang_engine.divergence import NEAR_TIE
     engine = oracle.engine(Experiment(MODEL, "bf16_ar"))
@@ -167,7 +170,9 @@ def oracle_check(records, oracle, prompts):
         name = label.removesuffix("-fast")
         if name == "replica-dflash":
             continue
-        _, _, delta, _ = METHODS[name]
+        delta = METHODS[name][2] if policy_deltas is None else policy_deltas[label]
+        if not math.isfinite(delta) or delta < 0:
+            raise ValueError("Invalid oracle policy threshold")
         gaps = []
         for row in rows:
             tokens = tuple(row["token_ids"])
@@ -285,8 +290,10 @@ def execute(stage, replica, out, rotation):
         mode = METHODS[name][1]
         if name != "bf16":
             counter = ("bf16" if METHODS[name][0] == "direct" else "replica") + "_verification_proposed"
+            if mode == "hier":
+                counter = "hierarchy_outer_checks"
             if not any(row["counters"].get(counter, 0) > 0 for row in rows):
-                raise ValueError(f"{name} reported no speculative draft proposals")
+                raise ValueError(f"{name} reported no speculative activity")
         logs = logfile.read_text(errors="replace")
         activated = [s for s in logs.splitlines() if " constructed over " in s and "tinyml_sglang:" in s]
         if (mode == "off" and activated) or (mode != "off" and not any(f"(mode={mode})" in s for s in activated)):

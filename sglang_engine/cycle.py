@@ -190,6 +190,7 @@ def generate(
     trace: Trace | None = None,
     max_seq_len: int | None = None,
     adaptive_min: int | None = None,
+    hierarchy_worker: bool = False,
 ) -> Generation:
     """Device-resident counterpart of `decoding.generate` for the SGLang engines.
 
@@ -227,6 +228,8 @@ def generate(
             "in-server DFlash verification is exact greedy."
         )
     inner_stage = "bf16_verification" if mode in {"bf16_ar", "direct"} else "replica_verification"
+    if hierarchy_worker:
+        inner_stage = "hierarchy_request"
     stages, counters = defaultdict(float), defaultdict(int)
     output: Tokens = ()
     first_token = None
@@ -262,9 +265,17 @@ def generate(
         stages[inner_stage] += elapsed
         # With a drafter the server reports its own rounds; without one each token is
         # one verifier call with nothing proposed, as in the reference loop.
-        counters[f"{inner_stage}_calls"] += filled.rounds or len(buffer)
-        counters[f"{inner_stage}_proposed"] += filled.proposed
-        counters[f"{inner_stage}_accepted"] += filled.accepted
+        if hierarchy_worker:
+            # One scheduler step publishes an entire BF16-checked buffer. SGLang
+            # charges a fixed DFlash block per step and reports committed length
+            # beyond one token. Neither count measures the inner replica's acceptance.
+            counters["hierarchy_outer_checks"] += filled.rounds
+            counters["scheduler_nominal_draft_slots"] += filled.proposed
+            counters["scheduler_nonbonus_tokens"] += filled.accepted
+        else:
+            counters[f"{inner_stage}_calls"] += filled.rounds or len(buffer)
+            counters[f"{inner_stage}_proposed"] += filled.proposed
+            counters[f"{inner_stage}_accepted"] += filled.accepted
         counters["inner_requests"] += int(cap > 0)
         _add_server_timing(stages, "inner", filled)
         if filled.cached_tokens is not None:
@@ -275,7 +286,8 @@ def generate(
             extension = buffer
         else:
             stages["buffer_fill"] += elapsed  # Nested, like the reference loop.
-            counters["inner_rounds"] += filled.rounds or len(buffer)
+            if not hierarchy_worker:
+                counters["inner_rounds"] += filled.rounds or len(buffer)
             counters["buffer_tokens"] += len(buffer)
             began = perf_counter()
             scored = target.score(history, buffer, top_k)

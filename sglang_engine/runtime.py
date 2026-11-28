@@ -440,6 +440,13 @@ class SGLangRuntime(Runtime):
         # Launch (or relaunch for a new block size) before the clock starts.
         inner = self.client(producer, schedule.block_size if drafted else None)
         target = self.client(verifier) if verifier else None
+        overrides = self.options["extra_env"]
+        mode = overrides.get("TINYML_HIER_MODE", os.environ.get("TINYML_HIER_MODE", ""))
+        verifier_path = overrides.get("TINYML_HIER_TARGET", os.environ.get("TINYML_HIER_TARGET", ""))
+        replica_path = self.metadata.get("replica_checkpoint") or ""
+        hierarchy_worker = (producer == "inner" and str(mode).strip().lower() == "hier"
+                            and bool(verifier_path)
+                            and str(replica_path).strip().rstrip("/") != str(verifier_path).strip().rstrip("/"))
         return cycle.generate(
             target,
             inner,
@@ -452,6 +459,7 @@ class SGLangRuntime(Runtime):
             strict_ties=self.strict_ties,
             max_seq_len=self.study.get("max_seq_len"),
             adaptive_min=self.options["adaptive_buffer_min"],
+            hierarchy_worker=hierarchy_worker,
         )
 
     def synchronize(self) -> None:
