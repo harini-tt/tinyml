@@ -67,6 +67,38 @@ def summarize_row(gaps, best, stop, row, method, eos):
     return result
 
 
+def load_reference(key):
+    tok = transformers.AutoTokenizer.from_pretrained(
+        key, revision=CHECKPOINTS[key], local_files_only=True
+    )
+    model = transformers.AutoModelForCausalLM.from_pretrained(
+        key,
+        revision=CHECKPOINTS[key],
+        dtype=torch.bfloat16,
+        device_map={"": "cuda:0"},
+        attn_implementation="sdpa",
+        local_files_only=True,
+    ).eval()
+    stop_ids = model.generation_config.eos_token_id
+    eos = {stop_ids} if isinstance(stop_ids, int) else set(stop_ids)
+
+    def prefix_for(p):
+        return tok.apply_chat_template(
+            [{"role": "user", "content": format_prompt(p)}],
+            tokenize=True,
+            return_dict=False,
+            add_generation_prompt=True,
+            enable_thinking=False,
+        )
+
+    def replay(prefix, ids):
+        full = torch.tensor([prefix + ids[:-1]], device="cuda")
+        logits = model(input_ids=full, use_cache=False).logits[0, -len(ids) :]
+        return score_logits(logits, torch.tensor(ids, device="cuda"), eos)
+
+    return model, eos, prefix_for, replay
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--control-records", type=Path, required=True)
@@ -114,33 +146,7 @@ def main():
             raise ValueError("Extension exclusions refer to a different prior panel")
         info["manifest_sha256"] = manifest_sha
         info["generation_job"] = source["job"]
-    tok = transformers.AutoTokenizer.from_pretrained(
-        key, revision=CHECKPOINTS[key], local_files_only=True
-    )
-    model = transformers.AutoModelForCausalLM.from_pretrained(
-        key,
-        revision=CHECKPOINTS[key],
-        dtype=torch.bfloat16,
-        device_map={"": "cuda:0"},
-        attn_implementation="sdpa",
-        local_files_only=True,
-    ).eval()
-    stop_ids = model.generation_config.eos_token_id
-    eos = {stop_ids} if isinstance(stop_ids, int) else set(stop_ids)
-
-    def prefix_for(p):
-        return tok.apply_chat_template(
-            [{"role": "user", "content": format_prompt(p)}],
-            tokenize=True,
-            return_dict=False,
-            add_generation_prompt=True,
-            enable_thinking=False,
-        )
-
-    def replay(prefix, ids):
-        full = torch.tensor([prefix + ids[:-1]], device="cuda")
-        logits = model(input_ids=full, use_cache=False).logits[0, -len(ids) :]
-        return score_logits(logits, torch.tensor(ids, device="cuda"), eos)
+    model, eos, prefix_for, replay = load_reference(key)
 
     with torch.inference_mode():
         smoke = {p["prompt_id"]: p for p in panel("smoke")}
