@@ -53,9 +53,9 @@ the replica was not quantized on:
    replica's token has exactly BF16's best logit (Study 6).
 
 **Biggest levers** (section 6): stop rejecting BF16's own ties and check earlier when
-the replica is unsure (together modelled at 1.14x to about 1.25x on the L40S, exact
-output up to ties; ready to run, not yet measured), make the replica agree with BF16
-more often, and make the replica's round cheaper.
+the replica is unsure (together modelled to take the L40S from 1.14x to about 1.25x,
+with output that is exact up to ties; ready to run, not yet measured), make the replica
+agree with BF16 more often, above all on code, and make the replica's round cheaper.
 
 ## 2. The algorithm
 
