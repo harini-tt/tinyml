@@ -28,7 +28,10 @@ fi
 complete=("$state/runs/$4"/extension-panel-*/extension/paired.json)
 test "${#complete[@]}" -eq 1
 dir=$(dirname "${complete[0]}")
-if [[ "$stage" == grade ]]; then
+if [[ "$stage" == fidelity ]]; then
+ cmp "${locks[0]}" "$dir/extension-lock.json"
+ exec "$python_bin" -m tools.engaging.fidelity --run "$dir" --panel extension --control-records "$(dirname "$dir")/smoke/bf16/records.jsonl" --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}"
+elif [[ "$stage" == grade ]]; then
  exec "$python_bin" -m tools.engaging.quality_extension grade --image "$image" --lock "${locks[0]}" --out "$(dirname "$dir")"
 elif [[ "$stage" == expanded ]]; then
  exec "$python_bin" -m tools.engaging.plus_quality --assets "$state/evalplus-assets" --out "$state/runs/$SLURM_JOB_ID/plus-quality-${SLURM_RESTART_COUNT:-0}" --image "$image" --run optimized-extension extension "$dir"

@@ -11,7 +11,7 @@ import transformers
 from data import format_prompt, read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from sglang_engine.divergence import NEAR_TIE
-from tools.engaging_bench import METHODS, TARGET, check_records, digest, panel
+from tools.engaging_bench import MAN, METHODS, TARGET, check_records, digest, panel
 
 
 def score_logits(logits, tokens, eos):
@@ -72,7 +72,7 @@ def main():
     parser.add_argument("--control-records", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--run", type=Path)
-    parser.add_argument("--panel", choices=("smoke", "evaluation", "confirmation"))
+    parser.add_argument("--panel", choices=("smoke", "evaluation", "confirmation", "extension"))
     args = parser.parse_args()
     if bool(args.run) != bool(args.panel):
         parser.error("--run and --panel must be provided together")
@@ -96,6 +96,15 @@ def main():
         control_sha256=digest(args.control_records),
         input_sha256={},
     )
+    if args.panel == "extension":
+        lock = json.loads((args.run / "extension-lock.json").read_text())
+        manifest_sha = digest(MAN / "extension.jsonl")
+        if lock["sha256"] != manifest_sha or set(lock["methods"]) != set(METHODS):
+            raise ValueError("Replay extension differs from the timed manifest or methods")
+        if any(digest(MAN / (s + ".jsonl")) != h for s, h in lock["prior"].items()):
+            raise ValueError("Extension exclusions refer to a different prior panel")
+        info["manifest_sha256"] = manifest_sha
+        info["generation_job"] = source["job"]
     tok = transformers.AutoTokenizer.from_pretrained(
         key, revision=CHECKPOINTS[key], local_files_only=True
     )
