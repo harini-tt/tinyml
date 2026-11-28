@@ -15,6 +15,7 @@ from sglang_engine.client import fill_request,parse_fill
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.backlog import ordered_tasks,start_engine
 from tools.engaging.variant_oracle import check_variants
+from tools.engaging import request_bursts
 from tools.engaging.development import invoke
 from tools.engaging_bench import check_records,configuration,digest,identity,monitor_gpu,panel
 
@@ -62,25 +63,27 @@ def summarize(rows):
                 tokens=sum(r["completion_tokens"] for r in rows))
 
 
-def worker(out,rep,gpu,method,stage,rate):
+def worker(out,rep,gpu,method,stage,rate,services=None):
     dest=out/stage/method
     rt,engine,batch=start_engine(method,rep,gpu,dest)
-    cohort=ordered_tasks()[:8] if stage=="guard" else tasks()
-    schedule=[0.]*len(cohort) if stage=="guard" else arrivals(rate)
+    guarding=stage in ("guard","guard-bursts")
+    burst = services is not None and stage != "guard"
+    cohort=ordered_tasks()[:8] if guarding else (request_bursts.paired_tasks() if burst else tasks())
+    schedule=[0.]*len(cohort) if guarding or burst else arrivals(rate)
     requests=[]
     for i,task in enumerate(cohort):
         hist=rt.encode(format_prompt(task),False)
-        cap=(64,48,1,2,32,40,16,24)[i] if stage=="guard" else 1024-len(hist)
+        cap=(64,48,1,2,32,40,16,24)[i] if guarding else 1024-len(hist)
         requests.append((task,fill_request(hist,cap,rt.eos_token_ids),cap))
     try:
         warm=[rt.encode(f"Give an example of velocity on train {i}.",False) for i in range(batch)]
         engine.generate(input_ids=[list(x) for x in warm],sampling_params=[fill_request(x,16,rt.eos_token_ids)["sampling_params"] for x in warm])
         engine.flush_cache()
-        async def wave():
+        async def wave(entries,scheduled):
             start=perf_counter()
             async def one(i,entry):
                 task,request,cap=entry
-                await asyncio.sleep(max(0,start+schedule[i]-perf_counter()))
+                await asyncio.sleep(max(0,start+scheduled[i]-perf_counter()))
                 rid=uuid4().hex
                 sent=perf_counter()-start
                 raw=await engine.async_generate(**request,rid=rid)
@@ -91,12 +94,26 @@ def worker(out,rep,gpu,method,stage,rate):
                     or set(ids[:-1]) & rt.eos_token_ids or len(ids)<cap and ids[-1] not in rt.eos_token_ids):
                     raise ValueError("Missing native response, cache telemetry or valid stopping")
                 return dict(prompt_id=task["prompt_id"],dataset=task["dataset"],request_ids=[rid],status="ok",
-                    backend={"synthetic":False},arrival_s=schedule[i],dispatch_s=sent,return_s=returned,latency_s=returned-sent,
+                    backend={"synthetic":False},arrival_s=scheduled[i],dispatch_s=sent,return_s=returned,latency_s=returned-sent,
                     ttft_s=r.first_token_s,cached_tokens=r.cached_tokens,rounds=r.rounds,generation_budget=cap,
                     completion_tokens=len(ids),token_ids=ids)
-            return await asyncio.gather(*(one(i,entry) for i,entry in enumerate(requests)))
+            return await asyncio.gather(*(one(i,entry) for i,entry in enumerate(entries)))
         with monitor_gpu(dest/"gpu.csv"):
-            rows=engine.loop.run_until_complete(wave())
+            if burst:
+                rows=[]
+                for i in range(0,len(requests),2):
+                    pair=requests[i:i+2]
+                    engine.flush_cache()
+                    gap=(.02 if i%4 else 0.) if guarding else rate*services[pair[0][0]["prompt_id"]]
+                    result=engine.loop.run_until_complete(wave(pair,[0.,gap]))
+                    enc=[entry[1]["input_ids"] for entry in pair]
+                    common=next((k for k,(a,b) in enumerate(zip(*enc)) if a!=b),min(map(len,enc)))
+                    for row in result:
+                        row.update(pair=i//2,common_input=common)
+                    rows.extend(result)
+                request_bursts.analyze(rows,expected_pairs=4 if guarding else 32)
+            else:
+                rows=engine.loop.run_until_complete(wave(requests,schedule))
         for row,task in zip(rows,cohort,strict=True):
             row["completion"]=rt.decode(row["token_ids"])
             row["correct"]=grade(task,row["completion"])
@@ -117,24 +134,33 @@ def main():
     p.add_argument("--worker",nargs=2)
     p.add_argument("--rate",type=float,default=1.)
     p.add_argument("--grade",type=Path)
+    p.add_argument("--burst-source",type=Path)
+    p.add_argument("--service-times",type=Path)
     a=p.parse_args()
     out,rep=a.out.resolve(),a.replica.resolve()
+    if bool(a.burst_source) != bool(a.service_times):
+        raise ValueError("Both prior arrival trace and task service times are required")
+    cohort=request_bursts.paired_tasks() if a.burst_source else tasks()
+    services={r["prompt_id"]:r["latency_s"] for r in read_jsonl(a.service_times)} if a.service_times else None
     if a.grade:
         from tools.engaging_grade import publish_grades
         timed=json.loads((out/"results.json").read_text())
         files={s+"-"+m:out/s/m/"records.jsonl" for s,table in timed.items() for m in table}
         scores=lambda tab:{k:{d:sum(r["correct"] for r in rs if r["dataset"]==d) for d in ("gsm8k","mbpp")} for k,rs in tab.items()}
-        publish_grades(a.grade.resolve(strict=True),out,"confirmation",files,scores,task_ids=[r["prompt_id"] for r in tasks()])
+        publish_grades(a.grade.resolve(strict=True),out,"confirmation",files,scores,task_ids=[r["prompt_id"] for r in cohort])
         return
     if a.worker:
         proof=json.loads((out/"gpu-smoke-passed.json").read_text())["identity"]
         if proof["job"]!=os.environ["SLURM_JOB_ID"]:raise ValueError("Wrong native allocation")
         os.environ["TINYML_GPU_UUID"]=proof["uuid"]
-        worker(out,rep,proof["gpu"],*a.worker,a.rate)
+        worker(out,rep,proof["gpu"],*a.worker,a.rate,services)
         return
     past=json.loads(a.backlog.read_text())
     b=select(past)
     if b is None:raise ValueError("Previous waiting backlog did not pass the rule")
+    previous=request_bursts.idle_gate(a.burst_source) if a.burst_source else None
+    if previous and (not previous["advance"] or set(p["prompt_id"] for p in cohort)&set(p["prompt_id"] for p in tasks())):
+        raise ValueError("Burst gate or task disjointness failed")
     out.mkdir(parents=True)
     invoke(["tools.engaging_bench","smoke","--out",str(out),"--replica",str(rep)],out/"gate.log")
     proof=json.loads((out/"gpu-smoke-passed.json").read_text())["identity"]
@@ -142,11 +168,14 @@ def main():
     capacity=64/sum(past[o]["w8-hier"]["seconds"] for o in ("forward","reverse"))
     methods=("w8-early-hier",f"w8-direct-{b}","w8-direct-1")
     write_json(out/"design.json",dict(batch=b,calibration_capacity=capacity,source_sha256=digest(a.backlog),
-        ids=[p["prompt_id"] for p in tasks()],loads=LOADS,script_sha256=digest(Path(__file__))))
+        ids=[p["prompt_id"] for p in cohort],loads=request_bursts.GAPS if previous else LOADS,script_sha256=digest(Path(__file__)),
+        idle_gate=previous, service_sha256=digest(a.service_times) if previous else None,
+        arrival_sha256=digest(a.burst_source/"results.json") if previous else None))
     def measure(m,stage,rate):
         dest=out/stage/m
         dest.mkdir(parents=True)
         invoke(["tools.engaging.arrival_load","--out",str(out),"--replica",str(rep),"--backlog",str(a.backlog),
+                *(["--burst-source",str(a.burst_source),"--service-times",str(a.service_times)] if previous else []),
                 "--worker",m,stage,"--rate",str(rate)],dest/"run.log")
         log=(dest/"run.log").read_text()
         w8="tinyml draft W8 ready" in log and any(m in log for m in ("tinyml draft W8 graph sampler installed","tinyml draft W8 eager sampler used"))
@@ -161,11 +190,24 @@ def main():
                               {m:("hier-exact" if m.endswith("-hier") else "dflash") for m in methods})
     finally:rt.close()
     write_json(out/"arrival-smoke.json",checks)
+    if previous:
+        burst_guards={m:measure(m,"guard-bursts",1.) for m in methods}
+        oracle=sglang_runtime(trial.experiment,study)
+        try:
+            replay=check_variants(burst_guards,oracle,{r["prompt_id"]:r for r in ordered_tasks()},
+                                 {m:("hier-exact" if m.endswith("-hier") else "dflash") for m in methods})
+        finally:
+            oracle.close()
+        write_json(out/"burst-smoke.json",replay)
     timed={}
-    for order,method_order,load_order in (("forward",methods,LOADS),("reverse",methods[::-1],LOADS[::-1])):
+    levels=request_bursts.GAPS if previous else LOADS
+    for order,method_order,load_order in (("forward",methods,levels),("reverse",methods[::-1],levels[::-1])):
         for load in load_order:
             stage=f"{order}-{load}"
-            timed[stage]={m:summarize(measure(m,stage,capacity*load)) for m in method_order}
+            if previous:
+                timed[stage]={m:request_bursts.analyze(measure(m,stage,load)) for m in method_order}
+            else:
+                timed[stage]={m:summarize(measure(m,stage,capacity*load)) for m in method_order}
     write_json(out/"results.json",timed)
 
 if __name__=="__main__":

@@ -388,3 +388,13 @@ def test_combined_prefill_selection_uses_within_policy_baseline():
     assert selection["hierarchy"]=="h4-seeded-fixed"
     tables["h4-fixed"]=table(1.)
     assert not joint_selection(tables)["advance"]
+
+
+def test_burst_accounting_counts_overlap_and_rejects_stale_prefix():
+    from tools.engaging.request_bursts import analyze
+    pair=[dict(pair=0,arrival_s=t,dispatch_s=t,return_s=1.+t,cached_tokens=0,
+               common_input=3,request_ids=[str(t)]) for t in (0.,.25)]
+    assert analyze(pair,expected_pairs=1)["pairs_with_overlapping_requests"]==1
+    pair[1]["cached_tokens"]=4
+    with pytest.raises(ValueError):
+        analyze(pair,expected_pairs=1)
