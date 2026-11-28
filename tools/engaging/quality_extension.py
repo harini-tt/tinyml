@@ -10,7 +10,7 @@ import re
 from tempfile import TemporaryDirectory
 
 from data import format_prompt, numeric_answer, read_jsonl, write_json, write_jsonl
-from run import run
+from run import run, validate_manifest
 from tools.engaging_data import RAW, SOURCES, code_problem
 from tools.engaging_bench import (
     MAN,
@@ -195,6 +195,19 @@ def lock(image, out):
     )
 
 
+def extension_trial(method, stage, replica, gpu, directory, locked_counts):
+    study, trial = configuration(
+        method, "smoke" if stage == "guard" else "confirmation", replica, gpu, directory
+    )
+    if stage == "extension":
+        study["evaluation_per_dataset"] = locked_counts
+    if method in ("dflash", "dflash-relaxed"):
+        study["sglang"]["extra_env"]["TINYML_HIER_MODE"] = "draft-w8"
+    prompts = panel("smoke" if stage == "guard" else "extension")
+    validate_manifest(prompts, trial.phase, study)
+    return study, trial, prompts
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("stage", choices=("lock", "panel", "grade"))
@@ -247,21 +260,23 @@ def main():
             raise ValueError("New allocation")
         os.environ["TINYML_GPU_UUID"] = proof["uuid"]
         directory = out / stage / method
-        study, trial = configuration(
-            method,
-            "smoke" if stage == "guard" else "confirmation",
-            args.replica,
-            proof["gpu"],
-            directory,
+        study, trial, rows = extension_trial(
+            method, stage, args.replica, proof["gpu"], directory, spec["counts"]
         )
-        if method in ("dflash", "dflash-relaxed"):
-            study["sglang"]["extra_env"]["TINYML_HIER_MODE"] = "draft-w8"
-        rows = panel("smoke" if stage == "guard" else "extension")
         with monitor_gpu(directory.with_name(method + "-gpu.csv")):
             counts = run([trial], rows, study, "sglang", str(directory))
         if counts != {"ok": len(rows), "unsupported": 0, "error": 0}:
             raise ValueError(counts)
         return
+    for method in METHODS:
+        extension_trial(
+            method,
+            "extension",
+            args.replica,
+            "preflight",
+            dest / method,
+            spec["counts"],
+        )
     out.mkdir(parents=True)
     invoke(
         [
