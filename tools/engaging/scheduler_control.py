@@ -18,6 +18,7 @@ from tools.engaging_bench import (
     panel,
 )
 from tools.engaging_stats import comparison
+from tools.engaging_pilot import POLICIES
 
 CONDITIONS = {
     "default": (False, 1088),
@@ -25,6 +26,7 @@ CONDITIONS = {
     "on-long": (False, 1280),
     "matched": (True, 1280),
 }
+MEASURED_CONDITIONS = {**CONDITIONS, "matched-risk": CONDITIONS["matched"]}
 
 
 def configure(method, stage, case, precision, replica, gpu, out):
@@ -35,8 +37,12 @@ def configure(method, stage, case, precision, replica, gpu, out):
     if method.startswith("dflash") and precision == "w8":
         env["TINYML_HIER_MODE"] = "draft-w8"
     role = "inner" if method.startswith("hier") else "target_drafted"
-    disabled, limit = CONDITIONS[case]
-    if role == "inner" and case != "matched":
+    disabled, limit = MEASURED_CONDITIONS[case]
+    if case == "matched-risk":
+        if method != "hier-exact" or precision != "w8":
+            raise ValueError("The promoted policy requires the W8 exact hierarchy")
+        env.update(POLICIES["cumulative-risk"])
+    if role == "inner" and case not in ("matched", "matched-risk"):
         raise ValueError("Hierarchy requires its normal scheduler")
     flags = study["sglang"]["extra_args"].setdefault(role, [])
     while "--context-length" in flags:
@@ -52,10 +58,12 @@ def configure(method, stage, case, precision, replica, gpu, out):
 
 
 def verify(rows, method, case):
-    disable, limit = CONDITIONS[case]
+    disable, limit = MEASURED_CONDITIONS[case]
     role = "inner" if method.startswith("hier") else "target_drafted"
     for r in rows:
         server = r["backend"]["servers"][role]
+        if case == "matched-risk" and any(server["env"].get(k) != v for k, v in POLICIES["cumulative-risk"].items()):
+            raise ValueError("The selected early-verification policy did not reach the server")
         args = server["argv"]
         contexts = [
             int(args[i + 1])
@@ -146,6 +154,7 @@ def main():
         dict(
             precision=args.precision,
             conditions=CONDITIONS,
+            promoted_exact_policy=(POLICIES["cumulative-risk"] if args.precision == "w8" else None),
             panel=phase,
             selection="fastest direct condition on 32 exact dev prompts; keep default within 1%",
             sha256=digest(Path(__file__)),
@@ -238,6 +247,9 @@ def main():
     order = [("hier-exact", "matched"), ("dflash-relaxed", "default")]
     order += [("dflash", c) for c in conditions[::-1]] + [("hier-relaxed", "matched")]
     order += [("dflash-relaxed", c) for c in conditions if c != "default"]
+    if args.precision == "w8":
+        check([("hier-exact", "matched-risk")], "promoted-policy")
+        order.append(("hier-exact", "matched-risk"))
     timed = {m + "-" + c: measure(m, c, phase) for m, c in order}
     pairs = [
         (h + "-matched", direct + "-" + c)
@@ -250,6 +262,9 @@ def main():
         for c in conditions
         if c != "default"
     ]
+    if args.precision == "w8":
+        pairs.append(("hier-exact-matched-risk", "hier-exact-matched"))
+        pairs.extend(("hier-exact-matched-risk", "dflash-" + c) for c in conditions)
     write_json(
         out / "paired.json",
         {a + "_vs_" + b: comparison(timed[b], timed[a]) for a, b in pairs},

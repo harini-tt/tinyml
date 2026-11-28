@@ -253,3 +253,19 @@ def test_native_fp4_vocab_metadata_and_loaded_projection(monkeypatch):
 
     prepare_vocab(native, scheme, layer)
     assert layer.quant_config is original_config
+
+
+def test_promoted_risk_arm_keeps_matched_scheduler(tmp_path):
+    import pytest
+    from tools.engaging.scheduler_control import configure
+    from tools.engaging_pilot import POLICIES
+
+    args = ("w8", tmp_path, "fixture", tmp_path)
+    fixed, _ = configure("hier-exact", "confirmation", "matched", *args)
+    risk, _ = configure("hier-exact", "confirmation", "matched-risk", *args)
+    assert risk["sglang"]["extra_args"] == fixed["sglang"]["extra_args"]
+    assert risk["sglang"]["extra_env"] == {
+        **fixed["sglang"]["extra_env"], **POLICIES["cumulative-risk"],
+    }
+    with pytest.raises(ValueError, match="W8 exact hierarchy"):
+        configure("dflash", "confirmation", "matched-risk", *args)
