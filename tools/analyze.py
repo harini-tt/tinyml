@@ -210,30 +210,89 @@ def trace(name: str) -> list[dict]:
     return [json.loads(line) for line in path.open()] if path.exists() else []
 
 
-def requests(name: str) -> list[tuple[str | None, list[dict]]]:
-    """A trace as (dataset, verifications) per request, timed requests only.
+def requests(name: str, ordered: bool = False) -> list[tuple[str | None, list[dict]]]:
+    """Associate trace groups with timed records. Refuse ambiguous legacy joins.
 
-    A request's first verification starts at its prompt length and its committed tokens
-    add up to its answer length minus one, which identifies its row in the run's
-    records. A warm-up pass sends every prompt once more; the later copy is kept.
+    Records with request IDs are joined on them. Older traces have none and are joined on
+    prompt and answer length, which is refused when two requests share both or a traced
+    request matches no record. `ordered=True` is for an older run known to have served
+    its requests one at a time: run.py sends each prompt's warm-up requests and then its
+    timed one, in the order of the records, so with n requests per record the timed one
+    is every n-th (a warm-up answer can have another length, which the length join
+    cannot place). Every pair must still agree on both lengths, so a trace that does not
+    fit this picture is refused too.
     """
-    groups = []
+    groups = {}
     for row in trace(name):
-        if not groups or groups[-1][0]["request"] != row["request"]:
-            groups.append([])
-        groups[-1].append(row)
+        validate_trace_decision(row)
+        groups.setdefault(row["request"], []).append(row)
     path = RESULTS / name / "records.jsonl"
-    known = {}
-    if path.exists():
-        for line in path.open():
-            r = json.loads(line)
-            if r["status"] == "ok":
-                known[(r["prompt_tokens"], r["completion_tokens"])] = r["dataset"]
+    if not path.exists():
+        if groups:
+            raise ValueError(f"Timed records are required to identify requests in {name}")
+        return []
+    records = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    records = [row for row in records if row["status"] == "ok"]
+    if any("request_ids" in row for row in records):
+        matched = []
+        seen = set()
+        for row in records:
+            ids = row.get("request_ids")
+            if not ids or seen.intersection(ids) or len(set(ids)) != len(ids):
+                raise ValueError("Missing or duplicated timed request ID")
+            seen.update(ids)
+            for rid in ids:
+                if rid not in groups:
+                    if row["completion_tokens"] > 1:
+                        raise ValueError(f"Missing hierarchy trace for {rid}")
+                    continue  # A single prefill token has no decode cycle.
+                matched.append((row["dataset"], groups[rid]))
+        return matched
+    if ordered:
+        each = len(groups) // len(records) if records else 0
+        timed = list(groups.values())[each - 1::each] if each else []
+        if len(groups) != each * len(records) or any(
+                (group[0]["start"], sum(row["committed"] for row in group) + 1)
+                != (record["prompt_tokens"], record["completion_tokens"])
+                for record, group in zip(records, timed)):
+            raise ValueError(f"The trace of {name} does not follow its timed records in order")
+        return [(record["dataset"], group) for record, group in zip(records, timed)]
+    by_length = {}
+    for row in records:
+        key = (row["prompt_tokens"], row["completion_tokens"])
+        if key in by_length:
+            raise ValueError(f"Ambiguous legacy timing records for lengths {key}")
+        by_length[key] = row
     latest = {}
-    for group in groups:
-        key = (group[0]["start"], sum(r["committed"] for r in group) + 1)
+    for group in groups.values():
+        key = (group[0]["start"], sum(row["committed"] for row in group) + 1)
+        if key not in by_length:
+            raise ValueError(f"Unmatched legacy trace lengths {key}")
+        if key in latest:
+            def without_ids(rows):
+                return [{k: v for k, v in row.items() if k != "request"} for row in rows]
+            if without_ids(group) != without_ids(latest[key]):
+                raise ValueError(f"Ambiguous legacy trace for lengths {key}")
         latest[key] = group
-    return [(known.get(key), group) for key, group in latest.items()] if known else [(None, g) for g in groups]
+    if any(key not in latest and key[1] > 1 for key in by_length):
+        raise ValueError("Missing timed legacy trace")
+    return [(by_length[key]["dataset"], group) for key, group in latest.items()]
+
+
+def validate_trace_decision(row):
+    """Independently reproduce the actual rule when the trace contains token-ID evidence."""
+    if "argmax_matches" not in row:
+        return
+    count = row["drafted"]
+    if not all(len(row[key]) == count for key in ("argmax_matches", "stop_mismatches", "gaps")):
+        raise ValueError("Trace arrays have inconsistent lengths")
+    delta = row["delta"]
+    passed = [match or (delta > 0 and not stop and gap <= delta)
+              for match, stop, gap in zip(row["argmax_matches"], row["stop_mismatches"], row["gaps"])]
+    accepted = next((i for i, ok in enumerate(passed) if not ok), count)
+    if (accepted != row["accepted"] or row["committed"] != min(count, accepted + 1)
+            or sum(row["round_tokens"]) != count):
+        raise ValueError("Recorded verification disagrees with token-level trace")
 
 
 def kept(row, threshold):
@@ -244,9 +303,17 @@ def kept(row, threshold):
     token then has a gap of 0, and the engine still rejects it when BF16's argmax
     returned the other one. Any larger threshold keeps such a tie.
     """
-    if abs(threshold - row.get("delta", 0.0)) < 1e-9:
+    actual = row.get("delta", 0.0)
+    if abs(threshold - actual) < 1e-9:
         return row["accepted"]
-    return next((i for i, gap in enumerate(row["gaps"]) if gap > threshold + 1e-6), len(row["gaps"]))
+    if threshold == 0:
+        if "argmax_matches" not in row:
+            raise ValueError("Exact replay of a relaxed trace requires recorded argmax matches")
+        return next((i for i, match in enumerate(row["argmax_matches"]) if not match), row["drafted"])
+    # Historical gap-only traces can replay the historical EOS-permissive rule.
+    stops = row.get("stop_mismatches", ())
+    return next((i for i, gap in enumerate(row["gaps"])
+                 if gap > threshold + 1e-6 or (stops and stops[i])), len(row["gaps"]))
 
 
 def rejected_at(row):
@@ -384,7 +451,7 @@ SCHEDULES = [  # label, simulate() options given the trace's own buffer target
 def trace_studies():
     replay, positions, gaps, sizes, round_rows, datasets, schedules = [], [], [], [], [], [], []
     for setup, name in TRACES:
-        grouped = requests(name)
+        grouped = requests(name, ordered=True)  # TRACES are all one-request-at-a-time runs.
         rows = [row for _, group in grouped for row in group]
         if not rows:
             continue
@@ -595,7 +662,7 @@ def branch_costs():
     """One fork per buffer, replayed on each exact-check trace at several costs of a paired round."""
     out = []
     for setup, name in TRACES:
-        cost, grouped = COSTS.get(name), requests(name)
+        cost, grouped = COSTS.get(name), requests(name, ordered=True)
         if not cost or not grouped:
             continue
         groups = [group for _, group in grouped]
@@ -631,7 +698,7 @@ def faithful_replica():
     """What a replica that stops making its clearest mistakes would give, replayed on each exact trace."""
     out = []
     for setup, name in TRACES:
-        cost, grouped = COSTS.get(name), requests(name)
+        cost, grouped = COSTS.get(name), requests(name, ordered=True)
         if not cost or not grouped:
             continue
         groups = [group for _, group in grouped]
@@ -671,7 +738,7 @@ def who_chose():
     """
     out = []
     for setup, name in TRACES:
-        rows = [row for _, group in requests(name) for row in group]
+        rows = [row for _, group in requests(name, ordered=True) for row in group]
         if not rows or rows[0]["delta"] > 0:
             continue
         seen = {}  # (replica's own token, gap) for every scored token; rejected or not
@@ -799,8 +866,8 @@ STUDIES = [  # table name, heading, how to read it, columns
      "plus each request's two prompt passes, and compared with DFlash's measured time per token on the same "
      "prompts. The first row replays the schedule that was traced, a 64-token buffer; *buffer target 33* is "
      "the 48-token buffer of the headline L40S run and *buffer target 17* the 32-token buffer of the B200 run. "
-     "Checked against measured speeds, the model is within 3%: L40S traced run 4.82 ms a token modelled and "
-     "4.81 measured, 48-token buffer 1.15x modelled and 1.14x measured; B200 traced run 3.88 ms and 3.95, "
+     "Checked against measured speeds, the model is within 3%: L40S traced run 4.83 ms a token modelled and "
+     "4.81 measured, 48-token buffer 1.15x modelled and 1.14x measured; B200 traced run 3.87 ms and 3.95, "
      "32-token buffer 0.75x and 0.78x. The branch rows assume the second branch costs nothing to draft: "
      "they are the most a two-way branch could give, not a forecast (Study 13 charges for it). *Ties kept* "
      "keeps a token whose logit equals BF16's best (`TINYML_HIER_DELTA=0.0001`).",

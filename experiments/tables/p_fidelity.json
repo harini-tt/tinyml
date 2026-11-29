@@ -37,7 +37,7 @@
    "identical": 91,
    "identical_total": 256,
    "max_gap_nats": 1.25,
-   "over_1_nat": 6
+   "over_1_nat": 2
   },
   {
    "id": "replica-ar",
@@ -50,7 +50,7 @@
    "identical": 50,
    "identical_total": 256,
    "max_gap_nats": 8.87,
-   "over_1_nat": 73
+   "over_1_nat": 66
   }
  ],
  "meta": [

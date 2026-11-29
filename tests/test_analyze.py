@@ -125,3 +125,12 @@ def test_keeping_ties_in_the_replay_removes_only_tie_rejections():
     assert analyze.simulate([tied_request()], budget=6, ties=True) == (7, 1, 7)
     # The first request's rejection is a real one (gap 1.0), so keeping ties changes nothing.
     assert analyze.simulate([request()], budget=6, ties=True) == analyze.simulate([request()], budget=6)
+
+
+def test_exact_ties_and_relaxed_stops_follow_runtime_decisions():
+    analyze = load_analyze()
+    row = {"drafted": 3, "accepted": 0, "delta": 0.0, "gaps": [0., .125, 0.],
+           "argmax_matches": [False, False, True], "stop_mismatches": [False, True, False]}
+    assert analyze.kept(row, 0.0) == 0
+    assert analyze.kept(row, 1.0) == 1
+    assert analyze.kept(dict(row, accepted=1, delta=1.), 0.0) == 0

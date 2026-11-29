@@ -20,7 +20,7 @@ MODE_ENV = "TINYML_HIER_MODE"
 #       only what the BF16 verifier accepts (the hierarchical decoder in one process).
 # relaxed: stock DFlash whose accept test forgives a drafted token within
 #       TINYML_HIER_DELTA of the verifier's best logit (the fair relaxed baseline).
-MODES = ("passthrough", "build", "hier", "relaxed")
+MODES = ("passthrough", "build", "hier", "relaxed", "draft-w8")
 CREATE_WORKER = "sglang.srt.speculative.spec_info.SpeculativeAlgorithm.create_worker"
 
 
@@ -34,6 +34,11 @@ def selected_mode(environ=os.environ) -> str | None:
 
 
 def register() -> None:
+    if os.environ.get("TINYML_NVFP4_VOCAB") == "1":
+        from sglang.srt.plugins.hook_registry import HookRegistry, HookType
+        from .fp4_vocab import SCHEME, prepare_vocab
+
+        HookRegistry.register(SCHEME, prepare_vocab, HookType.AROUND)
     mode = selected_mode()
     if mode is None:
         return
@@ -65,6 +70,11 @@ def create_worker(original, algorithm, server_args):
         return worker_class
     from .worker import DELTA_ENV, _delta, build_worker_class
 
+    if mode == "draft-w8":
+        from .draft_projection import build_draft_projection_worker
+
+        delta = _delta(os.environ.get(DELTA_ENV, "0"))
+        return build_draft_projection_worker(build_worker_class(worker_class, "relaxed") if delta else worker_class)
     if mode in ("build", "hier") and serves_the_target(server_args):
         delta = _delta(os.environ.get(DELTA_ENV, "0")) if mode == "hier" else 0.0
         if delta > 0:

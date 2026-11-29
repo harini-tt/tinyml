@@ -133,6 +133,8 @@ def parse_fill(response: Any, eos: frozenset[int]) -> Fill:
         rounds=int(meta.get("spec_verify_ct") or 0),
         proposed=int(meta.get("spec_num_proposed_drafts") or 0),
         accepted=int(meta.get("spec_num_correct_drafts") or 0),
+        request_id=meta.get("id"),
+        first_token_s=_timing(meta).get("first_token_latency"),
         cached_tokens=meta.get("cached_tokens"),
         server_seconds=meta.get("e2e_latency"),
         timing=_timing(meta),

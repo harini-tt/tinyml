@@ -75,6 +75,8 @@ RESOLVED_KEYS = (
     "mamba_radix_cache_strategy",
     "mamba_ssm_dtype",
     "disable_overlap_schedule",
+    "disable_radix_cache",
+    "enable_deterministic_inference",
     "max_total_num_tokens",
     "device_name",
 )
@@ -276,8 +278,13 @@ class SGLangRuntime(Runtime):
     def _metadata(self) -> dict:
         kernels = {role: k.to_dict() for role, k in self.kernels.items()}
         replica = self.kernels.get("replica")
+        env = self.options["extra_env"]
         return {
             "backend": "sglang",
+            "configured_plugin": {k: v for k, v in env.items() if k.startswith("TINYML_HIER_")},
+            "replica_checkpoint": self._checkpoint("replica", self.experiment.replica_precision)[0]
+            if self.experiment.replica_precision else None,
+            "warmup_policy": "separate_prompt" if self.study.get("warmup_prompt") else "per_prompt",
             "synthetic": False,
             # Real low-bit kernels only; unsupported precisions never get this far.
             "speedup_eligible": True,
@@ -435,6 +442,13 @@ class SGLangRuntime(Runtime):
         # Launch (or relaunch for a new block size) before the clock starts.
         inner = self.client(producer, schedule.block_size if drafted else None)
         target = self.client(verifier) if verifier else None
+        overrides = self.options["extra_env"]
+        mode = overrides.get("TINYML_HIER_MODE", os.environ.get("TINYML_HIER_MODE", ""))
+        verifier_path = overrides.get("TINYML_HIER_TARGET", os.environ.get("TINYML_HIER_TARGET", ""))
+        replica_path = self.metadata.get("replica_checkpoint") or ""
+        hierarchy_worker = (producer == "inner" and str(mode).strip().lower() == "hier"
+                            and bool(verifier_path)
+                            and str(replica_path).strip().rstrip("/") != str(verifier_path).strip().rstrip("/"))
         return cycle.generate(
             target,
             inner,
@@ -447,6 +461,7 @@ class SGLangRuntime(Runtime):
             strict_ties=self.strict_ties,
             max_seq_len=self.study.get("max_seq_len"),
             adaptive_min=self.options["adaptive_buffer_min"],
+            hierarchy_worker=hierarchy_worker,
         )
 
     def synchronize(self) -> None:
@@ -459,7 +474,15 @@ class SGLangRuntime(Runtime):
             import pynvml
 
             pynvml.nvmlInit()
-            handle = pynvml.nvmlDeviceGetHandleByIndex(int(str(self.options["gpu"]).split(",")[0]))
+            if "SLURM_JOB_ID" in os.environ:
+                # The benchmark resolves the CUDA device UUID in an isolated preflight.
+                # Numeric ordinals alone can refer to different GPUs in Slurm and NVML.
+                uuid = os.environ.get("TINYML_GPU_UUID") or os.environ.get("CUDA_VISIBLE_DEVICES", "")
+                if not uuid.startswith(("GPU-", "MIG-")) or "," in uuid:
+                    return None
+                handle = pynvml.nvmlDeviceGetHandleByUUID(uuid)
+            else:
+                handle = pynvml.nvmlDeviceGetHandleByIndex(int(str(self.options["gpu"]).split(",")[0]))
             return int(pynvml.nvmlDeviceGetMemoryInfo(handle).used)
         except Exception:
             return None

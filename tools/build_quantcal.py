@@ -45,6 +45,7 @@ def main(argv=None) -> None:
     parser.add_argument("--name", default="quantcal")
     parser.add_argument("--mbpp", help="Path to mbpp.jsonl")
     parser.add_argument("--mbpp-count", type=int, default=256)
+    parser.add_argument("--check-existing", action="store_true", help="Verify an existing manifest before reuse")
     args = parser.parse_args(argv)
     study = tomllib.loads((ROOT / "study.sglang.toml").read_text())
     used = {name: study["calibration_per_dataset"] + study["evaluation_per_dataset"] for name in ("gsm8k", "humaneval")}
@@ -76,7 +77,12 @@ def main(argv=None) -> None:
         other = {json.loads(line)["prompt_id"] for line in (ROOT / "data" / "manifests" / f"{name}.jsonl").open()}
         assert not taken & other, f"overlap with the {name} manifest"
     path = ROOT / "data" / "manifests" / f"{args.name}.jsonl"
-    path.write_text("".join(json.dumps(dict(r, split="calibration")) + "\n" for r in rows))
+    content = "".join(json.dumps(dict(r, split="calibration")) + "\n" for r in rows)
+    if path.exists() and args.check_existing:
+        if path.read_text() != content:
+            raise ValueError(f"Existing calibration manifest differs: {path}")
+    else:
+        path.write_text(content)
     counts = {
         "gsm8k": sum(r["dataset"] == "gsm8k" for r in rows),
         "humaneval": sum(r["prompt_id"].startswith("HumanEval/") for r in rows),

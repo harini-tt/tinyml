@@ -134,13 +134,25 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
             try:
                 references = {}
                 for trial in trials:
+                    warmup_text = study.get("warmup_prompt")
+                    if warmup_text and any(format_prompt(prompt) == warmup_text for prompt in prompts):
+                        raise ValueError("The separate warm-up prompt overlaps the timed manifest")
+                    if warmup_text and study["warmup_repetitions"]:
+                        warm_prefix = runtime.encode(warmup_text, study["thinking"])
+                        warm_budget = generation_budget(study, len(warm_prefix), study.get("warmup_max_new_tokens"))
+                        for _ in range(study["warmup_repetitions"]):
+                            if phase == "profile":
+                                _profile(runtime, trial, warm_prefix)
+                            else:
+                                runtime.generate(trial.experiment, warm_prefix, trial.schedule, warm_budget)
                     for prompt in prompts:
                         preparation_error = None
                         prompt_tokens = budget = None
                         try:
                             prefix = runtime.encode(format_prompt(prompt), study["thinking"])
                             prompt_tokens = len(prefix)
-                            budget = generation_budget(study, prompt_tokens)
+                            requested = prompt.get("max_new_tokens") if study.get("per_prompt_budget") else None
+                            budget = generation_budget(study, prompt_tokens, requested)
                             if phase == "profile" and study.get("max_seq_len") is not None:
                                 if prompt_tokens + trial.verification_width + 1 > study["max_seq_len"]:
                                     raise ValueError(
@@ -161,7 +173,7 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                     budget,
                                 )
                                 references[prompt["prompt_id"]] = reference.token_ids
-                            for _ in range(study["warmup_repetitions"]):
+                            for _ in range(0 if warmup_text else study["warmup_repetitions"]):
                                 if phase == "profile":
                                     _profile(runtime, trial, prefix)
                                 else:
@@ -246,6 +258,8 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                             counts[row["status"]] += 1
                             records.write(json.dumps(row, allow_nan=False) + "\n")
                             records.flush()
+                            if row["status"] == "error" and study.get("stop_on_error"):
+                                raise RuntimeError(f"{row['prompt_id']}: {row['error']}")
             finally:
                 runtime.close()
     write_json(destination / "summary.json", counts)

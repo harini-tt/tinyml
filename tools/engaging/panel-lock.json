@@ -1,0 +1,32 @@
+{
+  "sources": {
+    "gsm8k": [
+      "openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl",
+      "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14"
+    ],
+    "humaneval": [
+      "openai/human-eval/b9453e8f1865df0a0057a1383767caa400acfbcf/data/HumanEval.jsonl.gz",
+      "1d49078ba3e2b196b9344535bef34a43021f038fad9561d6ee7c53450609a6a2"
+    ],
+    "mbpp": [
+      "google-research/google-research/215d34f3e54ac2151a866002fdbe6243a6a04631/mbpp/mbpp.jsonl",
+      "ccf64ceae9c5403bf50a044cb6d505bfd2a2963ee58338ba268fd65beab92a9f"
+    ]
+  },
+  "counts": {
+    "gsm8k": 128,
+    "mbpp": 128
+  },
+  "panels": {
+    "calibration": "366caefc238e6969c80ac13758fefece6690ca30b8b85d5588c0b8ffdd8ecae6",
+    "evaluation": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+    "quantcal": "289f82585924864229554cb5c7200a6adc12a9f9cbfc362103d932ba2b7adb45",
+    "quantcal2": "2113b9f7c6fc005d139876a5369e5689d3da616f981d92a8fe8509a4ec4ead1f",
+    "confirmation": "71e8f6a13955a4207e9dac3a9050afe6fb8fb4539eb2a911bbf3071687a7efea"
+  },
+  "primary": "paired ratio of total completion time; stratified paired prompt bootstrap",
+  "quality": "per dataset, lower endpoint of paired 95% accuracy-difference interval >= -0.01",
+  "exact_width": 48,
+  "relaxed_width": 64,
+  "relaxed_delta": 1.0
+}

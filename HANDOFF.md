@@ -1,5 +1,62 @@
 # Handoff: hierarchical speculative decoding
 
+The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) links the per-task results and raw evidence.
+
+## 0. Two lines of work, merged on 2026-11-28
+
+This branch holds two sets of experiments on the same idea. **This file** covers the
+runs on Modal (Videet and Harini): L40S, A10G, L4, A100, H100, H200 and B200, Qwen3-4B,
+8B and 32B, and the trace studies. **The Engaging handoff** linked above covers Ani's
+runs on the MIT Engaging cluster: RTX A6000, L40S, A100, H200, B200 and L4, with a
+patched worker, quantized DFlash layers and a shared prompt pass. Numbers quoted here
+from the Engaging work are copied from its handoff and report; they were not re-run on
+Modal.
+
+**Where both measured the same thing, they agree.**
+
+| Quantity | Modal (this file) | Engaging |
+| --- | --- | --- |
+| L40S, Qwen3-8B, exact, hierarchy vs DFlash | 1.14x to 1.16x on 255 held-out prompts | 1.15x (1.11x to 1.19x) on 256 |
+| L40S, relaxed at 1.0 | 1.34x (1.31x to 1.38x) | 1.41x (1.37x to 1.46x), stop tokens protected |
+| 4-bit replica alone vs BF16 on the L40S | 2.57x | 2.57x |
+| B200, Qwen3-8B, exact | 0.52x (calibration prompts) | 0.53x (0.51x to 0.54x) |
+| Against the QuantSpec-style scheme | 1.9x to 3.0x on nine GPU and model pairs | 2.67x on the A6000 |
+| Checking earlier when the replica is unsure | +5% modelled from traces (Study 12) | +4.6% to +5.7% measured on 256 L40S prompts |
+| More quantization data for the replica | 1.16x with 1,044 prompts against 1.14x with 276 | 0.99x with 786 against 276 |
+| Share of two-way forks that would be used | 19% to 26% (Study 13) | 14% to 20% |
+| The replay counted BF16 ties as accepted | found and fixed (LOG 70) | found and fixed (its report, audit item 4) |
+
+**What the Engaging work adds, and what it supersedes here.**
+
+- *The A6000 prediction held:* 1.13x exact and 1.33x relaxed. Section 5 of this file
+  only predicted it.
+- *The best measured configuration is theirs.* On the L40S an 8-bit draft-side output
+  projection with early checks gives 1.30x exact; 4-bit learned DFlash layers in the
+  hierarchy against 8-bit ones in tuned DFlash give **1.32x exact and 1.61x relaxed**;
+  sharing BF16's prompt pass adds another 1.09x to 1.12x. The headline numbers in
+  sections 1 and 3 of this file (1.16x and 1.34x) are the plain configuration.
+- *Qwen3-4B wins on the L4:* 1.21x exact and 1.45x relaxed with batch-invariant
+  FlashInfer and the radix cache off. This file's 4B rows (0.94x on the A10G, 0.97x on
+  the L4) used the stock settings and a replica quantized on 32 sequences.
+- *Worker fixes.* The step could commit past the remaining token budget, and the two
+  relaxed paths treated stop tokens differently. Both are fixed in the merged plugin.
+- *Early checks do not help the relaxed rule* (0.96x there). Section 10's planned
+  `risk` runs are therefore only worth running with the exact rule, and the exact
+  ones are already answered by the row in the table above.
+- *A caution that applies to both sets:* DFlash on the 4-bit replica with no BF16
+  check is the fastest method within one point of BF16's accuracy. The hierarchy's
+  claim is BF16's own output, not accuracy.
+
+**What this file adds to the Engaging work.**
+
+- *Ties as a lever, not only a correctness detail.* A fifth of the exact check's
+  rejections are tokens level with BF16's best logit. Keeping them
+  (`TINYML_HIER_DELTA=0.0001`) models at +5% (section 6). Not yet run on any GPU.
+- *Why the gain is what it is:* the cost model that reproduces measured runs within 3%
+  (Study 12), the price of a branch (Study 13), how far a better replica can go
+  (Study 15), and why code and math differ (Study 11).
+- *Qwen3-32B on the B200 and H200,* including the relaxed runs that reach parity.
+
 Read this first if you are picking the project up. It is organised so that you can stop
 after any section:
 
@@ -16,7 +73,7 @@ after any section:
    [pitfalls](#11-pitfalls).
 
 The one-line-per-experiment record, including everything that did not work, is
-`experiments/LOG.md` (67 entries; "LOG 34" below means entry 34).
+`experiments/LOG.md` (73 entries; "LOG 34" below means entry 34).
 
 ## 1. Summary
 
@@ -176,7 +233,7 @@ Each row is one direction, its outcome, and where the detail is.
 | Verifying early when the replica is unsure (top-two gap under 0.5) | Helps the 4-bit-activation replica on the B200 (317 against 270 tokens/s); no gain on the L40S (1.07x against 1.09x), because every extra BF16 pass costs about two BF16 steps | LOG 34, 41 |
 | Verifying early on accumulated risk (`TINYML_HIER_RISK_CAP`): each token adds `1 - gap / margin`, check when the sum passes a cap | Built and CPU-tested in commit `e30ffb4`; not yet measured on a GPU. Study 12's replay is the cheap way to pick the cap first | section 9 |
 | Re-using the rest of a buffer after BF16 corrects a token | Ruled out without building it: the continuation changes after a correction (Study 8) | LOG 59 |
-| Branching at unsure tokens, so BF16 can switch branch | Not built, and not worth building first. A free branch at every unsure token models at 1.31x to 1.41x on the L40S (0.85x to 0.93x on the B200, Study 12), but a branch an engine can run, one fork per buffer at its real cost, models at 1.06x to 1.20x: no better than a check schedule that needs no branch (1.21x, Study 13) | LOG 58, 60, 68 |
+| Branching at unsure tokens, so BF16 can switch branch | Not built, and not worth building first. A free branch at every unsure token models at 1.30x to 1.40x on the L40S (0.86x to 0.94x on the B200, Study 12), but a branch an engine can run, one fork per buffer at its real cost, models at 1.06x to 1.20x: no better than a check schedule that needs no branch (1.20x, Study 13) | LOG 58, 60, 68 |
 | Keeping a token that ties with BF16's best logit (`TINYML_HIER_DELTA=0.0001`) | Found in the traces, not yet run: 21% to 24% of the exact check's rejections are such ties. Modelled at +5% on the L40S and the B200 (Study 12). Studies `l40s-ties-k48-q1k` and `l40s-ties-k48-q1k-risk` are ready | LOG 71 |
 
 **Engine**
@@ -248,25 +305,27 @@ What the studies below say, in order of how much each matters:
 - **What a better schedule, kept ties or a branch could give (Study 12).** Replayed on
   the L40S trace with a cost model: the 48-token buffer of the headline run is 1.15x
   (measured 1.14x; the model is within 3% of every run it can be checked against);
-  checking right after an unsure token once the buffer holds 16 is 1.21x; keeping ties
-  1.18x to 1.21x; both together 1.25x; a two-way branch at unsure tokens, if it were
-  free to draft, 1.31x to 1.41x; no rejections 1.56x. At 32B on the B200 the same rows
-  are 0.75x (measured 0.78x), 0.78x, 0.75x to 0.79x, 0.81x, 0.85x to 0.93x and 1.02x.
-  Early checks have been measured only on calibration prompts (+3% to +17% on the
-  B200, LOG 34 and 41); on held-out prompts, where rejections are twice as common, the
-  runs are waiting for GPU time (section 10).
+  checking right after an unsure token once the buffer holds 16 is 1.20x; keeping ties
+  1.17x to 1.20x; both together 1.25x; a two-way branch at unsure tokens, if it were
+  free to draft, 1.30x to 1.40x; no rejections 1.56x. At 32B on the B200 the same rows
+  are 0.75x (measured 0.78x), 0.78x, 0.75x to 0.79x, 0.82x, 0.86x to 0.94x and 1.02x.
+  Early checks were measured here only on calibration prompts (+3% to +17% on the
+  B200, LOG 34 and 41). The Engaging runs measured them on 256 fresh L40S prompts:
+  +4.6% to +5.7% with the exact rule, which is what this replay predicts, and a loss
+  (0.96x) with the relaxed rule (section 0).
 - **A branch that has to be paid for is worth much less (Study 13).** The free-branch
   rows above fork at every unsure token. An engine can hold one fork per buffer, and the
   first unsure token of a buffer is the one BF16 rejects only about one time in four. On
-  the L40S that models at 1.19x if the second sequence is free and 1.06x to 1.13x if a
+  the L40S that models at 1.19x if the second sequence is free and 1.06x to 1.12x if a
   round with two sequences costs 1.2 to 1.4 times a round with one; with a check at a
-  second unsure token, 1.15x to 1.20x. The early-check schedule alone models at 1.21x.
+  second unsure token, 1.15x to 1.20x. The early-check schedule alone models at 1.20x
+  to 1.21x.
 - **The drafter's disagreement marks risky tokens but adds nothing to the schedule
   (Study 14).** The replica's own tokens, where the drafter had proposed something
   else, are 15% of tokens and 61% of rejections. The replica's top-two gap already says
   most of this: a rule built from measured rejection rates by gap and by who chose the
   token, fitted on half the prompts and replayed on the rest, models at 1.21x, the same
-  as the simple rule. The check schedule tops out near 1.21x on the L40S whatever the
+  as the simple rule. The check schedule tops out near 1.2x on the L40S whatever the
   rule. The drafter is also no tie-breaker: at a near-tie BF16 sides with the replica's
   first choice about three times in five whether or not the drafter did, so letting the
   replica keep the drafter's token there would add rejections.
@@ -331,20 +390,20 @@ One-server engine, full buffers only. Each BF16 check records, for every buffer 
 
 | Run | Threshold (delta) | Buffer | Full buffers | Tokens kept | Kept | Buffers kept whole | Measured |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | 0 (exact) | 51.9 | 948 | 33.5 | 64.6% | 44.5% | yes |
-| L40S · Qwen3-8B, math and code, exact | 0, ties kept | 51.9 | 948 | 36.8 | 70.9% | 53.2% | replay |
-| L40S · Qwen3-8B, math and code, exact | 0.25 | 51.9 | 948 | 42.1 | 81.1% | 69.7% | replay |
-| L40S · Qwen3-8B, math and code, exact | 0.5 | 51.9 | 948 | 45.5 | 87.7% | 80.5% | replay |
-| L40S · Qwen3-8B, math and code, exact | 1.0 | 51.9 | 948 | 47.9 | 92.3% | 87.8% | replay |
-| L40S · Qwen3-8B, math and code, exact | 2.0 | 51.9 | 948 | 49.4 | 95.1% | 92.3% | replay |
-| L40S · Qwen3-8B, math and code, relaxed delta 1.0 | 1.0 | 52.7 | 684 | 48.7 | 92.3% | 87.7% | yes |
-| L40S · Qwen3-8B, math and code, relaxed delta 1.0 | 2.0 | 52.7 | 684 | 49.7 | 94.4% | 91.2% | replay |
-| B200 · Qwen3-32B, math and code, exact | 0 (exact) | 51.5 | 926 | 31.4 | 61.0% | 39.8% | yes |
-| B200 · Qwen3-32B, math and code, exact | 0, ties kept | 51.5 | 926 | 35.1 | 68.1% | 50.1% | replay |
-| B200 · Qwen3-32B, math and code, exact | 0.25 | 51.5 | 926 | 43.2 | 83.8% | 73.4% | replay |
-| B200 · Qwen3-32B, math and code, exact | 0.5 | 51.5 | 926 | 46.4 | 90.0% | 84.2% | replay |
-| B200 · Qwen3-32B, math and code, exact | 1.0 | 51.5 | 926 | 48.6 | 94.4% | 90.6% | replay |
-| B200 · Qwen3-32B, math and code, exact | 2.0 | 51.5 | 926 | 50.0 | 97.1% | 95.5% | replay |
+| L40S · Qwen3-8B, math and code, exact | 0 (exact) | 51.9 | 928 | 33.4 | 64.4% | 44.3% | yes |
+| L40S · Qwen3-8B, math and code, exact | 0, ties kept | 51.9 | 928 | 36.6 | 70.6% | 52.7% | replay |
+| L40S · Qwen3-8B, math and code, exact | 0.25 | 51.9 | 928 | 42.0 | 80.9% | 69.4% | replay |
+| L40S · Qwen3-8B, math and code, exact | 0.5 | 51.9 | 928 | 45.4 | 87.5% | 80.2% | replay |
+| L40S · Qwen3-8B, math and code, exact | 1.0 | 51.9 | 928 | 47.8 | 92.1% | 87.5% | replay |
+| L40S · Qwen3-8B, math and code, exact | 2.0 | 51.9 | 928 | 49.3 | 95.0% | 92.1% | replay |
+| L40S · Qwen3-8B, math and code, relaxed delta 1.0 | 1.0 | 52.7 | 670 | 48.6 | 92.2% | 87.5% | yes |
+| L40S · Qwen3-8B, math and code, relaxed delta 1.0 | 2.0 | 52.7 | 670 | 49.7 | 94.3% | 91.0% | replay |
+| B200 · Qwen3-32B, math and code, exact | 0 (exact) | 51.5 | 938 | 31.5 | 61.1% | 40.1% | yes |
+| B200 · Qwen3-32B, math and code, exact | 0, ties kept | 51.5 | 938 | 35.1 | 68.1% | 50.2% | replay |
+| B200 · Qwen3-32B, math and code, exact | 0.25 | 51.5 | 938 | 43.2 | 83.8% | 73.6% | replay |
+| B200 · Qwen3-32B, math and code, exact | 0.5 | 51.5 | 938 | 46.5 | 90.2% | 84.4% | replay |
+| B200 · Qwen3-32B, math and code, exact | 1.0 | 51.5 | 938 | 48.7 | 94.5% | 90.7% | replay |
+| B200 · Qwen3-32B, math and code, exact | 2.0 | 51.5 | 938 | 50.1 | 97.2% | 95.5% | replay |
 
 Runs: `trace32b`, `traceL2_q276`, `traceL_q276_d1`.
 
@@ -354,16 +413,16 @@ Exact check, full buffers. *Share* is of all first rejections; *per token* is th
 
 | Run | Buffer positions | First rejections | Share | Per token |
 | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | 1 to 8 | 173 | 32.9% | 2.52% |
-| L40S · Qwen3-8B, math and code, exact | 9 to 16 | 105 | 20.0% | 1.81% |
-| L40S · Qwen3-8B, math and code, exact | 17 to 32 | 147 | 27.9% | 1.54% |
-| L40S · Qwen3-8B, math and code, exact | 33 to 48 | 87 | 16.5% | 1.14% |
-| L40S · Qwen3-8B, math and code, exact | 49 to 64 | 14 | 2.7% | 0.56% |
-| B200 · Qwen3-32B, math and code, exact | 1 to 8 | 200 | 35.9% | 3.05% |
-| B200 · Qwen3-32B, math and code, exact | 9 to 16 | 112 | 20.1% | 2.08% |
-| B200 · Qwen3-32B, math and code, exact | 17 to 32 | 137 | 24.6% | 1.58% |
-| B200 · Qwen3-32B, math and code, exact | 33 to 48 | 84 | 15.1% | 1.21% |
-| B200 · Qwen3-32B, math and code, exact | 49 to 64 | 24 | 4.3% | 1.14% |
+| L40S · Qwen3-8B, math and code, exact | 1 to 8 | 172 | 33.3% | 2.56% |
+| L40S · Qwen3-8B, math and code, exact | 9 to 16 | 102 | 19.7% | 1.8% |
+| L40S · Qwen3-8B, math and code, exact | 17 to 32 | 144 | 27.9% | 1.55% |
+| L40S · Qwen3-8B, math and code, exact | 33 to 48 | 85 | 16.4% | 1.14% |
+| L40S · Qwen3-8B, math and code, exact | 49 to 64 | 14 | 2.7% | 0.58% |
+| B200 · Qwen3-32B, math and code, exact | 1 to 8 | 203 | 36.1% | 3.06% |
+| B200 · Qwen3-32B, math and code, exact | 9 to 16 | 112 | 19.9% | 2.05% |
+| B200 · Qwen3-32B, math and code, exact | 17 to 32 | 138 | 24.6% | 1.57% |
+| B200 · Qwen3-32B, math and code, exact | 33 to 48 | 85 | 15.1% | 1.2% |
+| B200 · Qwen3-32B, math and code, exact | 49 to 64 | 24 | 4.3% | 1.12% |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -373,18 +432,18 @@ Exact check. Tokens are grouped by the replica's own top-two logit gap (how sure
 
 | Run | Replica top-two gap | Share of tokens | Rejected by BF16 | Share of rejections | BF16 took the second choice | Discarded per rejection |
 | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | under 0.25 | 1.0% | 36.5% | 26.0% | 93.5% | 32.7 |
-| L40S · Qwen3-8B, math and code, exact | 0.25 to 0.5 | 1.6% | 27.2% | 32.1% | 93.5% | 30.7 |
-| L40S · Qwen3-8B, math and code, exact | 0.5 to 1 | 3.1% | 9.8% | 22.3% | 89.8% | 30.4 |
-| L40S · Qwen3-8B, math and code, exact | 1 to 2 | 5.7% | 2.6% | 10.9% | 86.2% | 36.8 |
-| L40S · Qwen3-8B, math and code, exact | 2 to 4 | 8.5% | 1.0% | 6.2% | 90.9% | 31.8 |
-| L40S · Qwen3-8B, math and code, exact | 4 or more | 80.1% | 0.0% | 2.5% | 76.9% | 32.2 |
-| B200 · Qwen3-32B, math and code, exact | under 0.25 | 1.3% | 34.7% | 29.8% | 95.2% | 32.1 |
-| B200 · Qwen3-32B, math and code, exact | 0.25 to 0.5 | 2.2% | 24.6% | 34.3% | 92.1% | 32.0 |
-| B200 · Qwen3-32B, math and code, exact | 0.5 to 1 | 4.1% | 8.6% | 22.8% | 92.1% | 33.8 |
-| B200 · Qwen3-32B, math and code, exact | 1 to 2 | 6.9% | 2.0% | 9.0% | 84.0% | 31.7 |
-| B200 · Qwen3-32B, math and code, exact | 2 to 4 | 9.7% | 0.5% | 2.9% | 93.8% | 33.1 |
-| B200 · Qwen3-32B, math and code, exact | 4 or more | 75.8% | 0.0% | 1.3% | 57.1% | 28.7 |
+| L40S · Qwen3-8B, math and code, exact | under 0.25 | 1.0% | 36.6% | 26.3% | 93.4% | 32.7 |
+| L40S · Qwen3-8B, math and code, exact | 0.25 to 0.5 | 1.6% | 27.1% | 31.5% | 93.3% | 30.6 |
+| L40S · Qwen3-8B, math and code, exact | 0.5 to 1 | 3.1% | 9.9% | 22.3% | 90.5% | 30.4 |
+| L40S · Qwen3-8B, math and code, exact | 1 to 2 | 5.7% | 2.7% | 11.1% | 86.2% | 36.8 |
+| L40S · Qwen3-8B, math and code, exact | 2 to 4 | 8.5% | 1.0% | 6.3% | 90.9% | 31.8 |
+| L40S · Qwen3-8B, math and code, exact | 4 or more | 80.2% | 0.0% | 2.5% | 76.9% | 32.2 |
+| B200 · Qwen3-32B, math and code, exact | under 0.25 | 1.3% | 34.9% | 29.9% | 95.2% | 32.4 |
+| B200 · Qwen3-32B, math and code, exact | 0.25 to 0.5 | 2.2% | 24.5% | 34.5% | 92.3% | 32.0 |
+| B200 · Qwen3-32B, math and code, exact | 0.5 to 1 | 4.1% | 8.4% | 22.6% | 92.1% | 33.8 |
+| B200 · Qwen3-32B, math and code, exact | 1 to 2 | 6.9% | 2.0% | 8.9% | 84.0% | 31.7 |
+| B200 · Qwen3-32B, math and code, exact | 2 to 4 | 9.7% | 0.4% | 2.8% | 93.8% | 33.1 |
+| B200 · Qwen3-32B, math and code, exact | 4 or more | 75.8% | 0.0% | 1.2% | 57.1% | 28.7 |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -394,20 +453,20 @@ Exact check. The gap is BF16's best logit minus its logit for the replica's toke
 
 | Run | BF16 gap at the rejection | Share of rejections |
 | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | 0: the two tokens tie | 21.3% |
-| L40S · Qwen3-8B, math and code, exact | up to 0.25 | 32.8% |
+| L40S · Qwen3-8B, math and code, exact | 0: the two tokens tie | 20.7% |
+| L40S · Qwen3-8B, math and code, exact | up to 0.25 | 33.2% |
 | L40S · Qwen3-8B, math and code, exact | 0.25 to 0.5 | 17.7% |
-| L40S · Qwen3-8B, math and code, exact | 0.5 to 1 | 12.6% |
-| L40S · Qwen3-8B, math and code, exact | 1 to 2 | 6.6% |
-| L40S · Qwen3-8B, math and code, exact | 2 to 4 | 6.0% |
-| L40S · Qwen3-8B, math and code, exact | 4 or more | 2.8% |
-| B200 · Qwen3-32B, math and code, exact | 0: the two tokens tie | 24.4% |
-| B200 · Qwen3-32B, math and code, exact | up to 0.25 | 40.8% |
-| B200 · Qwen3-32B, math and code, exact | 0.25 to 0.5 | 13.6% |
-| B200 · Qwen3-32B, math and code, exact | 0.5 to 1 | 8.6% |
-| B200 · Qwen3-32B, math and code, exact | 1 to 2 | 6.5% |
+| L40S · Qwen3-8B, math and code, exact | 0.5 to 1 | 12.7% |
+| L40S · Qwen3-8B, math and code, exact | 1 to 2 | 6.7% |
+| L40S · Qwen3-8B, math and code, exact | 2 to 4 | 6.1% |
+| L40S · Qwen3-8B, math and code, exact | 4 or more | 2.9% |
+| B200 · Qwen3-32B, math and code, exact | 0: the two tokens tie | 24.2% |
+| B200 · Qwen3-32B, math and code, exact | up to 0.25 | 40.9% |
+| B200 · Qwen3-32B, math and code, exact | 0.25 to 0.5 | 13.9% |
+| B200 · Qwen3-32B, math and code, exact | 0.5 to 1 | 8.5% |
+| B200 · Qwen3-32B, math and code, exact | 1 to 2 | 6.4% |
 | B200 · Qwen3-32B, math and code, exact | 2 to 4 | 3.9% |
-| B200 · Qwen3-32B, math and code, exact | 4 or more | 2.2% |
+| B200 · Qwen3-32B, math and code, exact | 4 or more | 2.1% |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -417,9 +476,9 @@ One-server engine, all checks including the short last one of each request. A ro
 
 | Run | Replica rounds per check | Tokens per round | Rounds that kept no draft | Rounds that kept all 16 | Sent per check | Committed per check |
 | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | 8.1 | 5.8 | 14.4% | 7.1% | 46.4 | 32.3 |
-| L40S · Qwen3-8B, math and code, relaxed delta 1.0 | 7.6 | 6.0 | 13.5% | 7.8% | 45.2 | 42.4 |
-| B200 · Qwen3-32B, math and code, exact | 9.4 | 4.9 | 17.8% | 2.9% | 45.9 | 30.6 |
+| L40S · Qwen3-8B, math and code, exact | 8.1 | 5.8 | 14.3% | 7.1% | 46.3 | 32.2 |
+| L40S · Qwen3-8B, math and code, relaxed delta 1.0 | 7.6 | 5.9 | 13.5% | 7.7% | 45.1 | 42.2 |
+| B200 · Qwen3-32B, math and code, exact | 9.4 | 4.9 | 17.8% | 2.8% | 45.9 | 30.7 |
 
 Runs: `trace32b`, `traceL2_q276`, `traceL_q276_d1`.
 
@@ -474,41 +533,41 @@ One-server engine, exact check, every BF16 check of the traced run. The last two
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | L40S · Qwen3-8B, math and code, exact | GSM8K | 850 | 48.3 | 71.4% | 44.2% | 78 | 26.3% | 66.2% |
 | L40S · Qwen3-8B, math and code, exact | HumanEval | 334 | 41.1 | 60.8% | 43.4% | 57 | 6.2% | 22.1% |
-| B200 · Qwen3-32B, math and code, exact | GSM8K | 868 | 48.9 | 65.9% | 49.7% | 65 | 29.9% | 78.7% |
+| B200 · Qwen3-32B, math and code, exact | GSM8K | 883 | 48.9 | 66.0% | 49.4% | 65 | 29.6% | 78.4% |
 | B200 · Qwen3-32B, math and code, exact | HumanEval | 311 | 37.7 | 64.6% | 40.5% | 60 | 5.6% | 19.0% |
 
 Runs: `trace32b`, `traceL2_q276`.
 
 ### Study 12. Other check schedules and branching, replayed on the same token streams
 
-Exact check. A trace fixes what the replica drafts and where BF16 rejects, so any rule for *when* to check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the measured time of a replica round plus checks times the measured time of a BF16 check (`COSTS`), and plus each request's two prompt passes, and compared with DFlash's measured time per token on the same prompts. The first row replays the schedule that was traced, a 64-token buffer; *buffer target 33* is the 48-token buffer of the headline L40S run and *buffer target 17* the 32-token buffer of the B200 run. Checked against measured speeds, the model is within 3%: L40S traced run 4.82 ms a token modelled and 4.81 measured, 48-token buffer 1.15x modelled and 1.14x measured; B200 traced run 3.88 ms and 3.95, 32-token buffer 0.75x and 0.78x. The branch rows assume the second branch costs nothing to draft: they are the most a two-way branch could give, not a forecast (Study 13 charges for it). *Ties kept* keeps a token whose logit equals BF16's best (`TINYML_HIER_DELTA=0.0001`).
+Exact check. A trace fixes what the replica drafts and where BF16 rejects, so any rule for *when* to check can be replayed on it (`simulate` in `tools/analyze.py`). Time is modelled as rounds times the measured time of a replica round plus checks times the measured time of a BF16 check (`COSTS`), and plus each request's two prompt passes, and compared with DFlash's measured time per token on the same prompts. The first row replays the schedule that was traced, a 64-token buffer; *buffer target 33* is the 48-token buffer of the headline L40S run and *buffer target 17* the 32-token buffer of the B200 run. Checked against measured speeds, the model is within 3%: L40S traced run 4.83 ms a token modelled and 4.81 measured, 48-token buffer 1.15x modelled and 1.14x measured; B200 traced run 3.87 ms and 3.95, 32-token buffer 0.75x and 0.78x. The branch rows assume the second branch costs nothing to draft: they are the most a two-way branch could give, not a forecast (Study 13 charges for it). *Ties kept* keeps a token whose logit equals BF16's best (`TINYML_HIER_DELTA=0.0001`).
 
 | Run | Schedule | Sent per check | Committed per check | Discarded | Modelled time per token | Modelled vs DFlash |
 | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | As run: check at the buffer target | 47.6 | 32.3 | 32.0% | 4.82 ms | 1.1x |
-| L40S · Qwen3-8B, math and code, exact | Buffer target 17 | 20.4 | 17.5 | 14.1% | 4.74 ms | 1.12x |
-| L40S · Qwen3-8B, math and code, exact | Buffer target 33 | 33.9 | 26.0 | 23.3% | 4.6 ms | 1.15x |
-| L40S · Qwen3-8B, math and code, exact | Buffer target 97 | 83.8 | 42.7 | 49.0% | 5.87 ms | 0.9x |
-| L40S · Qwen3-8B, math and code, exact | Also check after a token with replica gap under 0.5 | 26.6 | 22.9 | 13.9% | 4.38 ms | 1.21x |
-| L40S · Qwen3-8B, math and code, exact | The same, once the buffer holds 16 | 31.5 | 25.9 | 17.9% | 4.39 ms | 1.21x |
-| L40S · Qwen3-8B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 39.1 | 29.2 | 25.3% | 4.57 ms | 1.16x |
-| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 46.6 | 38.3 | 17.8% | 4.05 ms | 1.31x |
-| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 45.9 | 41.0 | 10.7% | 3.76 ms | 1.41x |
-| L40S · Qwen3-8B, math and code, exact | Keep a token level with BF16's best (ties kept) | 47.2 | 34.7 | 26.5% | 4.49 ms | 1.18x |
-| L40S · Qwen3-8B, math and code, exact | Ties kept, and check after a gap under 0.5 once the buffer holds 16 | 31.6 | 26.9 | 14.7% | 4.23 ms | 1.25x |
+| L40S · Qwen3-8B, math and code, exact | As run: check at the buffer target | 47.5 | 32.2 | 32.1% | 4.83 ms | 1.1x |
+| L40S · Qwen3-8B, math and code, exact | Buffer target 17 | 20.4 | 17.5 | 14.2% | 4.75 ms | 1.11x |
+| L40S · Qwen3-8B, math and code, exact | Buffer target 33 | 33.8 | 25.9 | 23.5% | 4.61 ms | 1.15x |
+| L40S · Qwen3-8B, math and code, exact | Buffer target 97 | 83.6 | 42.5 | 49.1% | 5.88 ms | 0.9x |
+| L40S · Qwen3-8B, math and code, exact | Also check after a token with replica gap under 0.5 | 26.6 | 22.9 | 14.1% | 4.39 ms | 1.21x |
+| L40S · Qwen3-8B, math and code, exact | The same, once the buffer holds 16 | 31.5 | 25.8 | 18.0% | 4.39 ms | 1.2x |
+| L40S · Qwen3-8B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 39.0 | 29.1 | 25.4% | 4.58 ms | 1.16x |
+| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 46.5 | 38.1 | 18.1% | 4.06 ms | 1.3x |
+| L40S · Qwen3-8B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 45.8 | 40.8 | 10.9% | 3.77 ms | 1.4x |
+| L40S · Qwen3-8B, math and code, exact | Keep a token level with BF16's best (ties kept) | 47.1 | 34.5 | 26.9% | 4.51 ms | 1.17x |
+| L40S · Qwen3-8B, math and code, exact | Ties kept, and check after a gap under 0.5 once the buffer holds 16 | 31.5 | 26.9 | 14.8% | 4.24 ms | 1.25x |
 | L40S · Qwen3-8B, math and code, exact | No rejections at all (the ceiling) | 45.5 | 45.5 | 0.0% | 3.39 ms | 1.56x |
-| B200 · Qwen3-32B, math and code, exact | As run: check at the buffer target | 47.0 | 30.6 | 34.8% | 3.88 ms | 0.69x |
-| B200 · Qwen3-32B, math and code, exact | Buffer target 17 | 19.7 | 16.7 | 15.1% | 3.54 ms | 0.75x |
-| B200 · Qwen3-32B, math and code, exact | Buffer target 33 | 33.3 | 24.7 | 25.9% | 3.61 ms | 0.74x |
-| B200 · Qwen3-32B, math and code, exact | Buffer target 97 | 83.9 | 39.1 | 53.3% | 5.04 ms | 0.53x |
-| B200 · Qwen3-32B, math and code, exact | Also check after a token with replica gap under 0.5 | 22.8 | 19.8 | 13.2% | 3.35 ms | 0.8x |
-| B200 · Qwen3-32B, math and code, exact | The same, once the buffer holds 16 | 28.7 | 23.3 | 19.1% | 3.41 ms | 0.78x |
-| B200 · Qwen3-32B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 36.3 | 27.1 | 25.3% | 3.53 ms | 0.76x |
-| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 45.6 | 37.6 | 17.7% | 3.12 ms | 0.85x |
-| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 45.1 | 40.8 | 9.5% | 2.86 ms | 0.93x |
-| B200 · Qwen3-32B, math and code, exact | Keep a token level with BF16's best (ties kept) | 46.4 | 33.2 | 28.4% | 3.55 ms | 0.75x |
-| B200 · Qwen3-32B, math and code, exact | Ties kept, and check after a gap under 0.5 once the buffer holds 16 | 28.8 | 24.3 | 15.6% | 3.27 ms | 0.81x |
-| B200 · Qwen3-32B, math and code, exact | No rejections at all (the ceiling) | 44.7 | 44.7 | 0.0% | 2.61 ms | 1.02x |
+| B200 · Qwen3-32B, math and code, exact | As run: check at the buffer target | 47.0 | 30.7 | 34.7% | 3.87 ms | 0.69x |
+| B200 · Qwen3-32B, math and code, exact | Buffer target 17 | 19.7 | 16.7 | 15.1% | 3.53 ms | 0.75x |
+| B200 · Qwen3-32B, math and code, exact | Buffer target 33 | 33.3 | 24.7 | 25.8% | 3.6 ms | 0.74x |
+| B200 · Qwen3-32B, math and code, exact | Buffer target 97 | 83.9 | 39.3 | 53.2% | 5.02 ms | 0.53x |
+| B200 · Qwen3-32B, math and code, exact | Also check after a token with replica gap under 0.5 | 22.8 | 19.8 | 13.1% | 3.34 ms | 0.8x |
+| B200 · Qwen3-32B, math and code, exact | The same, once the buffer holds 16 | 28.8 | 23.3 | 19.0% | 3.4 ms | 0.78x |
+| B200 · Qwen3-32B, math and code, exact | The same with gap under 0.25, once the buffer holds 16 | 36.4 | 27.2 | 25.1% | 3.52 ms | 0.76x |
+| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 0.5, branch drafted for free | 45.6 | 37.7 | 17.4% | 3.11 ms | 0.86x |
+| B200 · Qwen3-32B, math and code, exact | Two-way branch at gap under 1.0, branch drafted for free | 45.2 | 40.9 | 9.4% | 2.85 ms | 0.94x |
+| B200 · Qwen3-32B, math and code, exact | Keep a token level with BF16's best (ties kept) | 46.4 | 33.3 | 28.4% | 3.55 ms | 0.75x |
+| B200 · Qwen3-32B, math and code, exact | Ties kept, and check after a gap under 0.5 once the buffer holds 16 | 28.8 | 24.3 | 15.5% | 3.26 ms | 0.82x |
+| B200 · Qwen3-32B, math and code, exact | No rejections at all (the ceiling) | 44.7 | 44.7 | 0.0% | 2.6 ms | 1.02x |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -518,14 +577,14 @@ Exact check, same replay and cost model as Study 12, but for a branch an engine 
 
 | Run | Rule | Tokens drafted beside a second sequence | Forks used | Committed per check | No branch | Best schedule, no branch | Free | 1.2 | 1.4 | 2.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | Fork at gap under 0.5 | 40.4% | 25.8% | 35.6 | 1.1x | 1.21x | 1.19x | 1.13x | 1.06x | 0.91x |
-| L40S · Qwen3-8B, math and code, exact | Fork at gap under 1.0 | 58.5% | 19.1% | 35.9 | 1.1x | 1.21x | 1.2x | 1.1x | 1.02x | 0.83x |
-| L40S · Qwen3-8B, math and code, exact | Fork at gap under 0.5; check at a second unsure token once the buffer holds 16 | 30.9% | 25.8% | 32.6 | 1.1x | 1.21x | 1.26x | 1.2x | 1.15x | 1.03x |
-| L40S · Qwen3-8B, math and code, exact | Fork at gap under 1.0; check at a second unsure token once the buffer holds 16 | 41.1% | 19.3% | 27.7 | 1.1x | 1.21x | 1.26x | 1.2x | 1.14x | 0.98x |
-| B200 · Qwen3-32B, math and code, exact | Fork at gap under 0.5 | 47.7% | 24.3% | 34.1 | 0.69x | 0.8x | 0.76x | 0.7x | 0.66x | 0.55x |
-| B200 · Qwen3-32B, math and code, exact | Fork at gap under 1.0 | 64.2% | 18.1% | 34.1 | 0.69x | 0.8x | 0.75x | 0.68x | 0.62x | 0.49x |
-| B200 · Qwen3-32B, math and code, exact | Fork at gap under 0.5; check at a second unsure token once the buffer holds 16 | 34.8% | 23.8% | 30.0 | 0.69x | 0.8x | 0.82x | 0.77x | 0.74x | 0.64x |
-| B200 · Qwen3-32B, math and code, exact | Fork at gap under 1.0; check at a second unsure token once the buffer holds 16 | 46.1% | 17.5% | 24.8 | 0.69x | 0.8x | 0.82x | 0.77x | 0.72x | 0.61x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 0.5 | 40.4% | 25.9% | 35.5 | 1.1x | 1.21x | 1.19x | 1.12x | 1.06x | 0.91x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 1.0 | 58.2% | 19.3% | 35.9 | 1.1x | 1.21x | 1.2x | 1.1x | 1.02x | 0.83x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 0.5; check at a second unsure token once the buffer holds 16 | 30.8% | 25.9% | 32.5 | 1.1x | 1.21x | 1.25x | 1.2x | 1.15x | 1.02x |
+| L40S · Qwen3-8B, math and code, exact | Fork at gap under 1.0; check at a second unsure token once the buffer holds 16 | 41.1% | 19.4% | 27.7 | 1.1x | 1.21x | 1.26x | 1.2x | 1.13x | 0.98x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 0.5 | 47.8% | 24.4% | 34.3 | 0.69x | 0.8x | 0.76x | 0.71x | 0.66x | 0.55x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 1.0 | 64.3% | 18.0% | 34.1 | 0.69x | 0.8x | 0.75x | 0.68x | 0.62x | 0.5x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 0.5; check at a second unsure token once the buffer holds 16 | 35.0% | 24.0% | 30.1 | 0.69x | 0.8x | 0.82x | 0.78x | 0.74x | 0.64x |
+| B200 · Qwen3-32B, math and code, exact | Fork at gap under 1.0; check at a second unsure token once the buffer holds 16 | 46.1% | 17.4% | 24.8 | 0.69x | 0.8x | 0.82x | 0.77x | 0.72x | 0.61x |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -535,26 +594,26 @@ Exact check. A replica round emits the drafter's tokens that the replica accepts
 
 | Run | Token chosen by | Replica's top-two gap | Share of tokens | Rejected by BF16 | Share of rejections |
 | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | under 0.25 | 0.4% | 33.6% | 9.6% |
-| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 0.25 to 0.5 | 0.7% | 25.7% | 12.6% |
-| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 0.5 to 1 | 1.5% | 7.0% | 7.9% |
-| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 1 or more | 82.2% | 0.2% | 9.2% |
-| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | any | 84.8% | 0.6% | 39.4% |
-| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | under 0.25 | 0.6% | 38.5% | 16.4% |
-| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 0.25 to 0.5 | 0.9% | 28.4% | 19.4% |
-| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 0.5 to 1 | 1.6% | 12.5% | 14.3% |
-| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 1 or more | 12.1% | 1.2% | 10.4% |
-| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | any | 15.2% | 5.4% | 60.6% |
-| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | under 0.25 | 0.5% | 27.6% | 9.7% |
-| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 0.25 to 0.5 | 0.9% | 22.4% | 12.9% |
-| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 0.5 to 1 | 1.9% | 7.4% | 9.3% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | under 0.25 | 0.4% | 34.0% | 9.8% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 0.25 to 0.5 | 0.7% | 25.1% | 12.1% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 0.5 to 1 | 1.5% | 7.2% | 8.1% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | 1 or more | 82.2% | 0.2% | 9.4% |
+| L40S · Qwen3-8B, math and code, exact | The drafter's, accepted by the replica | any | 84.8% | 0.6% | 39.3% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | under 0.25 | 0.6% | 38.4% | 16.5% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 0.25 to 0.5 | 0.9% | 28.5% | 19.4% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 0.5 to 1 | 1.5% | 12.5% | 14.2% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | 1 or more | 12.1% | 1.2% | 10.6% |
+| L40S · Qwen3-8B, math and code, exact | The replica's own: the drafter proposed another | any | 15.2% | 5.5% | 60.7% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | under 0.25 | 0.5% | 27.9% | 9.8% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 0.25 to 0.5 | 0.9% | 22.7% | 13.2% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 0.5 to 1 | 2.0% | 7.2% | 9.3% |
 | B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | 1 or more | 77.9% | 0.1% | 3.9% |
-| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | any | 81.3% | 0.7% | 35.9% |
-| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | under 0.25 | 0.8% | 39.6% | 20.1% |
-| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 0.25 to 0.5 | 1.3% | 26.1% | 21.4% |
-| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 0.5 to 1 | 2.1% | 9.7% | 13.5% |
-| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 1 or more | 14.5% | 1.0% | 9.2% |
-| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | any | 18.7% | 5.3% | 64.1% |
+| B200 · Qwen3-32B, math and code, exact | The drafter's, accepted by the replica | any | 81.3% | 0.7% | 36.1% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | under 0.25 | 0.8% | 39.8% | 20.1% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 0.25 to 0.5 | 1.3% | 25.8% | 21.4% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 0.5 to 1 | 2.1% | 9.6% | 13.3% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | 1 or more | 14.5% | 1.0% | 9.1% |
+| B200 · Qwen3-32B, math and code, exact | The replica's own: the drafter proposed another | any | 18.7% | 5.2% | 63.9% |
 
 Runs: `trace32b`, `traceL2_q276`.
 
@@ -564,17 +623,17 @@ Exact check, same replay and cost model as Study 12. Each row assumes a replica 
 
 | Run | Replica never loses a token BF16 prefers | Rejections removed | Agreement | Tokens per rejection | As run | With the early check | With ties kept and the early check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| L40S · Qwen3-8B, math and code, exact | The replica as it is | 0.0% | 98.64% | 74 | 1.1x | 1.21x | 1.25x |
-| L40S · Qwen3-8B, math and code, exact | by more than 2.0 | 8.9% | 98.76% | 81 | 1.13x | 1.24x | 1.28x |
-| L40S · Qwen3-8B, math and code, exact | by more than 1.0 | 15.5% | 98.85% | 87 | 1.16x | 1.26x | 1.31x |
-| L40S · Qwen3-8B, math and code, exact | by more than 0.5 | 28.1% | 99.02% | 102 | 1.22x | 1.29x | 1.34x |
-| L40S · Qwen3-8B, math and code, exact | by more than 0.25 | 45.8% | 99.26% | 136 | 1.29x | 1.33x | 1.38x |
+| L40S · Qwen3-8B, math and code, exact | The replica as it is | 0.0% | 98.64% | 73 | 1.1x | 1.2x | 1.25x |
+| L40S · Qwen3-8B, math and code, exact | by more than 2.0 | 9.0% | 98.76% | 81 | 1.13x | 1.23x | 1.28x |
+| L40S · Qwen3-8B, math and code, exact | by more than 1.0 | 15.7% | 98.85% | 87 | 1.16x | 1.26x | 1.31x |
+| L40S · Qwen3-8B, math and code, exact | by more than 0.5 | 28.4% | 99.02% | 102 | 1.22x | 1.29x | 1.34x |
+| L40S · Qwen3-8B, math and code, exact | by more than 0.25 | 46.1% | 99.26% | 136 | 1.29x | 1.33x | 1.38x |
 | L40S · Qwen3-8B, math and code, exact | at all (no rejections) | 100.0% | 100.0% | – | 1.56x | 1.44x | 1.44x |
-| B200 · Qwen3-32B, math and code, exact | The replica as it is | 0.0% | 98.46% | 65 | 0.69x | 0.78x | 0.81x |
-| B200 · Qwen3-32B, math and code, exact | by more than 2.0 | 6.1% | 98.55% | 69 | 0.71x | 0.8x | 0.83x |
-| B200 · Qwen3-32B, math and code, exact | by more than 1.0 | 12.6% | 98.65% | 74 | 0.72x | 0.82x | 0.85x |
-| B200 · Qwen3-32B, math and code, exact | by more than 0.5 | 21.2% | 98.78% | 82 | 0.75x | 0.83x | 0.87x |
-| B200 · Qwen3-32B, math and code, exact | by more than 0.25 | 34.8% | 98.99% | 99 | 0.79x | 0.86x | 0.9x |
+| B200 · Qwen3-32B, math and code, exact | The replica as it is | 0.0% | 98.47% | 65 | 0.69x | 0.78x | 0.82x |
+| B200 · Qwen3-32B, math and code, exact | by more than 2.0 | 6.0% | 98.56% | 69 | 0.71x | 0.8x | 0.84x |
+| B200 · Qwen3-32B, math and code, exact | by more than 1.0 | 12.5% | 98.66% | 74 | 0.73x | 0.82x | 0.85x |
+| B200 · Qwen3-32B, math and code, exact | by more than 0.5 | 21.0% | 98.79% | 82 | 0.75x | 0.84x | 0.87x |
+| B200 · Qwen3-32B, math and code, exact | by more than 0.25 | 34.9% | 99.0% | 100 | 0.79x | 0.86x | 0.9x |
 | B200 · Qwen3-32B, math and code, exact | at all (no rejections) | 100.0% | 100.0% | – | 1.02x | 0.95x | 0.95x |
 
 Runs: `trace32b`, `traceL2_q276`.
@@ -605,8 +664,8 @@ B200 at 32B, before comparing anything else against the numbers above.
      of the exact check's rejections are tokens that have exactly BF16's best logit
      (Study 6). `TINYML_HIER_DELTA=0.0001` keeps them and nothing else, with no engine
      change, and the same setting applies the same rule to the DFlash baseline in the
-     same job. Modelled at 1.21x against 1.15x on the L40S, and 1.25x with the early
-     check below (Study 12). The output is then exact up to ties: every token has
+     same job. Modelled at 1.20x against 1.15x on the L40S, and 1.23x to 1.25x with the
+     early check below (Study 12). The output is then exact up to ties: every token has
      BF16's highest logit, but where two tokens share it the replica's is kept, so it
      can differ from what the BF16 server alone prints. Say so when quoting it.
      DFlash should gain little from the same rule (ties are about 2% of its
@@ -629,11 +688,11 @@ B200 at 32B, before comparing anything else against the numbers above.
      at gaps under 0.5 would meet 60% of rejections and survive about 90% of those
      (Study 5), and Study 8 shows why nothing cheaper works. But it is **not worth
      building before the check schedule below**. A branch at every unsure token, drafted
-     for free, models at 1.31x to 1.41x on the L40S (Study 12). The version an engine can
+     for free, models at 1.30x to 1.40x on the L40S (Study 12). The version an engine can
      run holds one fork per buffer and pays for it: a second sequence through the drafter
      and the replica in the same rounds, and more positions in the BF16 check. Only one
      fork in four is used, and it models at 1.06x to 1.20x (Study 13), which the
-     early-check schedule (1.21x) beats with no branch. Under 1.0x on the B200 either way.
+     early-check schedule (1.20x to 1.21x) matches with no branch. Under 1.0x on the B200 either way.
      A two-sequence round is put at 1.2 to 1.4 times a normal one on the L40S from
      per-token costs: 16 more positions through the replica add about 1.5 ms to a
      14.6 ms round, and a second block through the drafter between nothing and its
@@ -846,7 +905,7 @@ The first is the plain comparison with the 1.16x the older engine measured. The 
 `risk` studies use the risk-cap schedule with settings picked by replaying the L40S trace
 (`simulate(..., risk=(margin, cap))` in `tools/analyze.py`): margin 0.5 with cap 1.0 from 8
 tokens at a 48-token buffer, and cap 0.5 from 16 tokens at a 64-token buffer. Both model
-at about 1.21x against 1.13x for a plain 48-token buffer. The same replay says a plain
+at about 1.2x against 1.13x for a plain 48-token buffer. The same replay says a plain
 64-token buffer is too long for the exact check now that it fills to 56 before checking
 (1.07x modelled).
 
@@ -854,7 +913,7 @@ The two `ties` runs keep a token that has exactly BF16's best logit
 (`TINYML_HIER_DELTA=0.0001`, section 6), without and with the risk cap (0.5 from 8
 tokens). Their DFlash baseline in the same job uses the same rule, so the ratio is like
 for like; compare both against `evalL_opt_k48` through each job's own BF16 speed to see
-what the rule does to DFlash. Modelled: 1.21x and 1.25x.
+what the rule does to DFlash. Modelled: 1.20x and 1.24x.
 
 **Prepared, not launched: a replica quantized on more code** (about an hour and a half
 of B200 time and one L40S evaluation). The prompt set `quantcal3` (768 GSM8K, 20

@@ -1295,3 +1295,19 @@ def test_profiler_skips_widths_past_an_early_eos():
     rows = profile.measure_widths(engine, [(1,) * 20], [1, 4, 16], EOS, repetitions=1, clock=clock)
     assert {row["width"] for row in rows} == {1, 4}
     assert profile.continuation(engine, (1,) * 20, 16, EOS)[-1] in EOS
+
+
+def test_single_server_hierarchy_reports_scheduler_steps_without_replica_acceptance():
+    from types import SimpleNamespace
+    e = Experiment("qwen3_8b", "head_to_replica", "bf16", "nvfp4")
+    inner = SimpleNamespace(fill=lambda prefix, cap, eos: cycle.Fill(
+        tokens=(7,9,8), rounds=1, proposed=15, accepted=1))
+    result = cycle.generate(None,inner,e,(1,2),Schedule(16,48),3,frozenset(),hierarchy_worker=True)
+    assert result.counters["hierarchy_outer_checks"] == 1
+    assert result.counters["scheduler_nominal_draft_slots"] == 15
+    assert result.counters["scheduler_nonbonus_tokens"] == 1
+    assert "replica_verification_accepted" not in result.counters
+    assert "hierarchy_request" in result.stage_seconds
+    inner.fill=lambda prefix, cap, eos: cycle.Fill(tokens=(7,), rounds=0)
+    one = cycle.generate(None,inner,e,(1,2),Schedule(16,48),1,frozenset(),hierarchy_worker=True)
+    assert one.counters["hierarchy_outer_checks"] == 0
