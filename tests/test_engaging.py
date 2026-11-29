@@ -320,3 +320,18 @@ def test_panel_qualification_persists_only_replay_gap_exclusions(tmp_path, monke
     with pytest.raises(ValueError,match="required baseline"):
         bench.qualify_arms({"quarter":[]},None,{},
                            policy_deltas={},dest=tmp_path/"other",required=("exact",))
+
+
+def test_middle_precision_factorial_crosses_both_widths_and_gaps(monkeypatch):
+    from itertools import product
+    from tools.engaging import team_panel
+
+    arms = team_panel.arms("middle-factorial")
+    assert len({a.name for a in arms}) == len(arms) == 11
+    assert {a.name for a in arms if not a.hierarchical} == {"target", "direct-0", "direct-1"}
+    assert {(a.precision, a.delta, a.width) for a in arms if a.hierarchical} == set(
+        product(("int4", "int8"), (0, 1), (48, 64))
+    )
+    rows = [{"dataset": "gsm8k"}, {"dataset": "humaneval"}]
+    monkeypatch.setattr(team_panel, "panel", lambda stage: rows)
+    assert team_panel.tasks("middle-factorial") == [rows[0]]

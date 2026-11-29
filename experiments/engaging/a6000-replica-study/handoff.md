@@ -5,7 +5,7 @@ The team asked whether the hierarchy transfers from L40S to RTX A6000, and how e
 | Team task | Verified results | Remaining work |
 |---|---|---|
 | 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. The first-turn L40S 8B chat timing reference is available. | A6000 chat, buffer and batch sweeps, acceptance traces and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
-| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | An additional RTX A6000 packed-weight comparison is queued. |
+| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
 
@@ -36,6 +36,8 @@ Each entry compares all 128 questions with direct DFlash under the same outer ve
 All three middle formats produced identical token sequences on all 128 exact runs. INT4 needed 1,013 final checks and INT8 needed 797. INT4/INT8 completion speed was 0.98× [0.93, 1.02]. Under relaxed verification the check counts converged to 584 and 565. INT4 then completed the panel 1.24× faster than INT8 [1.20, 1.27], and generated 0.12% more tokens. This combination is consistent with the cheaper 4-bit model paying off once fewer of its proposals trigger costly final corrections. The speed and accuracy results apply to this prompt panel.
 
 Dividing total request time by final check count gives 134 ms per check for exact INT4 and 168 ms for exact INT8. INT4 saved 20% per check but required 27% more checks. At gap 1, INT4 used 163 ms per check against 208 ms for INT8 and required only 3.4% more checks. These averages include drafting, prefill, verification and the rest of the serving loop.
+
+The exact policy above uses K=48 and the relaxed policy uses K=64. Each within-policy precision comparison holds the buffer fixed. Attributing the difference between the two speedups to the relaxed threshold alone requires holding K fixed across thresholds as well.
 
 All 768 instrumented responses reproduced their respective timed token sequences. Under exact verification, BF16 accepted 71.2% of proposed INT4 tokens, 74.6% of NVFP4 tokens and 92.6% of INT8 tokens. Mean accepted tokens per check were 28.6, 30.0 and 36.8. At gap 1 those acceptance fractions rose to 97.1%, 98.9% and 99.997%, with 50.8, 52.5 and 52.5 accepted tokens per check. These are surviving draft tokens and exclude replacement tokens. [Precision and acceptance figure](middle-precision-l40s.png)
 
@@ -78,6 +80,8 @@ The smaller target changes the conclusion on the same 256 questions. Exact hiera
 | 1 | 64 | 1.08× | 1.20× | 0.85× |
 
 Direct DFlash finished the 4B code workloads faster at every tested threshold. The gain on math was large enough to produce an overall win at gap 1. The strict GSM8K counts were 115 versus 113 for K=48 exact hierarchy versus exact direct, and 111 versus 113 for K=64 relaxed hierarchy versus relaxed direct. [GSM8K quality](measurements/a6000-4b-frontier.quality.json)
+
+At gap 1, 4B hierarchy saved an average of 103 ms per GSM8K request and added 37 ms per HumanEval request. Reweighting those two observed means puts the break-even point at about 26% math requests. The benchmark mix was 50% math. A production estimate would need the request lengths and task mix of that workload.
 
 The first token explains part of the 4B code slowdown. At gap 1, getting to that token accounted for 24.8% of hierarchy request time and 19.8% of direct request time. Subtracting the recorded first-token latency from each request raises the code speed ratio from 0.85× to 0.91×. For math the ratio rises from 1.20× to 1.26×. These ratios use full responses and include differences in answer length.
 

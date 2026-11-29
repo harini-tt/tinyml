@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from analyze_run import digest, load, read_jsonl
+from analyze_run import digest, load, paired_ratio, read_jsonl
 
 
 def timings(folder, result, arm):
@@ -35,38 +35,6 @@ def timings(folder, result, arm):
         [tuple(r[k] for k in task_keys) for r in rows],
         np.array([r["latency_s"] for r in rows]),
         np.array([r["completion_tokens"] for r in rows]),
-    )
-
-
-def paired_ratio(values, groups):
-    indices = np.concatenate(groups)
-    rng = np.random.default_rng(42)
-    draws = np.concatenate([rng.choice(g, size=(2000, len(g))) for g in groups], axis=1)
-    # Each numerator and denominator uses the same prompt draws on both devices.
-    times, tokens = (
-        np.column_stack(
-            [np.append(v[indices].sum(), v[draws].sum(axis=1)) for v in column]
-        )
-        for column in values
-    )
-    a6000 = times[:, 1] / times[:, 0]
-    l40s = times[:, 3] / times[:, 2]
-    token_rate_ratio = (a6000 * tokens[:, 0] / tokens[:, 1]) / (
-        l40s * tokens[:, 2] / tokens[:, 3]
-    )
-
-    def interval(v):
-        return dict(
-            estimate=float(v[0]),
-            paired_95pct=np.quantile(v[1:], [0.025, 0.975]).tolist(),
-        )
-
-    return dict(
-        prompts=len(indices),
-        a6000_completion_speedup=float(a6000[0]),
-        l40s_completion_speedup=float(l40s[0]),
-        relative_completion_speedup=interval(a6000 / l40s),
-        relative_token_rate_speedup=interval(token_rate_ratio),
     )
 
 
@@ -132,8 +100,22 @@ def compare(a6000, l40s, a_folder, l_folder):
         domains = np.array([row[0] for row in ids])
         groups = {d: np.flatnonzero(domains == d) for d in sorted(set(domains))}
         values = [[r[index] for r in records] for index in (1, 2)]
-        out = {"all": paired_ratio(values, list(groups.values()))}
-        out.update({d: paired_ratio(values, [g]) for d, g in groups.items()})
+        out = {
+            "all": paired_ratio(
+                values,
+                list(groups.values()),
+                "a6000_completion_speedup",
+                "l40s_completion_speedup",
+            )
+        }
+        out.update(
+            {
+                d: paired_ratio(
+                    values, [g], "a6000_completion_speedup", "l40s_completion_speedup"
+                )
+                for d, g in groups.items()
+            }
+        )
         for domain, observed in out.items():
             for run, field in (
                 (a6000, "a6000_completion_speedup"),

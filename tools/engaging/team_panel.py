@@ -45,6 +45,18 @@ class Arm:
 def arms(suite):
     exact = Arm("direct-0", "dflash", "bf16", 0, 16)
     plain = Arm("target", "bf16", "bf16", 0, 16)
+    if suite == "middle-factorial":
+        result = [plain, exact, Arm("direct-1", "dflash-relaxed", "bf16", 1, 16)]
+        # Alternate which precision runs first and interleave both gap and width.
+        for delta, width, levels in (
+            (0, 48, ("int4", "int8")),
+            (1, 64, ("int8", "int4")),
+            (0, 64, ("int8", "int4")),
+            (1, 48, ("int4", "int8")),
+        ):
+            method = "hier-relaxed" if delta else "hier-exact"
+            result.extend(Arm(f"{p}-d{delta}-k{width}", method, p, delta, width) for p in levels)
+        return result
     if suite == "buffers":
         return [
             plain,
@@ -132,7 +144,7 @@ def tasks(suite):
     rows = panel("evaluation")
     return (
         [r for r in rows if r["dataset"] == "gsm8k"]
-        if suite in ("middle", "dense", "buffers")
+        if suite in ("middle", "middle-factorial", "dense", "buffers")
         else rows
     )
 
@@ -258,7 +270,7 @@ def run_arm(a, args, phase):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "suite", choices=["chat", "middle", "dense", "acceptance", "ifeval", "buffers"]
+        "suite", choices=["chat", "middle", "middle-factorial", "dense", "acceptance", "ifeval", "buffers"]
     )
     for key in ("state", "replica", "out"):
         p.add_argument(key, type=Path)
@@ -283,7 +295,7 @@ def main():
     proof = json.loads((args.out / "gpu-smoke-passed.json").read_text())["identity"]
     if proof != identity(args.replica) or proof["calibration_label"] != "verified-q276":
         raise ValueError("Checkpoint or allocation changed after smoke")
-    if args.suite in ("middle", "dense"):
+    if args.suite in ("middle", "middle-factorial", "dense"):
         middle_gpu = os.environ.get("TINYML_TEAM_MIDDLE_GPU", "NVIDIA L40S")
         if (
             MODEL != "qwen3_8b"

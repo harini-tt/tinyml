@@ -41,6 +41,38 @@ def checked_groups(rows, ids):
     }
 
 
+def paired_ratio(values, groups, first_label, second_label):
+    """Compare two speedups. Each arm uses the same resampled prompt indices."""
+    indices = np.concatenate(groups)
+    rng = np.random.default_rng(42)
+    draws = np.concatenate([rng.choice(g, size=(2000, len(g))) for g in groups], axis=1)
+    # Each numerator and denominator uses the same prompt draws across all four arms.
+    times, tokens = (
+        np.column_stack(
+            [np.append(v[indices].sum(), v[draws].sum(axis=1)) for v in column]
+        )
+        for column in values
+    )
+    first = times[:, 1] / times[:, 0]
+    second = times[:, 3] / times[:, 2]
+    token_rate_ratio = (first * tokens[:, 0] / tokens[:, 1]) / (
+        second * tokens[:, 2] / tokens[:, 3]
+    )
+
+    def interval(v):
+        return dict(
+            estimate=float(v[0]),
+            paired_95pct=np.quantile(v[1:], [0.025, 0.975]).tolist(),
+        )
+
+    return dict(
+        prompts=len(indices),
+        **{first_label: float(first[0]), second_label: float(second[0])},
+        relative_completion_speedup=interval(first / second),
+        relative_token_rate_speedup=interval(token_rate_ratio),
+    )
+
+
 def arm_stats(rows):
     seconds = sum(r["latency_s"] for r in rows)
     tokens = sum(r["completion_tokens"] for r in rows)
@@ -200,7 +232,8 @@ def analyze(folder, manifests, trace_run=None):
     tasks = [
         r
         for r in read_jsonl(manifest)
-        if suite not in {"middle", "dense", "buffers"} or r["dataset"] == "gsm8k"
+        if suite not in {"middle", "middle-factorial", "dense", "buffers"}
+        or r["dataset"] == "gsm8k"
     ]
     ids = [r["prompt_id"] for r in tasks]
     input_sha = hashlib.sha256(json.dumps(tasks, sort_keys=True).encode()).hexdigest()
@@ -283,13 +316,30 @@ def analyze(folder, manifests, trace_run=None):
                     continue
                 if other.startswith(("direct-", "dflash")):
                     baselines.append(other)
-                if suite in {"middle", "dense"} and (
-                    other.startswith("nvfp4-") or other.startswith("int8-")
+                if (
+                    suite in {"middle", "middle-factorial", "dense"}
+                    and meta["width"] == p["width"]
+                    and other.startswith(("nvfp4-", "int8-"))
                 ):
                     baselines.append(other)
         for ref in dict.fromkeys(baselines):
             if ref != name:
                 pairs[f"{name}_vs_{ref}"] = comparison(data[ref], data[name])
+    interactions = {}
+    if suite == "middle-factorial":
+        for width in (48, 64):
+            arms = [
+                data[f"int{bits}-d{delta}-k{width}"]
+                for delta in (1, 0)
+                for bits in (4, 8)
+            ]
+            values = [
+                [np.array([r[field] for r in arm]) for arm in arms]
+                for field in ("latency_s", "completion_tokens")
+            ]
+            interactions[str(width)] = paired_ratio(
+                values, [np.arange(len(ids))], "gap1_int4_vs_int8", "gap0_int4_vs_int8"
+            )
     (model,) = {arm["policy"]["model"] for arm in measures.values()}
     return dict(
         job=identity["job"],
@@ -321,6 +371,7 @@ def analyze(folder, manifests, trace_run=None):
         ordered_ids_sha256=hashlib.sha256("\n".join(ids).encode()).hexdigest(),
         arms=measures,
         paired=pairs,
+        **({"precision_threshold_interaction": interactions} if interactions else {}),
     )
 
 
