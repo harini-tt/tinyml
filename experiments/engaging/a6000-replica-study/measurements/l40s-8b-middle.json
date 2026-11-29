@@ -214,6 +214,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 40013,
+          "proposed": 40707,
+          "bf16_argmax_agreement": 0.9829513351512025
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -315,6 +320,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 38416,
+          "proposed": 38956,
+          "bf16_argmax_agreement": 0.9861382072081323
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -416,6 +426,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 31543,
+          "proposed": 31670,
+          "bf16_argmax_agreement": 0.9959898958004421
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -575,6 +590,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 29531,
+          "proposed": 29643,
+          "bf16_argmax_agreement": 0.9962217049556388
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -676,6 +696,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 30057,
+          "proposed": 30433,
+          "bf16_argmax_agreement": 0.9876449906351658
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -777,6 +802,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 30038,
+          "proposed": 30543,
+          "bf16_argmax_agreement": 0.9834659332744
+        },
         "metrics": {
           "all": {
             "prompts": 128,

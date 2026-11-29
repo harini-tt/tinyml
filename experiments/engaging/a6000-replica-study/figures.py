@@ -108,8 +108,8 @@ def matched_frontier(documents, out, suite):
     )
 
 
-def middle(docs, out):
-    primary = next((r for r in docs if r["suite"] == "middle"), None)
+def middle(docs, out, suite="middle"):
+    primary = next((r for r in docs if r["suite"] == suite), None)
     dense = next((r for r in docs if r["suite"] == "dense"), None)
     if not primary:
         return
@@ -118,6 +118,8 @@ def middle(docs, out):
         ("NVFP4", primary, "nvfp4"),
         ("INT8", primary, "int8"),
     ]
+    if suite == "middle-fp8":
+        entries.append(("FP8", primary, "fp8"))
     if dense:
         entries.extend([("NVFP4*", dense, "nvfp4"), ("BF16*", dense, "bf16")])
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.8))
@@ -191,7 +193,8 @@ def middle(docs, out):
         else "Both policies use a BF16 DFlash drafter and final verifier.",
         fontsize=9,
     )
-    save(fig, out / ("middle-precision-" + card.lower().replace(" ", "-") + ".png"))
+    suffix = "-fp8" if suite == "middle-fp8" else ""
+    save(fig, out / ("middle-precision-" + card.lower().replace(" ", "-") + suffix + ".png"))
 
 
 def middle_factorial(doc, out):
@@ -398,5 +401,7 @@ if __name__ == "__main__":
         middle([doc for doc in docs if doc["gpu"] == gpu], args.out)
     for doc in docs:
         buffer_or_threshold(doc, args.out)
+        if doc["suite"] == "middle-fp8":
+            middle([doc], args.out, suite="middle-fp8")
         if doc["suite"] == "middle-factorial":
             middle_factorial(doc, args.out)

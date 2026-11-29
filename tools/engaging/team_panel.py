@@ -82,8 +82,12 @@ def arms(suite):
                 for d in (0, 0.25, 0.5, 1)
             ),
         ]
-    if suite in ("middle", "dense"):
-        levels = ("int4", "nvfp4", "int8") if suite == "middle" else ("nvfp4", "bf16")
+    if suite in ("middle", "middle-fp8", "dense"):
+        levels = {
+            "middle": ("int4", "nvfp4", "int8"),
+            "middle-fp8": ("int4", "nvfp4", "int8", "fp8"),
+            "dense": ("nvfp4", "bf16"),
+        }[suite]
         # Compare bits within a fixed policy, then reverse the precision order.
         return [
             plain,
@@ -144,14 +148,14 @@ def tasks(suite):
     rows = panel("evaluation")
     return (
         [r for r in rows if r["dataset"] == "gsm8k"]
-        if suite in ("middle", "middle-factorial", "dense", "buffers")
+        if suite in ("middle", "middle-fp8", "middle-factorial", "dense", "buffers")
         else rows
     )
 
 
 def model_path(state, parent, precision):
     return (
-        state / "nov29-middle" / precision if precision in ("int4", "int8") else parent
+        state / "nov29-middle" / precision if precision in ("int4", "int8", "fp8") else parent
     )
 
 
@@ -168,7 +172,7 @@ def setup(a, suite, root, parent, gpu, phase, dest):
         trial = replace(
             trial, experiment=replace(trial.experiment, replica_precision=a.precision)
         )
-        if a.precision in ("int4", "int8"):
+        if a.precision in ("int4", "int8", "fp8"):
             opts["checkpoints"][f"{MODEL}/replica/{a.precision}"] = str(
                 model_path(root, parent, a.precision)
             )
@@ -176,6 +180,8 @@ def setup(a, suite, root, parent, gpu, phase, dest):
             env.update(
                 TINYML_HIER_TRACE=str(dest / "cycles.jsonl"), TINYML_HIER_MARGIN="0"
             )
+    if suite == "middle-fp8" and a.hierarchical and phase == "trace":
+        env["TINYML_HIER_TIMING"] = "1"
     rows = panel("smoke") if smoke else tasks(suite)
     if suite in ("chat", "ifeval"):
         # Match main's 40-per-domain Spec-Bench context/output limits. Keep a short
@@ -270,11 +276,12 @@ def run_arm(a, args, phase):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
-        "suite", choices=["chat", "middle", "middle-factorial", "dense", "acceptance", "ifeval", "buffers"]
+        "suite", choices=["chat", "middle", "middle-fp8", "middle-factorial", "dense", "acceptance", "ifeval", "buffers"]
     )
     for key in ("state", "replica", "out"):
         p.add_argument(key, type=Path)
     p.add_argument("--worker", nargs=2)
+    p.add_argument("--smoke-only", action="store_true")
     args = p.parse_args()
     aa = arms(args.suite)
     if args.worker:
@@ -295,7 +302,7 @@ def main():
     proof = json.loads((args.out / "gpu-smoke-passed.json").read_text())["identity"]
     if proof != identity(args.replica) or proof["calibration_label"] != "verified-q276":
         raise ValueError("Checkpoint or allocation changed after smoke")
-    if args.suite in ("middle", "middle-factorial", "dense"):
+    if args.suite in ("middle", "middle-fp8", "middle-factorial", "dense"):
         middle_gpu = os.environ.get("TINYML_TEAM_MIDDLE_GPU", "NVIDIA L40S")
         if (
             MODEL != "qwen3_8b"
@@ -315,12 +322,13 @@ def main():
         ):
             raise ValueError(f"Expected {expected_gpu}, observed {proof['gpu']}")
     packed = {}
-    for level in sorted({a.precision for a in aa} & {"int4", "int8"}):
+    for level in sorted({a.precision for a in aa} & {"int4", "int8", "fp8"}):
         path = model_path(args.state, args.replica, level)
         receipt = json.loads((path / "middle-precision-layout.json").read_text())
         source = json.loads((path / "sglang_engine_prepare.json").read_text())
         if (
-            receipt["layout"]["bits"] != int(level[3:])
+            receipt["layout"]["bits"] != {"int4": 4, "int8": 8, "fp8": 8}[level]
+            or (level == "fp8" and receipt["layout"].get("dtype") != "E4M3FN")
             or receipt["layout"]["projections"] != 252
             or receipt["weights"]
             != {f.name: digest(f) for f in path.glob("*.safetensors")}
@@ -400,6 +408,8 @@ def main():
                 a.width,
             )["proof"]
     write_json(args.out / "arm-smoke.json", replay)
+    if args.smoke_only:
+        return
     if prior is not None:
         # Instrumented replay runs on its own allocation; retain separate time
         # provenance and compare every token before attributing acceptance.

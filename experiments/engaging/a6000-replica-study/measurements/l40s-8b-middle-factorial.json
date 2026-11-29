@@ -272,6 +272,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 40013,
+          "proposed": 40707,
+          "bf16_argmax_agreement": 0.9829513351512025
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -373,6 +378,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 31543,
+          "proposed": 31670,
+          "bf16_argmax_agreement": 0.9959898958004421
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -474,6 +484,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 29531,
+          "proposed": 29643,
+          "bf16_argmax_agreement": 0.9962217049556388
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -575,6 +590,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 30038,
+          "proposed": 30543,
+          "bf16_argmax_agreement": 0.9834659332744
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -676,6 +696,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 32621,
+          "proposed": 32751,
+          "bf16_argmax_agreement": 0.9960306555525023
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -777,6 +802,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 44653,
+          "proposed": 45431,
+          "bf16_argmax_agreement": 0.9828751293169862
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -878,6 +908,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 29775,
+          "proposed": 30281,
+          "bf16_argmax_agreement": 0.9832898517222021
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -979,6 +1014,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 29531,
+          "proposed": 29643,
+          "bf16_argmax_agreement": 0.9962217049556388
+        },
         "metrics": {
           "all": {
             "prompts": 128,

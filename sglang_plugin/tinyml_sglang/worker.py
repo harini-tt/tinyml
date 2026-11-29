@@ -1191,7 +1191,7 @@ def build_worker_class(base: type, mode: str) -> type:
                 if os.environ.get("TINYML_HIER_TRACE_BF16_MARGINS") == "1":
                     pair = logits[:committed].topk(2, dim=-1).values.float()
                     bf16_margins = (pair[:, 0] - pair[:, 1]).tolist()
-                verifier.trace(trace_row(
+                row = trace_row(
                     bf16_margins=bf16_margins,
                     request=str(getattr(request, "rid", "")), start=int(committed_cpu.reshape(-1)[0]),
                     round_tokens=round_tokens, margins=margins, gaps=gaps.float().tolist(),
@@ -1200,7 +1200,11 @@ def build_worker_class(base: type, mode: str) -> type:
                     rejected_token=int(cand[accepted]) if accepted < count else None,
                     argmax_matches=(best == cand).tolist(),
                     stop_mismatches=((best != cand) & (is_stop(cand, stops_gpu) | is_stop(best, stops_gpu))).tolist(),
-                ))
+                )
+                if verifier.watch.enabled:
+                    row["replica_round_ms"] = [1000 * t for t in verifier.watch.samples["replica round"][-rounds:]]
+                    row["bf16_verify_ms"] = 1000 * verifier.watch.samples["BF16 verify"][-1]
+                verifier.trace(row)
             return result
 
     HierDFlashWorker.__qualname__ = HierDFlashWorker.__name__

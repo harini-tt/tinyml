@@ -5,7 +5,7 @@
 set -euo pipefail
 state=${1:?state}
 cd "${2:?source directory}"
-precision=${3:?integer precision}
+precision=${3:?middle precision}
 module load apptainer/1.4.2
 export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"

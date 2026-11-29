@@ -10,7 +10,7 @@ from pathlib import Path
 HEAD_PRECISIONS = {"bf16", "nvfp4", "int8", "int4", "int2", "int1"}
 
 
-REPLICA_PRECISIONS = HEAD_PRECISIONS - {"bf16"}
+REPLICA_PRECISIONS = (HEAD_PRECISIONS - {"bf16"}) | {"fp8"}
 
 
 OUTER_MODES = {"direct", "hierarchical", "replica_to_target"}

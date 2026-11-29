@@ -22,4 +22,4 @@ mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
 if [[ "$suite" = quarter-gap ]]; then
     exec apptainer exec --nv --cleanenv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.quarter_gap_probe "$parent" "$state/runs/$SLURM_JOB_ID/quarter-gap-${SLURM_RESTART_COUNT:-0}"
 fi
-apptainer exec --nv --cleanenv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.team_panel "$suite" "$state" "$parent" "$state/runs/$SLURM_JOB_ID/$suite-${SLURM_RESTART_COUNT:-0}"
+apptainer exec --nv --cleanenv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.team_panel "$suite" "$state" "$parent" "$state/runs/$SLURM_JOB_ID/$suite-${SLURM_RESTART_COUNT:-0}" "${@:5}"

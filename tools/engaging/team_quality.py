@@ -173,7 +173,7 @@ def score(task, manifest, files):
                 references.append(k.replace("hier-", "direct-", 1))
             elif k == "hier-exact48":
                 references.append("direct-0")
-            elif k.startswith(("int4-", "int8-", "nvfp4-", "bf16-")):
+            elif k.startswith(("int4-", "int8-", "fp8-", "nvfp4-", "bf16-")):
                 precision, policy = k.split("-", 1)
                 gap = policy.split("-", 1)[0].removeprefix("d")
                 references.extend(("direct-" + gap, "int8-" + policy))

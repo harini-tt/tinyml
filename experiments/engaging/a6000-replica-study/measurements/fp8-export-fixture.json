@@ -1,0 +1,20 @@
+{
+  "layout": {
+    "bits": 8,
+    "projections": 14,
+    "layers": 2,
+    "format": "naive-quantized",
+    "dtype": "E4M3FN",
+    "scale": "per output channel"
+  },
+  "calibration_sequences": 4,
+  "llmcompressor": "0.15.1.dev72+g18b10e2d",
+  "head_and_embeddings_bitwise_preserved": true,
+  "scope": "CPU export correctness fixture",
+  "model": "Two-layer Qwen3, hidden size 128, vocabulary 256",
+  "algorithm": "GPTQ",
+  "weight_format": "FP8 E4M3FN",
+  "activations": "BF16",
+  "compressed_tensors_revision": "7be5968f0b64dfe73a189f0cf128f17c0a9c06ca",
+  "llmcompressor_revision": "18b10e2d7269e332c05eef4dda52adf74c08872e"
+}

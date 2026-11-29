@@ -191,6 +191,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 38416,
+          "proposed": 38956,
+          "bf16_argmax_agreement": 0.9861382072081323
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -292,6 +297,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 31408,
+          "proposed": 31511,
+          "bf16_argmax_agreement": 0.9967313001808892
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -451,6 +461,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 29234,
+          "proposed": 29318,
+          "bf16_argmax_agreement": 0.9971348659526571
+        },
         "metrics": {
           "all": {
             "prompts": 128,
@@ -552,6 +567,11 @@
         }
       },
       "trace": {
+        "precision_profile": {
+          "matches": 30057,
+          "proposed": 30433,
+          "bf16_argmax_agreement": 0.9876449906351658
+        },
         "metrics": {
           "all": {
             "prompts": 128,

@@ -58,6 +58,7 @@ from .support import head_kernel, kernel
 
 # compressed-tensors preset per (precision, nvfp4 activation mode).
 REPLICA_SCHEMES = {
+    ("fp8", None): "FP8_CHANNEL_W8A16",
     ("int4", None): "W4A16",
     ("int8", None): "W8A16",
     ("nvfp4", "fp4"): "NVFP4",
@@ -338,7 +339,17 @@ def run_replica(plan: Plan) -> None:
     tokenizer = transformers.AutoTokenizer.from_pretrained(source, revision=plan.revision)
     modifier = GPTQModifier if plan.algorithm == "gptq" else QuantizationModifier
     options = {} if plan.dampening is None else {"dampening_frac": plan.dampening}
-    if plan.a16_modules:
+    if plan.scheme == "FP8_CHANNEL_W8A16":
+        # The preset named FP8 also quantizes inputs. This ablation keeps them in BF16.
+        recipe = modifier(
+            config_groups={"middle": {
+                "targets": ["Linear"],
+                "weights": {"num_bits": 8, "type": "float", "strategy": "channel",
+                            "symmetric": True, "dynamic": False},
+            }},
+            ignore=list(plan.ignore), **options,
+        )
+    elif plan.a16_modules:
         recipe = modifier(
             config_groups=mixed_config_groups(plan.a16_modules), ignore=list(plan.ignore), **options
         )

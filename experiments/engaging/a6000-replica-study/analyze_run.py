@@ -130,7 +130,48 @@ def arm_stats(rows):
     return result
 
 
-def trace_summary(folder, width, timed, record_file):
+def precision_profile(cycles, requests, totals, require_timing):
+    selected = [c for c in cycles if c["request"] in requests]
+    if (
+        len(selected) != totals["outer_checks"]
+        or {c["request"] for c in selected} != requests
+        or any(len(c["argmax_matches"]) != c["drafted"] for c in selected)
+        or sum(c["drafted"] for c in selected) != totals["proposed"]
+    ):
+        raise ValueError("Precision profile differs from the checked output panel")
+    matched = sum(sum(c["argmax_matches"]) for c in selected)
+    result = dict(
+        matches=matched,
+        proposed=totals["proposed"],
+        bf16_argmax_agreement=matched / totals["proposed"],
+    )
+    if require_timing or any("replica_round_ms" in c for c in selected):
+        if any(
+            len(c.get("replica_round_ms", [])) != c["rounds"]
+            or "bf16_verify_ms" not in c
+            for c in selected
+        ):
+            raise ValueError("Missing measured replica rounds or final checks")
+
+        def duration(samples):
+            values = np.asarray(samples, dtype=float)
+            if not len(values) or not np.isfinite(values).all() or np.min(values) <= 0:
+                raise ValueError("Invalid synchronized GPU phase measurements")
+            return dict(
+                calls=len(values),
+                mean_ms=float(np.mean(values)),
+                median_ms=float(np.median(values)),
+                p95_ms=float(np.quantile(values, 0.95)),
+            )
+
+        result["replica_round"] = duration(
+            [t for c in selected for t in c["replica_round_ms"]]
+        )
+        result["bf16_verify"] = duration([c["bf16_verify_ms"] for c in selected])
+    return result
+
+
+def trace_summary(folder, width, timed, record_file, suite):
     from tools.engaging.trace_metrics import summarize
 
     traced = read_jsonl(folder / "method/records.jsonl")
@@ -147,7 +188,8 @@ def trace_summary(folder, width, timed, record_file):
     if receipt.get("reference_sha256", digest(record_file)) != digest(record_file):
         raise ValueError("Reference timing file changed after the trace")
     trace_file = folder / "cycles.jsonl"
-    replay = summarize(traced, read_jsonl(trace_file), width)
+    cycles = read_jsonl(trace_file)
+    replay = summarize(traced, cycles, width)
     if any(replay[k] != receipt[k] for k in ("proof", "metrics", "per_prompt")):
         raise ValueError("Trace reconstruction disagrees with its receipt")
     metrics = {}
@@ -182,7 +224,13 @@ def trace_summary(folder, width, timed, record_file):
                 if group == "all" or r["dataset"] == group
             ),
         )
+    profile = {}
+    if suite in {"middle", "middle-fp8", "middle-factorial", "dense"}:
+        profile["precision_profile"] = precision_profile(
+            cycles, {r["request_ids"][0] for r in traced}, replay["metrics"]["all"], suite == "middle-fp8"
+        )
     return dict(
+        **profile,
         metrics=metrics,
         trace_sha256=digest(trace_file),
         traced_records_sha256=digest(folder / "method/records.jsonl"),
@@ -277,7 +325,7 @@ def analyze(folder, manifests, trace_run=None, *, completed_ifeval_only=False):
     tasks = [
         r
         for r in read_jsonl(manifest)
-        if suite not in {"middle", "middle-factorial", "dense", "buffers"}
+        if suite not in {"middle", "middle-fp8", "middle-factorial", "dense", "buffers"}
         or r["dataset"] == "gsm8k"
     ]
     ids = [r["prompt_id"] for r in tasks]
@@ -345,7 +393,7 @@ def analyze(folder, manifests, trace_run=None, *, completed_ifeval_only=False):
         )
         trace_folder = traces.get(name, folder / "trace" / name)
         if (trace_folder / "acceptance.json").is_file():
-            stats["trace"] = trace_summary(trace_folder, signature["width"], rows, file)
+            stats["trace"] = trace_summary(trace_folder, signature["width"], rows, file, suite)
         if graded.is_file():
             stats["graded_sha256"] = digest(graded)
         measures[name] = stats
@@ -366,7 +414,7 @@ def analyze(folder, manifests, trace_run=None, *, completed_ifeval_only=False):
                 if other.startswith(("direct-", "dflash")):
                     baselines.append(other)
                 if (
-                    suite in {"middle", "middle-factorial", "dense"}
+                    suite in {"middle", "middle-fp8", "middle-factorial", "dense"}
                     and meta["width"] == p["width"]
                     and other.startswith(("nvfp4-", "int8-"))
                 ):

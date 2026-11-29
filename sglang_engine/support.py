@@ -99,6 +99,16 @@ def kernel(precision: str, nvfp4_activations: str = "fp4") -> Kernel:
         raise NotImplementedError(NO_KERNEL[precision])
     if precision == "bf16":
         return _BF16
+    if precision == "fp8":
+        return Kernel(
+            "fp8",
+            "compressed-tensors, per-channel E4M3 weight-only",
+            "compressed-tensors",
+            "FP8 E4M3FN, one scale per output channel",
+            "BF16 (weight-only quantization)",
+            "FP8 Marlin W8A16 GEMM on CUDA SM80+",
+            "CompressedTensorsW8A16Fp8.process_weights_after_loading and apply_weights",
+        )
     if precision == "nvfp4":
         if nvfp4_activations not in _NVFP4:
             raise ValueError("nvfp4 activations must be 'fp4' (W4A4) or 'bf16' (W4A16)")
@@ -118,6 +128,8 @@ def head_kernel(precision: str) -> Kernel:
     (speculative/dflash_utils.py:889-910, models/dflash.py:619-645), so prepare.py
     leaves q/k/v in BF16 unless asked otherwise.
     """
+    if precision == "fp8":
+        raise NotImplementedError("The FP8 study export covers the middle replica only")
     return kernel(precision, "bf16")
 
 

@@ -136,9 +136,9 @@ def quant_smoke(dest, nvfp4_activations="bf16", *, precision="nvfp4"):
         proof = json.loads((packed / "sglang_engine_prepare.json").read_text())
         if proof["calibration_sequences"] != 4:
             raise RuntimeError("Small GPTQ smoke lost calibration samples")
-        if precision in {"int4", "int8"}:
-            from tools.engaging.middle_precision import integer_layout
-            proof["serving_layout"] = integer_layout(packed, int(precision[3:]))
+        if precision in {"int4", "int8", "fp8"}:
+            from tools.engaging.middle_precision import packed_layout
+            proof["serving_layout"] = packed_layout(packed, precision)
         else:
             proof["serving_layout"] = check_packed_weights(packed)
         if nvfp4_activations == "fp4":
