@@ -6,9 +6,12 @@ On RTX A6000, math benefited most from the extra verifier. For Qwen3-8B, relaxed
 
 | RTX A6000 workload | 8B exact | 8B relaxed | 4B exact | 4B relaxed |
 |---|---:|---:|---:|---:|
+| Math and code combined, 256 | **1.14×** | **1.32×** | **0.87×** | **1.08×** |
 | GSM8K math, 128 | 1.18× | 1.43× | 0.91× | 1.20× |
 | HumanEval code, 128 | 1.00× | 1.05× | 0.76× | 0.85× |
 | MT-Bench first-turn chat, 40 | 0.65× | 1.22× | 0.52× | 0.98× |
+
+On the same combined panel, L40S reached 1.11× exact and 1.38× relaxed for 8B, and 0.98× exact and 1.19× relaxed for 4B. The original A6000 expectation of about 1.1× exact and 1.3× relaxed held for 8B. On 4B, adding the middle model slowed exact completion on both code and math. [8B comparison](measurements/cross-gpu-8b-frontier.json) · [4B comparison](measurements/cross-gpu-4b-frontier.json)
 
 Against plain BF16, relaxed 4B hierarchy passed 111 versus 115 strict math questions and 79 versus 80 expanded code tasks. In the 4B unchecked run, allowing the quantized replica to make the final decision brought the highest speed and 75 expanded code passes.
 
@@ -17,7 +20,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 | Team task | Verified results | Remaining work |
 |---|---|---|
 | 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B chat reference. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
-| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover the packed and dense BF16 middles on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
+| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. | The packed and dense BF16 middle comparisons on RTX A6000. |
 
 ## Starting evidence
 
@@ -51,8 +54,6 @@ Dividing total request time by final check count gives 134 ms per check for exac
 
 In exact mode, INT4 beat INT8 on 72/128 individual requests, with a median speed ratio of 1.03×. At gap 1 it beat INT8 on 116/128, with a median ratio of 1.26×. The two relaxed engines generated identical tokens on 12 questions. INT4 used 80% of the INT8 time on that subset, which was selected after generation.
 
-The exact policy above uses K=48 and the relaxed policy uses K=64. Each within-policy precision comparison holds the buffer fixed. Attributing the difference between the two speedups to the relaxed threshold alone requires holding K fixed across thresholds as well.
-
 The two integer middles both scored 114/128 on relaxed GSM8K. Three questions were correct only with INT4 and three only with INT8. The paired 95% interval for INT4 minus INT8 accuracy was −3.91 to +3.91 percentage points. The exact pair agreed on every question.
 
 All 768 instrumented responses reproduced their respective timed token sequences. Under exact verification, BF16 accepted 71.2% of proposed INT4 tokens, 74.6% of NVFP4 tokens and 92.6% of INT8 tokens. Mean accepted tokens per check were 28.6, 30.0 and 36.8. At gap 1 those acceptance fractions rose to 97.1%, 98.9% and 99.997%, with 50.8, 52.5 and 52.5 accepted tokens per check. These are surviving draft tokens and exclude replacement tokens. [Precision and acceptance figure](middle-precision-l40s.png)
@@ -72,6 +73,19 @@ One follow-up would replace a fixed token budget of math calibration data with i
 The repository's numeric grader accepts `7.00` for a gold answer of `7`. The official strict GSM8K filter and exact-match scorer can distinguish those spellings. The direct exact run passed 118 by the repository metric and 114 under lm-eval. All table rows use the same lm-eval metric.
 
 Here *exact* means that a draft token must match the local BF16 verifier’s argmax. Different BF16 execution paths can produce different greedy sequences. Although the three packed hierarchies agreed with one another on every exact GSM8K output, only 67/128 matched direct DFlash token for token. On RTX A6000 the exact hierarchy and direct DFlash matched on 184/256 math and code outputs for 8B and 186/256 for 4B. Independent BF16 replay on smoke prompts uses the repository’s 0.25-nat numerical tolerance. The remaining end-to-end outputs are compared for speed, token identity and benchmark quality.
+
+### Separating buffer size from the verification threshold
+
+A second L40S allocation crossed the two buffer sizes with both verification policies. Relaxing the BF16 check gave the 4-bit middle a speed advantage over the 8-bit middle at **both** buffer sizes. The table gives INT4 completion speed divided by INT8 completion speed on the same 128 questions. The last column divides the relaxed ratio by the exact ratio, with a paired 95% interval that resamples all four times together. [Matched timing and acceptance](measurements/l40s-8b-middle-factorial.json) · [Figure](middle-precision-width-gap.png)
+
+| Buffer cap | Exact INT4 / INT8 | Relaxed INT4 / INT8 | Change in the precision speed ratio |
+|---|---:|---:|---:|
+| 48 tokens | 0.980× [0.934, 1.022] | 1.232× [1.196, 1.269] | 1.257× [1.199, 1.320] |
+| 64 tokens | 0.914× [0.859, 0.967] | 1.235× [1.195, 1.275] | 1.351× [1.265, 1.437] |
+
+The four settings repeated from the first allocation reproduced all 512 original token sequences on a different physical L40S. Their aggregate request times differed by at most 0.31%. Within each precision and policy, every answer also had identical tokens at K=48 and K=64. Widening the buffer reduced exact INT4 speed by 5.4% and raised exact INT8 speed by 1.4%. Under relaxed verification it raised speed by about 4.3% for each format. Both integer formats scored 114/128 at every setting. Under relaxed verification they disagreed on which answer was correct on six questions, with three gains and three losses for INT4. [Official grades](measurements/l40s-8b-middle-factorial.quality.json)
+
+All 1,024 traced responses matched their timed outputs. At K=64, exact verification needed 852 final checks for INT4 versus 622 for INT8, a 37.0% difference. With the same 64-token cap and gap 1, it needed 584 versus 565, a 3.4% difference. At K=48 the corresponding counts were 1,013 versus 797 exact and 759 versus 748 relaxed.
 
 ## RTX A6000 results on Qwen3-8B
 

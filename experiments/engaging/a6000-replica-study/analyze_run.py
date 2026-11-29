@@ -357,6 +357,8 @@ def analyze(folder, manifests, trace_run=None, *, completed_ifeval_only=False):
         if p["mode"] == "hier":
             if suite == "buffers":
                 baselines.append("hier-k64")
+            if suite == "middle-factorial" and name.endswith("-k64"):
+                baselines.append(name.removesuffix("-k64") + "-k48")
             for other, out in measures.items():
                 meta = out["policy"]
                 if other == name or meta["delta"] != p["delta"]:

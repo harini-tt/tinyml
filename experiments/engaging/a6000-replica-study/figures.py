@@ -194,6 +194,45 @@ def middle(docs, out):
     save(fig, out / ("middle-precision-" + card.lower().replace(" ", "-") + ".png"))
 
 
+def middle_factorial(doc, out):
+    widths = (48, 64)
+    x = np.arange(len(widths))
+    fig, (speed, change) = plt.subplots(1, 2, figsize=(8.5, 3.6))
+    interactions = doc["precision_threshold_interaction"]
+    for gap, label, offset, color in (
+        (0, "Exact", -0.07, COLORS["exact"]),
+        (1, "Gap 1", 0.07, COLORS["relaxed"]),
+    ):
+        ratios = []
+        for width in widths:
+            suffix = f"d{gap}-k{width}"
+            pair = doc["paired"][f"int4-{suffix}_vs_int8-{suffix}"]["gsm8k"]
+            ratio = pair["completion_time_speedup"]
+            joint = interactions[str(width)][f"gap{gap}_int4_vs_int8"]
+            if not np.isclose(ratio["estimate"], joint):
+                raise ValueError("Precision ratios differ between paired analyses")
+            ratios.append(ratio)
+        errorbar(speed, x + offset, ratios, fmt="o", label=label, color=color)
+    errorbar(
+        change, x,
+        [interactions[str(width)]["relative_completion_speedup"] for width in widths],
+        fmt="o", color="#474f61",
+    )
+    speed.set_ylabel("INT4 completion speed / INT8 speed")
+    change.set_ylabel("Gap-1 speed ratio / exact speed ratio")
+    speed.set_title("Middle-weight precision", loc="left")
+    change.set_title("Effect of loosening verification", loc="left")
+    speed.legend(frameon=False)
+    for ax in (speed, change):
+        ax.axhline(1, color="#59636b", ls="--", lw=0.85)
+        ax.set_xticks(x, [str(w) for w in widths])
+        ax.set_xlim(-0.40, 1.40)
+        ax.set_xlabel("Hierarchy buffer cap (tokens)")
+    fig.suptitle(f"Qwen3-8B on {doc['gpu'].removeprefix('NVIDIA ')} · 128 GSM8K questions")
+    fig.tight_layout()
+    save(fig, out / "middle-precision-width-gap.png")
+
+
 def buffer_or_threshold(doc, out):
     buffer = doc["suite"] == "buffers"
     if (
@@ -359,3 +398,5 @@ if __name__ == "__main__":
         middle([doc for doc in docs if doc["gpu"] == gpu], args.out)
     for doc in docs:
         buffer_or_threshold(doc, args.out)
+        if doc["suite"] == "middle-factorial":
+            middle_factorial(doc, args.out)
