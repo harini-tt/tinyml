@@ -1,0 +1,211 @@
+{
+  "device": "mps",
+  "torch": "2.15.0",
+  "seconds": 0.6528305420069955,
+  "arms": {
+    "30924527/int4-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA RTX A6000",
+      "width": 48,
+      "requests": 128,
+      "checks": 1035,
+      "proposed": 41548,
+      "observed_delta": 0.0,
+      "trace_sha256": "b6cd12e35a786ca555b4d7bebddf01203f63038cbf5b1a7685d52db32bd36e1b",
+      "records_sha256": "20cad71d7c817dbd45894c91488507d321cc0552f9cd99220e3b043626ad7c97",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29206,
+          "accepted_fraction": 0.7029459901800328,
+          "accepted_per_check": 28.218357487922706
+        },
+        "0.25": {
+          "accepted": 35778,
+          "accepted_fraction": 0.8611244825262347,
+          "accepted_per_check": 34.56811594202899
+        },
+        "0.5": {
+          "accepted": 38519,
+          "accepted_fraction": 0.9270963704630788,
+          "accepted_per_check": 37.216425120772946
+        },
+        "1": {
+          "accepted": 40541,
+          "accepted_fraction": 0.9757629729469529,
+          "accepted_per_check": 39.170048309178746
+        }
+      }
+    },
+    "30924527/nvfp4-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA RTX A6000",
+      "width": 48,
+      "requests": 128,
+      "checks": 954,
+      "proposed": 38026,
+      "observed_delta": 0.0,
+      "trace_sha256": "8d71129ea09fca51e282cad9f4bdef59877662bdca8ba84d9bcdac8d5c93d3cb",
+      "records_sha256": "88dfc6228e79febdd56a38dcc7ca8ff382c2f57045879485fad0836f295aae4b",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29315,
+          "accepted_fraction": 0.7709198969126387,
+          "accepted_per_check": 30.728511530398322
+        },
+        "0.25": {
+          "accepted": 34933,
+          "accepted_fraction": 0.9186609162152212,
+          "accepted_per_check": 36.617400419287215
+        },
+        "0.5": {
+          "accepted": 36753,
+          "accepted_fraction": 0.9665229053805291,
+          "accepted_per_check": 38.5251572327044
+        },
+        "1": {
+          "accepted": 37709,
+          "accepted_fraction": 0.9916635985904381,
+          "accepted_per_check": 39.5272536687631
+        }
+      }
+    },
+    "30924527/int8-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA RTX A6000",
+      "width": 48,
+      "requests": 128,
+      "checks": 804,
+      "proposed": 31775,
+      "observed_delta": 0.0,
+      "trace_sha256": "696651a2efad462a1afe6cc2cd374a06a4dbb7a27b08a2097fbe926e092fc2c0",
+      "records_sha256": "b3df89e0f171029523178517decdb5dc2465022431d051beaa6d1864f424cae0",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29578,
+          "accepted_fraction": 0.9308575924468923,
+          "accepted_per_check": 36.788557213930346
+        },
+        "0.25": {
+          "accepted": 31688,
+          "accepted_fraction": 0.9972619984264359,
+          "accepted_per_check": 39.41293532338308
+        },
+        "0.5": {
+          "accepted": 31773,
+          "accepted_fraction": 0.9999370574350904,
+          "accepted_per_check": 39.51865671641791
+        },
+        "1": {
+          "accepted": 31773,
+          "accepted_fraction": 0.9999370574350904,
+          "accepted_per_check": 39.51865671641791
+        }
+      }
+    },
+    "30924527/int8-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA RTX A6000",
+      "width": 64,
+      "requests": 128,
+      "checks": 561,
+      "proposed": 29536,
+      "observed_delta": 1.0,
+      "trace_sha256": "91fff5a3adb3ead834c3ff217888189bdaccada7ede4966b2eae0a25254cc10b",
+      "records_sha256": "e99253046bf16d4d2c11d54fdb6a5c616e0d54cf610b2e493a14d569f7fb7d6a",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 27261,
+          "accepted_fraction": 0.922975352112676,
+          "accepted_per_check": 48.593582887700535
+        },
+        "0.25": {
+          "accepted": 29479,
+          "accepted_fraction": 0.9980701516793066,
+          "accepted_per_check": 52.54723707664884
+        },
+        "0.5": {
+          "accepted": 29536,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 52.64884135472371
+        },
+        "1": {
+          "accepted": 29536,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 52.64884135472371
+        }
+      }
+    },
+    "30924527/nvfp4-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA RTX A6000",
+      "width": 64,
+      "requests": 128,
+      "checks": 584,
+      "proposed": 31021,
+      "observed_delta": 1.0,
+      "trace_sha256": "fec0a7aa62820c30529f439f0769e730157bcfeee121ca138734aed9da886a9f",
+      "records_sha256": "0a708d237aa776697fa4b0ccc1197225dbfa4cc55d496e3c43c185d0ba36b069",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 22114,
+          "accepted_fraction": 0.712871925469843,
+          "accepted_per_check": 37.86643835616438
+        },
+        "0.25": {
+          "accepted": 28178,
+          "accepted_fraction": 0.9083524064343509,
+          "accepted_per_check": 48.25
+        },
+        "0.5": {
+          "accepted": 29939,
+          "accepted_fraction": 0.9651204023081139,
+          "accepted_per_check": 51.26541095890411
+        },
+        "1": {
+          "accepted": 30731,
+          "accepted_fraction": 0.9906514941491248,
+          "accepted_per_check": 52.62157534246575
+        }
+      }
+    },
+    "30924527/int4-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA RTX A6000",
+      "width": 64,
+      "requests": 128,
+      "checks": 586,
+      "proposed": 30717,
+      "observed_delta": 1.0,
+      "trace_sha256": "04aa0205b811fcc1bf4b9a7b0eb8dfddf5035ac55a7aa4b81743c184c8dbf620",
+      "records_sha256": "0c701bf2aafb43fb4b6321bba47aac1b1f06f6c13c7117e88da69f8741a6bd1c",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 19938,
+          "accepted_fraction": 0.6490868248852427,
+          "accepted_per_check": 34.02389078498293
+        },
+        "0.25": {
+          "accepted": 25651,
+          "accepted_fraction": 0.8350750398801966,
+          "accepted_per_check": 43.77303754266212
+        },
+        "0.5": {
+          "accepted": 28225,
+          "accepted_fraction": 0.9188722857049842,
+          "accepted_per_check": 48.165529010238906
+        },
+        "1": {
+          "accepted": 29825,
+          "accepted_fraction": 0.9709607057980922,
+          "accepted_per_check": 50.89590443686007
+        }
+      }
+    }
+  },
+  "interpretation": "Fixed recorded histories and proposal lengths. The alternate thresholds do not regenerate answers or measure completion time.",
+  "cpu_verification": {
+    "torch": "2.15.0",
+    "seconds": 0.17150179200689308,
+    "all_arm_records_identical": true
+  }
+}

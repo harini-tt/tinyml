@@ -1,0 +1,63 @@
+{
+  "job": "30924527",
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_8b",
+  "source_panel_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "arms": {
+    "int4": {
+      "width": 48,
+      "requests": 128,
+      "checks": 1035,
+      "proposed": 41548,
+      "exact_accepted": 29206,
+      "exact_full_matches": 562,
+      "first_rejection_counts": {
+        "gap_0.25_to_0.5": 97,
+        "gap_0.5_to_1": 65,
+        "gap_0_to_0.25": 173,
+        "gap_above_1": 28,
+        "stop_token_mismatch": 6,
+        "tied_maximum": 104
+      },
+      "tied_maximum_accepted": 31343,
+      "tied_maximum_full_matches": 637,
+      "trace_sha256": "b6cd12e35a786ca555b4d7bebddf01203f63038cbf5b1a7685d52db32bd36e1b"
+    },
+    "nvfp4": {
+      "width": 48,
+      "requests": 128,
+      "checks": 954,
+      "proposed": 38026,
+      "exact_accepted": 29315,
+      "exact_full_matches": 590,
+      "first_rejection_counts": {
+        "gap_0.25_to_0.5": 67,
+        "gap_0.5_to_1": 33,
+        "gap_0_to_0.25": 157,
+        "gap_above_1": 13,
+        "tied_maximum": 94
+      },
+      "tied_maximum_accepted": 31275,
+      "tied_maximum_full_matches": 666,
+      "trace_sha256": "8d71129ea09fca51e282cad9f4bdef59877662bdca8ba84d9bcdac8d5c93d3cb"
+    },
+    "int8": {
+      "width": 48,
+      "requests": 128,
+      "checks": 804,
+      "proposed": 31775,
+      "exact_accepted": 29578,
+      "exact_full_matches": 703,
+      "first_rejection_counts": {
+        "gap_0.25_to_0.5": 2,
+        "gap_0_to_0.25": 56,
+        "stop_token_mismatch": 2,
+        "tied_maximum": 41
+      },
+      "tied_maximum_accepted": 30452,
+      "tied_maximum_full_matches": 743,
+      "trace_sha256": "696651a2efad462a1afe6cc2cd374a06a4dbb7a27b08a2097fbe926e092fc2c0"
+    }
+  },
+  "interpretation": "The alternative replay accepts a different token only when it ties the verifier maximum and neither token is a stop. Each buffer keeps its original history and proposals."
+}

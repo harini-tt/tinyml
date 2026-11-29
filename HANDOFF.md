@@ -1,6 +1,6 @@
 # Handoff: hierarchical speculative decoding
 
-The November 29 replication measures Qwen3-8B and Qwen3-4B on RTX A6000. Across 128 math and 128 code prompts, hierarchy reached 1.14× exact and 1.32× relaxed completion speed over matched direct DFlash for 8B, and 0.87× and 1.08× for 4B. In the L40S middle-model sweep, relaxed INT4 finished the math panel 1.24× faster than INT8, with both scoring 114/128. [A6000 replication, middle-precision figures and remaining work](experiments/engaging/a6000-replica-study/handoff.md)
+The November 29 replication measures Qwen3-8B and Qwen3-4B on RTX A6000. Across 128 math and 128 code prompts, hierarchy reached 1.14× exact and 1.32× relaxed completion speed over matched direct DFlash for 8B, and 0.87× and 1.08× for 4B. In the middle-model sweep, relaxed INT4 finished the 128-question math panel 1.22× faster than INT8 on A6000 and 1.24× faster on L40S. Strict scores were 116 versus 115 on A6000 and 114 each on L40S. [A6000 replication, middle-precision figures and remaining work](experiments/engaging/a6000-replica-study/handoff.md)
 
 The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) links the per-task results and raw evidence.
 

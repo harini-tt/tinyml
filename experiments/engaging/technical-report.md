@@ -1,6 +1,6 @@
 # TinyML technical report · hierarchical speculative decoding
 
-The merged-code replication measured 1.14× exact and 1.32× relaxed completion speedups for Qwen3-8B on RTX A6000, and 0.87× and 1.08× for Qwen3-4B on the same math and code prompts. On L40S, changing only the middle weights from INT8 to INT4 gave 1.24× faster relaxed completion on GSM8K, with similar exact completion times. [Replication, precision ablation and paired quality results](a6000-replica-study/handoff.md)
+The merged-code replication measured 1.14× exact and 1.32× relaxed completion speedups for Qwen3-8B on RTX A6000, and 0.87× and 1.08× for Qwen3-4B on the same math and code prompts. Changing the middle weights from INT8 to INT4 gave 1.22× faster relaxed completion on GSM8K on A6000 and 1.24× on L40S. Under exact verification the corresponding ratios were 0.96× and 0.98×. [Replication, precision ablation and paired quality results](a6000-replica-study/handoff.md)
 
 The current system runs three models in one SGLang server. DFlash proposes tokens, a 4-bit Qwen3 replica checks short blocks, and the BF16 target checks a longer buffer. Exact verification accepts the target’s local greedy choice. Relaxed verification can accept a proposal up to one nat below it, with special handling for stop tokens. The hardware comparisons use real model calls at batch one. The serving experiments also measure simultaneous and staggered requests with up to eight active lanes. The repository history and the proposal’s original experiments are described later.
 
