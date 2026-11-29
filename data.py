@@ -89,12 +89,16 @@ def prepare(gsm8k: str, humaneval: str, output: str, study: dict) -> None:
     )
 
 
+MATH_DATASETS = frozenset({"gsm8k", "svamp"})
+CODE_DATASETS = frozenset({"humaneval", "mbpp", "bigcodebench"})
+
+
 def format_prompt(row: dict) -> str:
-    if row["dataset"] == "gsm8k":
+    if row["dataset"] in MATH_DATASETS:
         return (
             row["prompt"] + "\nSolve the problem. End with '#### ' followed by the numeric answer."
         )
-    if row["dataset"] in {"humaneval", "mbpp"}:
+    if row["dataset"] in CODE_DATASETS:
         return (
             "Complete the Python function below. Return only the missing continuation, "
             "with its indentation. Do not repeat the signature or use Markdown fences.\n\n"
@@ -119,21 +123,21 @@ def numeric_answer(text: str) -> Decimal | None:
 
 
 def grade(row: dict, completion: str) -> bool | None:
-    if row["dataset"] != "gsm8k":
-        return None  # HumanEval remains unscored until executed-test results are imported.
+    if row["dataset"] not in MATH_DATASETS:
+        return None  # Code tasks remain unscored until executed-test results are imported.
     expected = numeric_answer(row["answer"])
     if expected is None:
-        raise ValueError(f"Invalid GSM8K answer for {row['prompt_id']}")
+        raise ValueError(f"Invalid {row['dataset']} answer for {row['prompt_id']}")
     return numeric_answer(completion) == expected
 
 
 def export_humaneval(records_path: str, manifest_path: str, output: str) -> None:
     from pathlib import Path
 
-    records = [r for r in read_jsonl(records_path) if r["dataset"] in {"humaneval", "mbpp"}]
+    records = [r for r in read_jsonl(records_path) if r["dataset"] in CODE_DATASETS]
     if len({r["experiment_id"] for r in records}) != 1:
         raise ValueError("Export exactly one configuration at a time (filter records first)")
-    problems = {r["prompt_id"]: r for r in read_jsonl(manifest_path) if r["dataset"] in {"humaneval", "mbpp"}}
+    problems = {r["prompt_id"]: r for r in read_jsonl(manifest_path) if r["dataset"] in CODE_DATASETS}
     grouped = {}
     for row in records:
         grouped.setdefault(row["prompt_id"], []).append(row)
@@ -179,7 +183,7 @@ def import_humaneval(records_path: str, grades_path: str, output: str) -> None:
         grades[key] = row
     records = read_jsonl(records_path)
     for row in records:
-        if row["dataset"] in {"humaneval", "mbpp"}:
+        if row["dataset"] in CODE_DATASETS:
             result = grades[(row["experiment_id"], row["prompt_id"])]
             if row["status"] == "ok" and result["completion"] != row["completion"]:
                 raise ValueError("Executed completion does not match the recorded completion")
