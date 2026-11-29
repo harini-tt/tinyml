@@ -1,0 +1,219 @@
+{
+  "task": "gsm8k",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "installed": "0.4.14.dev0",
+  "evaluation": "official scoring of native timed completions",
+  "task_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "prompt_count": 128,
+  "primary": "strict-match",
+  "input_hashes": {
+    "direct-1": "75a9a6243810f4cb18a21bf88e1063648bb5c66937af9bc2cd702a7362425548",
+    "hier-k16": "da4cb820ac2be66e18026dff25702aae9670f28a96773b4c89d931e4662553ee",
+    "hier-k32": "9ba519b9eb6b6f9cadb95f9dafe5d8dbd771f3c911b34d6ab9cc8d356dd34346",
+    "hier-k48": "15ae28d23a512383e60ee6baef44c20c0d25aca5cac58dc8ddcce97f2bae316e",
+    "hier-k64": "83ee9823b7827647c71b6fb5183643c07bf254386f01f6883d3d4f2d28a4da03",
+    "hier-k96": "6edcc3b0e8f3d88dcb5cdd1369ec3f0cf123d7b77bf2236b746075e742d9cfc2",
+    "target": "f5a83cb899f464b92a4db3f4b8a9a0a929f5919d4f55a936cb983a7eefcbebda"
+  },
+  "summary": {
+    "direct-1": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "hier-k16": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "hier-k32": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "hier-k48": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "hier-k64": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "hier-k96": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "target": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.890625
+    }
+  },
+  "paired": {
+    "direct-1_vs_target": {
+      "one_sided_lower_95": -0.06950058990120919,
+      "lower_95_adjusted_four_thresholds": -0.08721804668695504,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 4
+    },
+    "hier-k16_vs_target": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "hier-k16_vs_direct-1": {
+      "one_sided_lower_95": -0.06950058990120919,
+      "lower_95_adjusted_four_thresholds": -0.08721804668695504,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 4
+    },
+    "hier-k16_vs_hier-k64": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
+    "hier-k32_vs_target": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "hier-k32_vs_direct-1": {
+      "one_sided_lower_95": -0.06950058990120919,
+      "lower_95_adjusted_four_thresholds": -0.08721804668695504,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 4
+    },
+    "hier-k32_vs_hier-k64": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
+    "hier-k48_vs_target": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "hier-k48_vs_direct-1": {
+      "one_sided_lower_95": -0.06950058990120919,
+      "lower_95_adjusted_four_thresholds": -0.08721804668695504,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 4
+    },
+    "hier-k48_vs_hier-k64": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
+    "hier-k64_vs_target": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "hier-k64_vs_direct-1": {
+      "one_sided_lower_95": -0.06950058990120919,
+      "lower_95_adjusted_four_thresholds": -0.08721804668695504,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 4
+    },
+    "hier-k96_vs_target": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "hier-k96_vs_direct-1": {
+      "one_sided_lower_95": -0.06950058990120919,
+      "lower_95_adjusted_four_thresholds": -0.08721804668695504,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 4
+    },
+    "hier-k96_vs_hier-k64": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    }
+  },
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_8b",
+  "timed_suite": "buffers",
+  "job": "30923395"
+}

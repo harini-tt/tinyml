@@ -157,6 +157,8 @@ def score(task, manifest, files):
             references = [ref]
             if k.startswith("hier-d"):
                 references.append(k.replace("hier-", "direct-", 1).removesuffix("-k48"))
+            elif k.startswith("hier-k") and k[6:].isdigit():
+                references.extend(("direct-1", "hier-k64"))
             elif k.startswith("hier-") and k != "hier-exact48":
                 references.append(k.replace("hier-", "direct-", 1))
             elif k == "hier-exact48":

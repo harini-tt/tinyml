@@ -14,7 +14,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover all three 8B workloads and 4B chat. | The L40S 4B chat reference, 4B math/code acceptance traces, A6000 buffer and batch sweeps, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover all three 8B workloads and 4B chat. The 8B GSM8K buffer sweep covers five caps. | The L40S 4B chat reference, 4B math/code acceptance traces, the A6000 batch sweep, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -92,6 +92,22 @@ On RTX A6000, at the registered K=64 and gap 1, the BF16 verifier accepted almos
 | MT-Bench first-turn chat | 40 | 1.22× | 1.23× | 45.4 | 82.7% | 2.6 |
 
 Across the fixed 256-question math/code panel, gaps 0, 0.25, 0.5 and 1 yielded 33.8, 42.3, 45.0 and 46.6 accepted draft tokens per check. The fractions accepted were 66.7%, 83.6%, 89.7% and 93.3%. Rescoring the exact K=64 buffers on fixed histories gave 66.7%, 83.4%, 89.7% and 93.9% at those same thresholds. All 1,280 traced outputs across the four K=64 settings and the exact K=48 control matched their uninstrumented timed runs. [Threshold sweep with paired speed and acceptance](a6000-acceptance.png) · [Fixed-buffer math/code replay](measurements/a6000-8b-math-code-fixed-buffer.json)
+
+### Varying the buffer on math
+
+On 128 GSM8K questions at gap 1, K=96 reached 1.46× the completion speed of direct DFlash. Against K=64 on the same prompts, K=96 was 1.026× faster [1.016, 1.035] and matched its output tokens on 125/128 questions. Each width scored 113/128 on strict GSM8K, with identical pass/fail outcomes across widths. Against direct DFlash, each gained four questions and lost four. [Paired buffer timings](measurements/a6000-8b-buffers.json) · [Strict GSM8K grades](measurements/a6000-8b-buffers.quality.json)
+
+| Buffer cap | Completion speed vs direct (95% interval) | Mean accepted per final check | Accepted share |
+|---:|---:|---:|---:|
+| 16 | 0.96× [0.91, 1.01] | 11.6 | 99.73% |
+| 32 | 1.25× [1.18, 1.32] | 26.0 | 99.49% |
+| 48 | 1.35× [1.29, 1.43] | 39.7 | 99.10% |
+| 64 | 1.43× [1.35, 1.51] | 52.6 | 99.07% |
+| 96 | 1.46× [1.39, 1.55] | 74.6 | 97.77% |
+
+All 640 traced responses matched their timed outputs. A larger buffer let more tokens survive each final check despite a modest decline in the fraction accepted. [Buffer speed and acceptance figure](a6000-buffers.png)
+
+The timed worker reported 584 final checks at K=64 and 412 at K=96. Total request time per check rose from 187 ms to 258 ms, leaving a smaller gain in overall time than the reduction in check count alone would suggest. K=96 was the fastest of the tested caps on this math panel. The 2.6% difference from K=64 was measured in a single allocation.
 
 ## RTX A6000 results on Qwen3-4B
 

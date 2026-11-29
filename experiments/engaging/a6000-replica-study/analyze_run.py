@@ -342,6 +342,8 @@ def analyze(folder, manifests, trace_run=None):
         p = result["policy"]
         baselines = [n for n in ("target", "bf16", control) if n in measures]
         if p["mode"] == "hier":
+            if suite == "buffers":
+                baselines.append("hier-k64")
             for other, out in measures.items():
                 meta = out["policy"]
                 if other == name or meta["delta"] != p["delta"]:
