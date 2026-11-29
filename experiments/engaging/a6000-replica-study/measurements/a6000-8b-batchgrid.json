@@ -1,0 +1,390 @@
+{
+  "job": "30923632",
+  "gpu": "NVIDIA RTX A6000",
+  "sizes": {
+    "1": {
+      "primary": 1.0632026970691089,
+      "matched_95": [
+        1.0367196102873233,
+        1.0900532481107368
+      ],
+      "requests": 64,
+      "common_blocks": 8,
+      "orders": {
+        "confirm-forward": {
+          "direct_s": 46.46989517216571,
+          "hierarchy_s": 43.74608084827196,
+          "direct_tokens": 8464,
+          "hierarchy_tokens": 8441,
+          "speedup": 1.0622641907818204,
+          "token_rate_speedup": 1.05937760330687
+        },
+        "confirm-reverse": {
+          "direct_s": 46.4617890061927,
+          "hierarchy_s": 43.6612258059904,
+          "direct_tokens": 8464,
+          "hierarchy_tokens": 8441,
+          "speedup": 1.0641430273315429,
+          "token_rate_speedup": 1.0612513343224899
+        }
+      },
+      "grades": {
+        "confirm-forward-w8-direct-1": 55,
+        "confirm-forward-r3-hier-1": 54,
+        "confirm-reverse-w8-direct-1": 55,
+        "confirm-reverse-r3-hier-1": 54
+      },
+      "paired_grades": {
+        "confirm-forward": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 31,
+            "hierarchy": 31,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 24,
+            "hierarchy": 23,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 1
+          }
+        },
+        "confirm-reverse": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 31,
+            "hierarchy": 31,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 24,
+            "hierarchy": 23,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 1
+          }
+        }
+      },
+      "source_sha256": {
+        "confirm-forward-w8-direct-1": {
+          "groups.json": "35d93b35779c6eb2bb6f436387d24379e27ed302b71fca1f5044ad01edd9c509",
+          "records.jsonl": "32f91219097c233c7194ab8255246f230d712c449375202dd219c31acdb79e5d",
+          "grades": "de6dc520e53e98db310e201911a04a0c41c56f2b4360cc76c9129092bf199ae4"
+        },
+        "confirm-forward-r3-hier-1": {
+          "groups.json": "b4e0ccb61e120ecad9fe651c4d9585bf21d03703a8996800e739b5c094a83971",
+          "records.jsonl": "7a76f93ee76767b08f80b9635dad4b3adfd1e581f28f702ad97bebd443686762",
+          "grades": "228497df08f0867d4661cefd628e80a810a63090303e42427e3477b51432a219"
+        },
+        "confirm-reverse-w8-direct-1": {
+          "groups.json": "3f1fd448cdff452317d58b5ced5e2431ca6cb419a82213de6a1481b4712546eb",
+          "records.jsonl": "b0ba635e7019e9ea48c5f40cee4480d5c3c0c1033f7e3e8e069316fd0bfedd4f",
+          "grades": "fb60074e6cce59544e8592d8ed8a0c40127b295630c2fe79d76b95293afd90f0"
+        },
+        "confirm-reverse-r3-hier-1": {
+          "groups.json": "adf1c1e9065af2c0e74c51fed0896e41cb1adf0228d9930fa8f05625aebf5ac5",
+          "records.jsonl": "a09adf21894af88c574b6ea9f2b3e627809d302892e15f393af6697113686609",
+          "grades": "b3b0edf3de965411e8622859b79c0ccbeb2e96dd9a41dce9b15b509e2b300d61"
+        }
+      },
+      "guard": {
+        "peak_lanes": 1,
+        "continued_rejections": 10,
+        "multi_lane_cycles": 0
+      }
+    },
+    "2": {
+      "primary": 1.04877426685419,
+      "matched_95": [
+        1.009381070402094,
+        1.0951011267172113
+      ],
+      "requests": 64,
+      "common_blocks": 8,
+      "orders": {
+        "confirm-forward": {
+          "direct_s": 38.58708789909724,
+          "hierarchy_s": 36.84753368399106,
+          "direct_tokens": 8579,
+          "hierarchy_tokens": 8546,
+          "speedup": 1.0472095155682553,
+          "token_rate_speedup": 1.043181317175231
+        },
+        "confirm-reverse": {
+          "direct_s": 38.57139174087206,
+          "hierarchy_s": 36.72261585009983,
+          "direct_tokens": 8579,
+          "hierarchy_tokens": 8546,
+          "speedup": 1.0503443408911515,
+          "token_rate_speedup": 1.046304084072244
+        }
+      },
+      "grades": {
+        "confirm-forward-w8-direct-2": 54,
+        "confirm-forward-r3-hier-2": 55,
+        "confirm-reverse-w8-direct-2": 54,
+        "confirm-reverse-r3-hier-2": 55
+      },
+      "paired_grades": {
+        "confirm-forward": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 31,
+            "hierarchy": 31,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 23,
+            "hierarchy": 24,
+            "hierarchy_gains": 1,
+            "hierarchy_losses": 0
+          }
+        },
+        "confirm-reverse": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 31,
+            "hierarchy": 31,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 23,
+            "hierarchy": 24,
+            "hierarchy_gains": 1,
+            "hierarchy_losses": 0
+          }
+        }
+      },
+      "source_sha256": {
+        "confirm-forward-w8-direct-2": {
+          "groups.json": "b2088a46a68fc970c85d7adaef5732aeb5f201d3f91e7a05c158052a43cef2cf",
+          "records.jsonl": "276b9eb8aa239a476c9b5fffdc89c12dfc2e6a11151b0cfd6375f7b1988e33bd",
+          "grades": "eb156d55473c661249fa1ccfe833f86c8d98cc0b8c5e4ac3fb6eb25af7346185"
+        },
+        "confirm-forward-r3-hier-2": {
+          "groups.json": "2b5b7383c072934198a8c7f6a26fd62fef910fa2590029563753773819016cd0",
+          "records.jsonl": "bed859447284d302d7f3ad6e054ed4d877eab74a60f15b016c5f7dee17920945",
+          "grades": "858f64475c46b848a5f676c034ca3bccc236a87b25f87ea4199c63762cbb1855"
+        },
+        "confirm-reverse-w8-direct-2": {
+          "groups.json": "8506d79daad6846eb4efc7e71adab520d897ec41290c7486a78906537fcf18ba",
+          "records.jsonl": "b229a1c539f42a1ed387df1759ec2d8063f61d96547bdfe6f54e559c434322f4",
+          "grades": "d0701e589bb38804d7c267178364ac986b283cb7bceca4918f1fd59cd9b5ab63"
+        },
+        "confirm-reverse-r3-hier-2": {
+          "groups.json": "2f42ce143f64db7c9e9e30e089e7f46c9eee1ce6db27491ec259e954f25d68ad",
+          "records.jsonl": "fc4f9173731c7af883e4fbd119e3fec4a59b6bbabb4c029411ea0413bb2f35fe",
+          "grades": "603c9520703cd07c31cb26463e22bd1b9c8e73dc243e67d25b641f58b6218c91"
+        }
+      },
+      "guard": {
+        "peak_lanes": 2,
+        "continued_rejections": 8,
+        "multi_lane_cycles": 20
+      }
+    },
+    "4": {
+      "primary": 0.9862168494134192,
+      "matched_95": [
+        0.9391687232305505,
+        1.0261358366723066
+      ],
+      "requests": 64,
+      "common_blocks": 8,
+      "orders": {
+        "confirm-forward": {
+          "direct_s": 24.529175552073866,
+          "hierarchy_s": 24.85491482017096,
+          "direct_tokens": 8592,
+          "hierarchy_tokens": 8541,
+          "speedup": 0.9868943719801951,
+          "token_rate_speedup": 0.9810364095766814
+        },
+        "confirm-reverse": {
+          "direct_s": 24.52677716006292,
+          "hierarchy_s": 24.88663313788129,
+          "direct_tokens": 8592,
+          "hierarchy_tokens": 8541,
+          "speedup": 0.9855401903574247,
+          "token_rate_speedup": 0.9796902660431522
+        }
+      },
+      "grades": {
+        "confirm-forward-w8-direct-4": 53,
+        "confirm-forward-r3-hier-4": 54,
+        "confirm-reverse-w8-direct-4": 53,
+        "confirm-reverse-r3-hier-4": 54
+      },
+      "paired_grades": {
+        "confirm-forward": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 30,
+            "hierarchy": 31,
+            "hierarchy_gains": 1,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 23,
+            "hierarchy": 23,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          }
+        },
+        "confirm-reverse": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 30,
+            "hierarchy": 31,
+            "hierarchy_gains": 1,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 23,
+            "hierarchy": 23,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          }
+        }
+      },
+      "source_sha256": {
+        "confirm-forward-w8-direct-4": {
+          "groups.json": "f747f78d34668e7c357ade9d05c0f8cc4417ebecb47b4af8cb0bc071b43ebea9",
+          "records.jsonl": "0809ff9d73824fd75119f1b7c6c144c3386ee51c7fe57fb15c99881e34cc284f",
+          "grades": "24550ed1a813b15c40cbfee4e7ee1c5c09af84d9f2636b15fa4652997e18a285"
+        },
+        "confirm-forward-r3-hier-4": {
+          "groups.json": "89144c45539d7d7ae02cb9effafb7d035bee540f88f2faa0f78c953fdc801dce",
+          "records.jsonl": "6e7b6b37c6ad74c818889d63f2fc4dab985098c066c0fd0e0294abebdf693318",
+          "grades": "0aa29c5ac09d934d8710b1324b3def22a9ab7925945797503dec9734c46103d0"
+        },
+        "confirm-reverse-w8-direct-4": {
+          "groups.json": "954b557f619ea3164ebf5c075a7b867b80ddc35089551f3fc5196a485b659d86",
+          "records.jsonl": "4949b510ba489a01f4a8f8ddf951115e5cff3ae075b58e00804b4fedd75d78fe",
+          "grades": "98add67c683eb589d134c7a92bcd3825306ee9a77cfc7cf2444c0d01bae393f4"
+        },
+        "confirm-reverse-r3-hier-4": {
+          "groups.json": "26f899535067954f3405f22421ce567da7a772c6c38181a9797ff763b0ecb817",
+          "records.jsonl": "1bf912ec15eb732cbdc6f95a1691a815ea9db35b3ac49062020de7856e2f83b9",
+          "grades": "ab01360ed3b80bb4939246db7f43cee047ebe0bc8f8afe87e2887f2aa6624cf6"
+        }
+      },
+      "guard": {
+        "peak_lanes": 4,
+        "continued_rejections": 10,
+        "multi_lane_cycles": 23
+      }
+    },
+    "8": {
+      "primary": 0.8369146163178774,
+      "matched_95": [
+        0.7743600279649335,
+        0.9008512072274123
+      ],
+      "requests": 64,
+      "common_blocks": 8,
+      "orders": {
+        "confirm-forward": {
+          "direct_s": 15.683890451095067,
+          "hierarchy_s": 18.787902338022832,
+          "direct_tokens": 8562,
+          "hierarchy_tokens": 8605,
+          "speedup": 0.834786671173722,
+          "token_rate_speedup": 0.8389791293447649
+        },
+        "confirm-reverse": {
+          "direct_s": 15.72234353015665,
+          "hierarchy_s": 18.738308064930607,
+          "direct_tokens": 8562,
+          "hierarchy_tokens": 8605,
+          "speedup": 0.839048193448242,
+          "token_rate_speedup": 0.8432620537984258
+        }
+      },
+      "grades": {
+        "confirm-forward-w8-direct-8": 55,
+        "confirm-forward-r3-hier-8": 55,
+        "confirm-reverse-w8-direct-8": 55,
+        "confirm-reverse-r3-hier-8": 55
+      },
+      "paired_grades": {
+        "confirm-forward": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 31,
+            "hierarchy": 31,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 24,
+            "hierarchy": 24,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          }
+        },
+        "confirm-reverse": {
+          "gsm8k": {
+            "prompts": 32,
+            "direct": 31,
+            "hierarchy": 31,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          },
+          "mbpp": {
+            "prompts": 32,
+            "direct": 24,
+            "hierarchy": 24,
+            "hierarchy_gains": 0,
+            "hierarchy_losses": 0
+          }
+        }
+      },
+      "source_sha256": {
+        "confirm-forward-w8-direct-8": {
+          "groups.json": "09f62b89bec7eb171e799d589fa7b90c11f243959959a0d16e0d8898ca87875f",
+          "records.jsonl": "628f2224733960d5ca7d4fece99ed0ea0956f1abea62db1cd0041a86956b79b4",
+          "grades": "c6791d765bcf5387b95240a07db530b34ad7671c68d2868fc189c9019c88280c"
+        },
+        "confirm-forward-r3-hier-8": {
+          "groups.json": "7a1fdb7a6c4110d4fcdafd5799bac5ff1ce4675e1a62a1705dffcc953136f308",
+          "records.jsonl": "79aaa7b70767e360ba9d407014f8a4a1038f32ce66982c9138d541d469370c3e",
+          "grades": "3c42bee76f7e4c6e1034fd5574fe4fe45abdfe356a2145acc88e862a83ab7ed9"
+        },
+        "confirm-reverse-w8-direct-8": {
+          "groups.json": "6633dd4f48da10f16ae9a1f4c09b2256b1af312eca90c701933d21deda02231a",
+          "records.jsonl": "7af1ad21d14f8fe1c6a463d54c05b940f35f3740490db29f21b8019f2df1f847",
+          "grades": "b7556624ea84c3caa64ecb27153a63a01d9f31b6d9cc766b054987771bd5b5b9"
+        },
+        "confirm-reverse-r3-hier-8": {
+          "groups.json": "91cf00f4e03910a862125bc6df1e6ab962694d84ddcf148391ce908426d21ac5",
+          "records.jsonl": "aecd0b595047bfdd666d88c6ba7bb31d3b2c141a755492f8ad1b2e3d6a06bcca",
+          "grades": "cd3d31bfa3a1ed9bbaab41bab57c23b1f13b98eb4ec852418a8fe1f21066ae12"
+        }
+      },
+      "guard": {
+        "peak_lanes": 8,
+        "continued_rejections": 9,
+        "multi_lane_cycles": 25
+      }
+    }
+  },
+  "policy": "exact fixed three rounds",
+  "model_revisions": {
+    "Qwen/Qwen3-8B": "b968826d9c46dd6066d109eabc6255188de91218",
+    "z-lab/Qwen3-8B-DFlash-b16": "9b41424b7109f9c5413454f481b09a82b85333f4",
+    "nvidia/Qwen3-8B-NVFP4": "ccd10a893cbca613259517c3efe08e151ddf2b8e"
+  },
+  "baseline": "W8 direct DFlash at the same physical occupancy",
+  "interval": "Paired resampling of fixed groups of eight requests, averaged over the two launch orders"
+}

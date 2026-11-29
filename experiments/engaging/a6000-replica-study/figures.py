@@ -245,7 +245,7 @@ def buffer_or_threshold(doc, out):
 def batches(result, out):
     sizes = sorted(int(x) for x in result["sizes"])
     estimates = [result["sizes"][str(k)] for k in sizes]
-    fig, ax = plt.subplots(figsize=(5, 3.5))
+    fig, (ax, rate) = plt.subplots(1, 2, figsize=(8.6, 3.5), sharex=True)
     errorbar(
         ax,
         sizes,
@@ -254,10 +254,22 @@ def batches(result, out):
         color=COLORS["RTX A6000"],
     )
     ax.axhline(1, color="#59636b", ls="--", lw=0.85)
-    ax.set_xticks(sizes)
-    ax.set_xlabel("Physical decode batch size")
     ax.set_ylabel("Backlog speedup vs same-batch DFlash (×)")
-    ax.set_title("Qwen3-8B on RTX A6000 · exact decoding", loc="left", fontsize=12)
+    for field, method, color in [
+        ("direct_s", "Direct DFlash", "#59636b"),
+        ("hierarchy_s", "Hierarchy", COLORS["RTX A6000"]),
+    ]:
+        rates = [
+            r["requests"] * len(r["orders"]) / sum(order[field] for order in r["orders"].values())
+            for r in estimates
+        ]
+        rate.plot(sizes, rates, marker="o", label=method, color=color)
+    rate.set_ylabel("Completed requests per second")
+    rate.legend(frameon=False)
+    for panel in (ax, rate):
+        panel.set_xticks(sizes)
+        panel.set_xlabel("Physical decode batch size")
+    fig.suptitle("Qwen3-8B on RTX A6000 · exact decoding, 64-request backlog", fontsize=12)
     fig.tight_layout()
     save(fig, out / "a6000-batching.png")
 

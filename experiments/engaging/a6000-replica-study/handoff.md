@@ -14,8 +14,8 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover all three 8B workloads and 4B chat. The 8B GSM8K buffer sweep covers five caps. | The L40S 4B chat reference, 4B math/code acceptance traces, the A6000 batch sweep, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
-| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover all three 8B workloads and 4B chat. The 8B buffer sweep covers five caps, and the exact batch sweep covers occupancies 1, 2, 4 and 8. | The L40S 4B chat reference, 4B math/code acceptance traces, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover the packed and dense BF16 middles on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
 
@@ -108,6 +108,21 @@ On 128 GSM8K questions at gap 1, K=96 reached 1.46× the completion speed of dir
 All 640 traced responses matched their timed outputs. A larger buffer let more tokens survive each final check despite a modest decline in the fraction accepted. [Buffer speed and acceptance figure](a6000-buffers.png)
 
 The timed worker reported 584 final checks at K=64 and 412 at K=96. Total request time per check rose from 187 ms to 258 ms, leaving a smaller gain in overall time than the reduction in check count alone would suggest. K=96 was the fastest of the tested caps on this math panel. The 2.6% difference from K=64 was measured in a single allocation.
+
+### Physical batch size on RTX A6000
+
+The Qwen3-8B exact hierarchy drained a fixed backlog faster than matched direct DFlash at batch sizes 1 and 2. At size 4 the paired interval includes a tie. At size 8 direct DFlash processed 4.08 requests/s against 3.41 for hierarchy. Both methods gained throughput from batching. The gain was larger for direct DFlash. [Batch timing records](measurements/a6000-8b-batchgrid.json) · [Speedup and throughput figure](a6000-batching.png)
+
+| Simultaneous requests on one GPU | Hierarchy speed vs direct (95% interval) | Direct requests/s | Hierarchy requests/s |
+|---:|---:|---:|---:|
+| 1 | 1.063× [1.037, 1.090] | 1.38 | 1.46 |
+| 2 | 1.049× [1.009, 1.095] | 1.66 | 1.74 |
+| 4 | 0.986× [0.939, 1.026] | 2.61 | 2.57 |
+| 8 | 0.837× [0.774, 0.901] | 4.08 | 3.41 |
+
+Each run used the same 32 GSM8K and 32 MBPP questions. Both methods used an 8-bit draft vocabulary projection, and hierarchy used three synchronous draft rounds per outer check. This batched implementation supports exact verification. Native smoke traces confirmed occupancies 1, 2, 4 and 8 and verified that generation continued after rejection. We ran the engines in forward and reverse launch order and resampled the eight shared blocks of eight questions. At batch 8 the two launch orders gave 0.835× and 0.839×. Hierarchy generated 8,605 tokens against 8,562 for direct in each order, a 0.5% difference. Its token-throughput ratio was also about 0.84×.
+
+The repository grader gave hierarchy versus direct 54/64 versus 55/64 at batch 1, 55 versus 54 at batch 2, 54 versus 53 at batch 4 and 55 versus 55 at batch 8. At batch 8 the methods passed the same 31 math and 24 code questions. Both launch orders reproduced the paired grade counts at every size.
 
 ## RTX A6000 results on Qwen3-4B
 

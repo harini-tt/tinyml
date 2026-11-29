@@ -57,11 +57,24 @@ def compare(a6000, l40s, a_folder, l_folder):
         if a6000[key] != l40s[key]:
             raise ValueError(f"Different {key} in the hardware runs")
     suite = a6000["suite"]
-    if suite not in ("controls", "frontier", "chat"):
-        raise ValueError("Expected controls, frontier or chat")
     if suite == "controls":
         pairs = [("hier-exact", "dflash"), ("hier-relaxed", "dflash-relaxed")]
-    else:
+    elif suite == "middle":
+        packed = a6000["packed_checkpoints"]
+        if set(packed) != {"int4", "int8"} or packed != l40s["packed_checkpoints"]:
+            raise ValueError("Packed middle-model weights or physical layout differ")
+        pairs = []
+        for delta in (0, 1):
+            for precision in ("int4", "nvfp4", "int8"):
+                pairs.append((f"{precision}-{delta}", f"direct-{delta}"))
+            pairs.append((f"int4-{delta}", f"int8-{delta}"))
+    elif suite == "dense":
+        pairs = [
+            (f"{candidate}-{delta}", f"{reference}-{delta}")
+            for delta in (0, 1)
+            for candidate, reference in (("bf16", "direct"), ("nvfp4", "direct"), ("bf16", "nvfp4"))
+        ]
+    elif suite in ("frontier", "chat"):
         tags = (
             ["d0", "d025", "d05", "d1"]
             if suite == "frontier"
@@ -73,6 +86,8 @@ def compare(a6000, l40s, a_folder, l_folder):
             if suite == "frontier"
             else ("hier-exact48", "direct-0")
         )
+    else:
+        raise ValueError("Expected controls, frontier, chat, middle precision or dense control")
     differences = sorted(
         k
         for k in a6000["engine_source_sha256"].keys() | l40s["engine_source_sha256"]

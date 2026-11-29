@@ -44,8 +44,9 @@ def analyze(folder):
         )
         if guard != receipt["traces"][candidate]:
             raise ValueError("Native lane count or state did not reproduce")
-        times, hashes, orders, counts = {}, {}, {}, {}
+        times, hashes, orders, counts, paired_grades = {}, {}, {}, {}, {}
         for order in ("confirm-forward", "confirm-reverse"):
+            order_scores = {}
             for method in (f"w8-direct-{size}", candidate):
                 p = folder / order / method
                 groups = read(p / "groups.json")
@@ -77,19 +78,38 @@ def analyze(folder):
                     if any(
                         any(
                             r[k] != g[k]
-                            for k in ("request_ids", "token_ids", "prompt_id")
+                            for k in ("request_ids", "token_ids", "prompt_id", "dataset")
                         )
                         or type(g["correct"]) is not bool
                         for r, g in zip(rows, scores, strict=True)
                     ):
                         raise ValueError("Grades do not match the timed requests")
                     counts[order + "-" + method] = sum(r["correct"] for r in scores)
+                    hashes[order + "-" + method]["grades"] = digest(grade)
+                    order_scores[method] = scores
+            if len(order_scores) == 2:
+                direct_scores = order_scores[f"w8-direct-{size}"]
+                hierarchy_scores = order_scores[candidate]
+                paired_grades[order] = {}
+                for domain in sorted({r["dataset"] for r in direct_scores}):
+                    items = [(a["correct"], b["correct"]) for a, b in zip(direct_scores, hierarchy_scores, strict=True)
+                             if a["dataset"] == domain]
+                    paired_grades[order][domain] = dict(
+                        prompts=len(items), direct=sum(a for a, _ in items), hierarchy=sum(b for _, b in items),
+                        hierarchy_gains=sum(b and not a for a, b in items),
+                        hierarchy_losses=sum(a and not b for a, b in items),
+                    )
             times_direct = times[order, f"w8-direct-{size}"].sum()
             times_hier = times[order, candidate].sum()
+            direct_tokens = result["timing"][order][f"w8-direct-{size}"]["tokens"]
+            hierarchy_tokens = result["timing"][order][candidate]["tokens"]
             orders[order] = dict(
                 direct_s=times_direct,
                 hierarchy_s=times_hier,
+                direct_tokens=direct_tokens,
+                hierarchy_tokens=hierarchy_tokens,
                 speedup=times_direct / times_hier,
+                token_rate_speedup=(hierarchy_tokens / times_hier) / (direct_tokens / times_direct),
             )
         direct, hierarchy = [
             sum(times[o, m] for o in orders) / len(orders)
@@ -107,6 +127,7 @@ def analyze(folder):
             common_blocks=len(direct),
             orders=orders,
             grades=counts,
+            paired_grades=paired_grades,
             source_sha256=hashes,
             guard=guard,
         )
