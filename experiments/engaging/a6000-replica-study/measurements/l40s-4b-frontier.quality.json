@@ -106,6 +106,17 @@
       "wins": 2,
       "losses": 4
     },
+    "hier-d025_vs_hier-d0": {
+      "one_sided_lower_95": -0.07321982190274653,
+      "lower_95_adjusted_four_thresholds": -0.08998844228857178,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.046875,
+        0.03125
+      ],
+      "wins": 3,
+      "losses": 4
+    },
     "hier-d05_vs_direct-d0": {
       "one_sided_lower_95": -0.053404696900709536,
       "lower_95_adjusted_four_thresholds": -0.06748081222135013,
@@ -118,6 +129,17 @@
       "losses": 2
     },
     "hier-d05_vs_direct-d05": {
+      "one_sided_lower_95": -0.05044288648672496,
+      "lower_95_adjusted_four_thresholds": -0.06550985077892976,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.0234375,
+        0.046875
+      ],
+      "wins": 3,
+      "losses": 2
+    },
+    "hier-d05_vs_hier-d0": {
       "one_sided_lower_95": -0.05044288648672496,
       "lower_95_adjusted_four_thresholds": -0.06550985077892976,
       "difference": 0.0078125,
@@ -149,6 +171,17 @@
       ],
       "wins": 3,
       "losses": 4
+    },
+    "hier-d1_vs_hier-d0": {
+      "one_sided_lower_95": -0.06506840892371643,
+      "lower_95_adjusted_four_thresholds": -0.08005998109731222,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.046875,
+        0.0234375
+      ],
+      "wins": 2,
+      "losses": 3
     }
   },
   "gpu": "NVIDIA L40S",

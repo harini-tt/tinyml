@@ -171,6 +171,17 @@
       "wins": 3,
       "losses": 2
     },
+    "hier-d025_vs_hier-d0": {
+      "one_sided_lower_95": -0.026510160321804616,
+      "lower_95_adjusted_four_thresholds": -0.03796308908521914,
+      "difference": 0.015625,
+      "paired_95pct": [
+        0.0,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 0
+    },
     "hier-d05_vs_bf16": {
       "one_sided_lower_95": -0.06676852623079396,
       "lower_95_adjusted_four_thresholds": -0.08092194093268096,
@@ -193,6 +204,17 @@
       "wins": 2,
       "losses": 3
     },
+    "hier-d05_vs_hier-d0": {
+      "one_sided_lower_95": -0.042561256099558714,
+      "lower_95_adjusted_four_thresholds": -0.05468339305435241,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.0234375,
+        0.0234375
+      ],
+      "wins": 1,
+      "losses": 1
+    },
     "hier-d1_vs_bf16": {
       "one_sided_lower_95": -0.07807952543847038,
       "lower_95_adjusted_four_thresholds": -0.09287034371846276,
@@ -205,6 +227,17 @@
       "losses": 4
     },
     "hier-d1_vs_direct-d1": {
+      "one_sided_lower_95": -0.07618163231673111,
+      "lower_95_adjusted_four_thresholds": -0.09195940373099215,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.0546875,
+        0.0234375
+      ],
+      "wins": 2,
+      "losses": 4
+    },
+    "hier-d1_vs_hier-d0": {
       "one_sided_lower_95": -0.07618163231673111,
       "lower_95_adjusted_four_thresholds": -0.09195940373099215,
       "difference": -0.015625,

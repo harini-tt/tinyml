@@ -169,6 +169,11 @@ def score(task, manifest, files):
                 references.extend(("direct-" + gap, "int8-" + policy))
                 if precision in {"int4", "bf16"}:
                     references.append("nvfp4-" + policy)
+            # The fixed-width comparison isolates the outer gap within hierarchy.
+            if k in {"hier-d025", "hier-d05", "hier-d1"}:
+                references.append("hier-d0")
+            elif k in {"hier-0.25", "hier-0.5", "hier-1"}:
+                references.append("hier-0")
             for other in dict.fromkeys(references):
                 if other in primary_grades and other != k:
                     pair[k + "_vs_" + other] = difference(primary_grades[other], vals)

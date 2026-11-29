@@ -36,6 +36,8 @@ def summarize(receipt, result_label=None, timing=None):
             ]
         else:
             contrasts = [("hier-d0-k48", "direct-d0"), ("hier-d1", "direct-d1")]
+            contrasts.extend((name, "hier-d0") for name in ("hier-d025", "hier-d05", "hier-d1")
+                             if name in evaluation["cases"] and "hier-d0" in evaluation["cases"])
         for candidate, control in contrasts:
             grades = []
             for name in (control, candidate):
@@ -49,7 +51,10 @@ def summarize(receipt, result_label=None, timing=None):
                     raise ValueError(f"Invalid joint scores for {name}")
                 grades.append(scores)
             pairs[f"{candidate}_vs_{control}"] = difference(*grades)
-        public["paired_quality_tuned"] = pairs
+        fixed = {key: value for key, value in pairs.items() if key.endswith("_vs_hier-d0")}
+        public["paired_quality_tuned"] = {key: value for key, value in pairs.items() if key not in fixed}
+        if fixed:
+            public["paired_quality_fixed_buffer"] = fixed
         result["results"][label] = public
     return result
 
