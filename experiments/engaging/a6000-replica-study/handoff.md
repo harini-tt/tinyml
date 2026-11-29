@@ -14,7 +14,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native 8B acceptance traces cover all three workloads on A6000. | The L40S 4B chat reference, 4B acceptance traces, A6000 buffer and batch sweeps, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover all three 8B workloads and 4B chat. | The L40S 4B chat reference, 4B math/code acceptance traces, A6000 buffer and batch sweeps, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -46,6 +46,8 @@ Each entry compares all 128 questions with direct DFlash under the same outer ve
 All three middle formats produced identical token sequences on all 128 exact runs. INT4 needed 1,013 final checks and INT8 needed 797. INT4/INT8 completion speed was 0.98× [0.93, 1.02]. Under relaxed verification the check counts converged to 584 and 565. INT4 then completed the panel 1.24× faster than INT8 [1.20, 1.27], and generated 0.12% more tokens. This combination is consistent with the cheaper 4-bit model paying off once fewer of its proposals trigger costly final corrections. The speed and accuracy results apply to this prompt panel.
 
 Dividing total request time by final check count gives 134 ms per check for exact INT4 and 168 ms for exact INT8. INT4 saved 20% per check but required 27% more checks. At gap 1, INT4 used 163 ms per check against 208 ms for INT8 and required only 3.4% more checks. These averages include drafting, prefill, verification and the rest of the serving loop.
+
+In exact mode, INT4 beat INT8 on 72/128 individual requests, with a median speed ratio of 1.03×. At gap 1 it beat INT8 on 116/128, with a median ratio of 1.26×. The two relaxed engines generated identical tokens on 12 questions. INT4 used 80% of the INT8 time on that subset, which was selected after generation.
 
 The exact policy above uses K=48 and the relaxed policy uses K=64. Each within-policy precision comparison holds the buffer fixed. Attributing the difference between the two speedups to the relaxed threshold alone requires holding K fixed across thresholds as well.
 
@@ -138,6 +140,8 @@ All 200 traced chat responses matched their corresponding timed token sequences.
 ### Qwen3-4B chat
 
 On RTX A6000, the 4B hierarchy reached **0.52×** [0.46, 0.59] direct DFlash in exact mode at K=48. At fixed K=64, the four thresholds gave 0.40×, 0.51×, 0.69× and **0.98×** [0.86, 1.12]. At gap 1 hierarchy generated 3.5% fewer tokens and achieved 0.94× direct token throughput [0.86, 1.04]. Neither method hit the output cap at that threshold. On the same 40 prompts the relaxed hierarchy was 2.68× faster than plain BF16 [2.19, 3.39]. Direct DFlash already captures most of that gain for this model and workload. [Paired A6000 4B chat measurements](measurements/a6000-4b-chat.json)
+
+All 200 A6000 4B chat replays matched their timed tokens. At K=64, gaps 0, 0.25, 0.5 and 1 accepted 15.7, 20.0, 25.6 and 37.2 proposed tokens per BF16 check. The accepted shares were 28.6%, 36.6%, 46.8% and 67.4%. At gap 1 the 8B model accepted 45.4 tokens per check (82.7%) on the same chat prompts. Holding the original 4B exact buffers fixed and rescoring their prefixes gave 28.6%, 39.4%, 47.5% and 65.9% across the four thresholds. [Fixed-buffer 4B chat replay](measurements/a6000-4b-chat-fixed-buffer.json)
 
 The initial L40S Qwen3-4B chat and math/code runs both stopped during the direct DFlash gap-0.25 smoke test. At token 19 on HumanEval/126, independent BF16 replay measured a 0.75-nat gap, above the 0.50 bound including numerical tolerance. The 4B A6000 math/code and chat runs both passed that guard. The L40S comparison at this setting remains unqualified.
 

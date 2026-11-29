@@ -1324,7 +1324,14 @@
         "wins": 0,
         "losses": 0,
         "quality_lower_95": -0.028408053443543885,
-        "clears_one_point_budget": false
+        "clears_one_point_budget": false,
+        "within_prompt": {
+          "int4_faster": 72,
+          "prompts": 128,
+          "median_int4_speedup": 1.0294120294733689,
+          "identical_sequences": 128,
+          "identical_sequence_speedup": 0.9803682787956
+        }
       }
     },
     "nvfp4-0_vs_target": {
@@ -2964,7 +2971,14 @@
         "wins": 2,
         "losses": 4,
         "quality_lower_95": -0.07618163231673111,
-        "clears_one_point_budget": false
+        "clears_one_point_budget": false,
+        "within_prompt": {
+          "int4_faster": 116,
+          "prompts": 128,
+          "median_int4_speedup": 1.2647174748372965,
+          "identical_sequences": 12,
+          "identical_sequence_speedup": 1.2488497620939167
+        }
       }
     },
     "int4-1_vs_nvfp4-1": {

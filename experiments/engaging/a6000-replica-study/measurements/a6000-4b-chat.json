@@ -233,6 +233,62 @@
           "max_sampled_device_bytes": 16462839808,
           "outer_checks": 1256
         }
+      },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 40,
+            "visible_tokens": 20837,
+            "inner_rounds": 23855,
+            "outer_checks": 1256,
+            "proposed": 68736,
+            "accepted": 19669,
+            "committed": 20797,
+            "rejections": 1128,
+            "runner_up_corrections": 910,
+            "bf16_acceptance": 0.2861528165735568,
+            "candidates_per_inner_round": 2.8814085097463846,
+            "committed_per_check": 16.55812101910828,
+            "runner_up_share_of_rejections": 0.8067375886524822,
+            "accepted_per_check": 15.660031847133759,
+            "accepted_per_check_95": [
+              13.308679100885637,
+              19.07957279265873
+            ],
+            "bf16_acceptance_95": [
+              0.24397075454517236,
+              0.34717199105245056
+            ],
+            "identical_to_timed": 40
+          },
+          "chat": {
+            "prompts": 40,
+            "visible_tokens": 20837,
+            "inner_rounds": 23855,
+            "outer_checks": 1256,
+            "proposed": 68736,
+            "accepted": 19669,
+            "committed": 20797,
+            "rejections": 1128,
+            "runner_up_corrections": 910,
+            "bf16_acceptance": 0.2861528165735568,
+            "candidates_per_inner_round": 2.8814085097463846,
+            "committed_per_check": 16.55812101910828,
+            "runner_up_share_of_rejections": 0.8067375886524822,
+            "accepted_per_check": 15.660031847133759,
+            "accepted_per_check_95": [
+              13.308679100885637,
+              19.07957279265873
+            ],
+            "bf16_acceptance_95": [
+              0.24397075454517236,
+              0.34717199105245056
+            ],
+            "identical_to_timed": 40
+          }
+        },
+        "trace_sha256": "a5f67d09a02a150ffb4a85385049a79d6bdb1454841cf4696d4d0fd6daa31b49",
+        "traced_records_sha256": "671bf04c2823890bb7c004546703bc928b7d20b91191f6de810349893a667dd8"
       }
     },
     "direct-0.25": {
@@ -336,6 +392,62 @@
           "max_sampled_device_bytes": 16462839808,
           "outer_checks": 947
         }
+      },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 40,
+            "visible_tokens": 19806,
+            "inner_rounds": 18299,
+            "outer_checks": 947,
+            "proposed": 51826,
+            "accepted": 18950,
+            "committed": 19766,
+            "rejections": 816,
+            "runner_up_corrections": 669,
+            "bf16_acceptance": 0.3656465866553467,
+            "candidates_per_inner_round": 2.8321766216733155,
+            "committed_per_check": 20.87222808870116,
+            "runner_up_share_of_rejections": 0.8198529411764706,
+            "accepted_per_check": 20.010559662090813,
+            "accepted_per_check_95": [
+              17.670662768397698,
+              23.24312525825885
+            ],
+            "bf16_acceptance_95": [
+              0.323344266358306,
+              0.425782822532268
+            ],
+            "identical_to_timed": 40
+          },
+          "chat": {
+            "prompts": 40,
+            "visible_tokens": 19806,
+            "inner_rounds": 18299,
+            "outer_checks": 947,
+            "proposed": 51826,
+            "accepted": 18950,
+            "committed": 19766,
+            "rejections": 816,
+            "runner_up_corrections": 669,
+            "bf16_acceptance": 0.3656465866553467,
+            "candidates_per_inner_round": 2.8321766216733155,
+            "committed_per_check": 20.87222808870116,
+            "runner_up_share_of_rejections": 0.8198529411764706,
+            "accepted_per_check": 20.010559662090813,
+            "accepted_per_check_95": [
+              17.670662768397698,
+              23.24312525825885
+            ],
+            "bf16_acceptance_95": [
+              0.323344266358306,
+              0.425782822532268
+            ],
+            "identical_to_timed": 40
+          }
+        },
+        "trace_sha256": "f0c81da2155674c6eea95564c0a04e4fd3701223df4f16c5206550868c88828f",
+        "traced_records_sha256": "b05b57d80f456d56193cbbba8cdb42af459fa10a94d10f5d3d14b813c12c7174"
       }
     },
     "direct-0.5": {
@@ -439,6 +551,62 @@
           "max_sampled_device_bytes": 16462839808,
           "outer_checks": 746
         }
+      },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 40,
+            "visible_tokens": 19751,
+            "inner_rounds": 13770,
+            "outer_checks": 746,
+            "proposed": 40878,
+            "accepted": 19131,
+            "committed": 19711,
+            "rejections": 580,
+            "runner_up_corrections": 467,
+            "bf16_acceptance": 0.4680023484514898,
+            "candidates_per_inner_round": 2.9686274509803923,
+            "committed_per_check": 26.42225201072386,
+            "runner_up_share_of_rejections": 0.8051724137931034,
+            "accepted_per_check": 25.644772117962468,
+            "accepted_per_check_95": [
+              22.501951871657756,
+              30.131475700131016
+            ],
+            "bf16_acceptance_95": [
+              0.41365998206048593,
+              0.5453904860572847
+            ],
+            "identical_to_timed": 40
+          },
+          "chat": {
+            "prompts": 40,
+            "visible_tokens": 19751,
+            "inner_rounds": 13770,
+            "outer_checks": 746,
+            "proposed": 40878,
+            "accepted": 19131,
+            "committed": 19711,
+            "rejections": 580,
+            "runner_up_corrections": 467,
+            "bf16_acceptance": 0.4680023484514898,
+            "candidates_per_inner_round": 2.9686274509803923,
+            "committed_per_check": 26.42225201072386,
+            "runner_up_share_of_rejections": 0.8051724137931034,
+            "accepted_per_check": 25.644772117962468,
+            "accepted_per_check_95": [
+              22.501951871657756,
+              30.131475700131016
+            ],
+            "bf16_acceptance_95": [
+              0.41365998206048593,
+              0.5453904860572847
+            ],
+            "identical_to_timed": 40
+          }
+        },
+        "trace_sha256": "cacc67e43687aa6650e5fd50c570525b5a02f55242a530ed2a70ffd5fa48a145",
+        "traced_records_sha256": "2ad55e86e45d6507edbe9906bfd9144adc5ad0376052edbec7f2ca62b7c1aab9"
       }
     },
     "direct-1": {
@@ -542,6 +710,62 @@
           "max_sampled_device_bytes": 16462839808,
           "outer_checks": 507
         }
+      },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 40,
+            "visible_tokens": 19176,
+            "inner_rounds": 9348,
+            "outer_checks": 507,
+            "proposed": 27990,
+            "accepted": 18868,
+            "committed": 19136,
+            "rejections": 268,
+            "runner_up_corrections": 209,
+            "bf16_acceptance": 0.674097892104323,
+            "candidates_per_inner_round": 2.9942233632862645,
+            "committed_per_check": 37.743589743589745,
+            "runner_up_share_of_rejections": 0.7798507462686567,
+            "accepted_per_check": 37.21499013806706,
+            "accepted_per_check_95": [
+              33.780016232690656,
+              40.96814631969715
+            ],
+            "bf16_acceptance_95": [
+              0.6159971798737877,
+              0.7380899327389625
+            ],
+            "identical_to_timed": 40
+          },
+          "chat": {
+            "prompts": 40,
+            "visible_tokens": 19176,
+            "inner_rounds": 9348,
+            "outer_checks": 507,
+            "proposed": 27990,
+            "accepted": 18868,
+            "committed": 19136,
+            "rejections": 268,
+            "runner_up_corrections": 209,
+            "bf16_acceptance": 0.674097892104323,
+            "candidates_per_inner_round": 2.9942233632862645,
+            "committed_per_check": 37.743589743589745,
+            "runner_up_share_of_rejections": 0.7798507462686567,
+            "accepted_per_check": 37.21499013806706,
+            "accepted_per_check_95": [
+              33.780016232690656,
+              40.96814631969715
+            ],
+            "bf16_acceptance_95": [
+              0.6159971798737877,
+              0.7380899327389625
+            ],
+            "identical_to_timed": 40
+          }
+        },
+        "trace_sha256": "045bda5489abbe48c620b0c5f507a9213cb934e115eb18017481cbf02fc9d269",
+        "traced_records_sha256": "c5a06127a82e2d4a2cc9475097722087cfe57cd1bfb1e9befb43b6a68a216dcf"
       }
     },
     "hier-exact48": {
@@ -587,6 +811,62 @@
           "max_sampled_device_bytes": 16452419584,
           "outer_checks": 1302
         }
+      },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 40,
+            "visible_tokens": 19589,
+            "inner_rounds": 17996,
+            "outer_checks": 1302,
+            "proposed": 52413,
+            "accepted": 18419,
+            "committed": 19549,
+            "rejections": 1130,
+            "runner_up_corrections": 904,
+            "bf16_acceptance": 0.351420449125217,
+            "candidates_per_inner_round": 2.9124805512336076,
+            "committed_per_check": 15.014592933947773,
+            "runner_up_share_of_rejections": 0.8,
+            "accepted_per_check": 14.146697388632873,
+            "accepted_per_check_95": [
+              12.532850814107775,
+              16.28066372301654
+            ],
+            "bf16_acceptance_95": [
+              0.3135100109936335,
+              0.4037494340557032
+            ],
+            "identical_to_timed": 40
+          },
+          "chat": {
+            "prompts": 40,
+            "visible_tokens": 19589,
+            "inner_rounds": 17996,
+            "outer_checks": 1302,
+            "proposed": 52413,
+            "accepted": 18419,
+            "committed": 19549,
+            "rejections": 1130,
+            "runner_up_corrections": 904,
+            "bf16_acceptance": 0.351420449125217,
+            "candidates_per_inner_round": 2.9124805512336076,
+            "committed_per_check": 15.014592933947773,
+            "runner_up_share_of_rejections": 0.8,
+            "accepted_per_check": 14.146697388632873,
+            "accepted_per_check_95": [
+              12.532850814107775,
+              16.28066372301654
+            ],
+            "bf16_acceptance_95": [
+              0.3135100109936335,
+              0.4037494340557032
+            ],
+            "identical_to_timed": 40
+          }
+        },
+        "trace_sha256": "5b2c998a8588b3e034ea1803178b9b3abb3f5f667ebd1bdc483c7cd624ccc827",
+        "traced_records_sha256": "bd7c2a2c7355d9f61ece2c55e6ce6a75355b0fe4d786ca495b936e5252860be5"
       }
     }
   },

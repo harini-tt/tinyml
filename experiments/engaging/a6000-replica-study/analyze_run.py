@@ -356,7 +356,25 @@ def analyze(folder, manifests, trace_run=None):
                     baselines.append(other)
         for ref in dict.fromkeys(baselines):
             if ref != name:
-                pairs[f"{name}_vs_{ref}"] = comparison(data[ref], data[name])
+                paired = comparison(data[ref], data[name])
+                if name.startswith("int4-") and ref == name.replace("int4-", "int8-", 1):
+                    # The precision panels consist of one registered GSM8K set.
+                    # Keep equal-output timings descriptive since the subset is selected after decoding.
+                    rows = list(zip(data[name], data[ref], strict=True))
+                    ratios = [b["latency_s"] / a["latency_s"] for a, b in rows]
+                    equal = [(a, b) for a, b in rows if a["token_ids"] == b["token_ids"]]
+                    paired["gsm8k"]["within_prompt"] = dict(
+                        int4_faster=sum(r > 1 for r in ratios),
+                        prompts=len(rows),
+                        median_int4_speedup=float(np.median(ratios)),
+                        identical_sequences=len(equal),
+                        identical_sequence_speedup=(
+                            sum(b["latency_s"] for _, b in equal)
+                            / sum(a["latency_s"] for a, _ in equal)
+                            if equal else None
+                        ),
+                    )
+                pairs[f"{name}_vs_{ref}"] = paired
     interactions = {}
     if suite == "middle-factorial":
         for width in (48, 64):
