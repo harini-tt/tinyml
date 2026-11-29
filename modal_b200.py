@@ -33,13 +33,13 @@ def with_source(image):
     )
     for name in files:
         image = image.add_local_file(LOCAL / name, str(REMOTE / name))
-    for name in ("sglang_engine", "sglang_plugin"):
+    for name in ("sglang_engine", "sglang_plugin", "tools"):
         image = image.add_local_dir(
             LOCAL / name, str(REMOTE / name),
             # Also below the top level: a test run rewrites nested __pycache__ files,
             # and Modal aborts a launch when an uploaded file changes under it.
-            ignore=["__pycache__", "*.pyc", ".DS_Store", "*.egg-info",
-                    "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/*.egg-info"],
+            ignore=["__pycache__", "*.pyc", ".DS_Store", "*.egg-info", "page",
+                    "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/*.egg-info", "**/page/**"],
         )
     return image
 
@@ -170,10 +170,16 @@ def execute(command: str):
     if not arguments or not (
         arguments[0] == "run.py"
         or (arguments[0] == "-m" and len(arguments) > 1
-            and arguments[1] in {"sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
-                                  "sglang_engine.divergence", "sglang_engine.gemm_bench"})
+            and arguments[1] in {
+                "sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
+                "sglang_engine.divergence", "sglang_engine.gemm_bench",
+                "sglang_engine.exp2_runner", "tools.engaging.head_variant",
+            })
     ):
-        raise ValueError("Use 'run.py ...' or '-m sglang_engine.{prepare,profile,runtime,divergence,gemm_bench} ...'")
+        raise ValueError(
+            "Use 'run.py ...' or '-m {sglang_engine.{prepare,profile,runtime,divergence,"
+            "gemm_bench,exp2_runner},tools.engaging.head_variant} ...'"
+        )
     volume.reload()
     for name in ("data", "checkpoints", "runs", "results"):
         directory = STORAGE / name

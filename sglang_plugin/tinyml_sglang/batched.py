@@ -1,12 +1,12 @@
-"""Fixed-round, exact hierarchical decoding over multiple independent request rows."""
+"""Fixed-round exact or relaxed hierarchical decoding over multiple independent request rows."""
 
 import logging
-from .worker import request_stops
+from .worker import relaxed_matches, request_stops
 
 logger = logging.getLogger(__name__)
 
 
-def verified_rows(candidates, scores, lengths, budgets, stops):
+def verified_rows(candidates, scores, lengths, budgets, stops, matches=None):
     """Commit a prefix per row, including the first correction, EOS, or cap."""
     import torch
 
@@ -16,6 +16,7 @@ def verified_rows(candidates, scores, lengths, budgets, stops):
         or lengths.shape != (bs,)
         or budgets.shape != (bs,)
         or len(stops) != bs
+        or (matches is not None and matches.shape != candidates.shape)
     ):
         raise ValueError("Incompatible batched verifier inputs")
     pos = torch.arange(width, device=candidates.device).expand(bs, -1)
@@ -27,7 +28,8 @@ def verified_rows(candidates, scores, lengths, budgets, stops):
     # A matching EOS is included. A mismatch emits exactly the verifier's correction.
     first_stop = torch.where(end, pos + 1, width).amin(dim=1)
     count = torch.minimum(limit, first_stop)
-    mismatch = (pos < count[:, None]) & (candidates != scores)
+    agreed = (candidates == scores) if matches is None else matches
+    mismatch = (pos < count[:, None]) & ~agreed
     accepted = torch.minimum(count, torch.where(mismatch, pos, width).amin(dim=1))
     committed = torch.minimum(count, accepted + 1)
     tokens = torch.where(pos < accepted[:, None], candidates, scores)
@@ -41,13 +43,14 @@ def fixed_round_step(owner, batch, next_round, rounds, on_publish=None):
 
     verifier = owner._hier_verifier
     width, block = verifier.config["width"], int(owner.block_size)
+    delta = float(verifier.config.get("delta") or 0.0)
     if (
-        verifier.config["delta"]
+        not (0.0 <= delta < float("inf"))
         or verifier.config["margin"] is not None
         or not 1 <= rounds * block <= width
     ):
         raise ValueError(
-            "Fixed batched rounds require exact verification and enough reserved rows"
+            "Fixed batched rounds forbid margin early-exit and require enough reserved rows"
         )
     bs = len(batch.reqs)
     if not 1 <= bs <= 8:
@@ -100,13 +103,33 @@ def fixed_round_step(owner, batch, next_round, rounds, on_publish=None):
     ids = torch.empty_like(candidates)
     ids[:, 0] = bonus.reshape(-1)
     ids[:, 1:] = candidates[:, :-1]
-    best = verifier.verify(batch, start, initial_cpu, ids).argmax(dim=-1)
+    stops = [request_stops(r) for r in batch.reqs]
+    logits = verifier.verify(batch, start, initial_cpu, ids)
+    if delta > 0:
+        top_values, best = logits.max(dim=-1)
+        chosen = logits.gather(-1, candidates.unsqueeze(-1)).squeeze(-1)
+        stop_rows = [sorted(s) for s in stops]
+        max_stops = max(map(len, stop_rows), default=0)
+        stops_tensor = (
+            torch.tensor(
+                [row + [-1] * (max_stops - len(row)) for row in stop_rows],
+                dtype=torch.long,
+                device=candidates.device,
+            )[:, None, :]
+            if max_stops
+            else None
+        )
+        matches = relaxed_matches(top_values, best, chosen, candidates, delta, stops_tensor)
+    else:
+        best = logits.argmax(dim=-1)
+        matches = best == candidates
     padded, committed, accepted, count = verified_rows(
         candidates,
         best,
         start.new_tensor(lengths),
         budgets,
-        [request_stops(r) for r in batch.reqs],
+        stops,
+        matches,
     )
     new_lens = start + committed.to(start.dtype)
     final = padded.gather(1, (committed - 1)[:, None]).reshape(-1).to(bonus.dtype)
@@ -124,9 +147,10 @@ def fixed_round_step(owner, batch, next_round, rounds, on_publish=None):
         on_publish(new_lens)
     if bs not in owner._seen_hier_batches:
         logger.warning(
-            "tinyml fixed-round BF16 verification active: lanes=%d rounds=%d",
+            "tinyml fixed-round BF16 verification active: lanes=%d rounds=%d delta=%g",
             bs,
             rounds,
+            delta,
         )
         owner._seen_hier_batches.add(bs)
     if verifier.config["trace"]:
@@ -139,8 +163,10 @@ def fixed_round_step(owner, batch, next_round, rounds, on_publish=None):
                     start=int(initial_cpu[i]),
                     batch_size=bs,
                     rounds=step + 1,
+                    delta=float(delta),
                     candidates=candidates[i, :n].tolist(),
                     best=best[i, :n].tolist(),
+                    matches=matches[i, :n].tolist(),
                     remaining=caps[i],
                     accepted=a,
                     emitted=padded[i, :k].tolist(),

@@ -1,0 +1,7 @@
+arm,label,tok_per_s,speedup_vs_bf16,speedup_vs_bf16_ci_low,speedup_vs_bf16_ci_high,speedup_vs_matched_direct,speedup_vs_direct_ci_low,speedup_vs_direct_ci_high,tau,mean_ttft_ms,within_025_nat_pct,gsm8k_speedup_vs_bf16,humaneval_speedup_vs_bf16,gsm8k_accuracy_pct,humaneval_accuracy_pct
+bf16,BF16 AR,46.51,1.0,1.0,1.0,,,,,51.82,100.0,1.0,1.0,92.59,85.0
+direct_d0,"Tuned DFlash (W8/INT8, δ=0)",201.435,4.2285,4.0581,4.4034,,,,5.781,56.73,99.22,4.2085,4.61,92.59,85.0
+direct_d05,DFlash + Lossy (δ=0.5),210.226,4.484,4.3086,4.6639,,,,6.057,56.74,68.75,4.4721,4.7037,94.44,85.0
+hier_d0,"Ours (Hier, δ=0)",289.775,6.289,6.059,6.5318,1.4873,1.4451,1.5343,24.142,39.84,97.66,6.3269,5.6943,92.59,85.0
+hier_ties,"Ours (Hier, δ=1e-4)",301.724,6.3503,6.0512,6.6553,,,,24.998,39.53,99.22,6.3886,5.7494,91.67,85.0
+hier_d05,"Ours (Hier, δ=0.5)",366.513,7.8251,7.4884,8.1361,1.7451,1.6707,1.8096,49.976,39.57,92.19,8.0054,5.6183,91.67,85.0
