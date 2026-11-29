@@ -4,7 +4,7 @@ The team asked whether the hierarchy transfers from L40S to RTX A6000, and how e
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. The first-turn L40S 8B chat timing reference is available. | A6000 chat, buffer and batch sweeps, acceptance traces and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. The full 8B chat timing comparison is available on both cards. | 4B chat, A6000 buffer and batch sweeps, acceptance traces and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -45,7 +45,7 @@ On the Mac, a separate Metal implementation of prefix counting replayed all 7,39
 
 The dense BF16 middle model made hierarchy slower than direct DFlash in both modes. On that same card, swapping the dense middle for NVFP4 made hierarchy 1.44× faster in exact mode and 1.79× faster in relaxed mode. Its repeated NVFP4-to-direct ratios were 1.18× and 1.49×. The dense run's client used legacy counter labels, so dense acceptance is reconstructed from verifier traces. The launcher and client now both identify the middle by its server role. [Dense control measurements](measurements/l40s-8b-dense.json)
 
-The highest sampled device allocation during exact requests was 21.0 GiB for direct DFlash, 28.0 GiB with the INT4 middle, 28.3 GiB with NVFP4, 31.2 GiB with INT8 and 37.5 GiB with dense BF16. These readings include the full serving stack and its reserved pools. The middle-model safetensors files themselves were 5.65 GiB for INT4, 5.96 GiB for NVFP4 and 8.89 GiB for INT8.
+The L40S and RTX A6000 runs use Marlin weight-only kernels with BF16 activations. The highest sampled device allocation on L40S during exact requests was 21.0 GiB for direct DFlash, 28.0 GiB with the INT4 middle, 28.3 GiB with NVFP4, 31.2 GiB with INT8 and 37.5 GiB with dense BF16. These readings include the full serving stack and its reserved pools. The middle-model safetensors files themselves were 5.65 GiB for INT4, 5.96 GiB for NVFP4 and 8.89 GiB for INT8.
 
 The repository's numeric grader accepts `7.00` for a gold answer of `7`. The official strict GSM8K filter and exact-match scorer can distinguish those spellings. The direct exact run passed 118 by the repository metric and 114 under lm-eval. All table rows use the same lm-eval metric.
 
@@ -87,11 +87,27 @@ The first token explains part of the 4B code slowdown. At gap 1, getting to that
 
 On the original HumanEval tests, exact hierarchy passed 90/128 against direct’s 92/128. Relaxed hierarchy passed 90/128 against 91/128. The expanded HumanEval+ tests gave 78/127 against 80/127 in exact mode and 79/127 for both methods at gap 1. The relaxed tie includes two tasks gained and two lost, with a paired 95% interval of −3.15 to +3.15 percentage points. The same canonical-reference exclusion applies to both models. [Expanded code grades](measurements/a6000-4b-evalplus.json)
 
+On L40S, Qwen3-4B reached **0.98×** direct DFlash [0.94, 1.02] in exact mode at K=48 and **1.19×** [1.13, 1.25] at K=64 and gap 1. The latter combined 1.31× on math with 0.90× on code. On the same prompts the A6000-to-L40S ratios of speedups were 0.886 [0.842, 0.930] exact and 0.915 [0.879, 0.949] relaxed. The L40S rerun used the updated launcher and per-setting replay guard. Of nine planned settings, eight passed. The direct gap-0.25 setting failed again and contributes no paired speed ratio. [L40S timings](measurements/l40s-4b-frontier.json) · [Cross-hardware comparison](measurements/cross-gpu-4b-frontier.json) · [Threshold figure](hardware-thresholds.png)
+
+On these 128 L40S code tasks, exact hierarchy passed 92 versus 91 for direct, and relaxed hierarchy passed 87 versus 88. On the 128 strict-scored math tasks the counts were 115 versus 116 exact and 114 versus 115 relaxed. [L40S math grades](measurements/l40s-4b-frontier.quality.json)
+
 ## Single-turn chat
+
+On RTX A6000, the Qwen3-8B math/code speedup did not transfer to exact chat. With K=48, hierarchy completed 40 MT-Bench first turns at **0.65×** the speed of direct DFlash [0.59, 0.73]. At K=64 and gap 1 it reached **1.22×** [1.12, 1.32], generated 1.3% more tokens and achieved 1.23× direct token throughput. The paired ratio of A6000 to L40S speedups at gap 1 was 0.879 [0.835, 0.921]. The input set and registered decoding policies matched. The launcher and plugin sources differed between allocations. [A6000 chat timings](measurements/a6000-8b-chat.json) · [Paired cross-hardware comparison](measurements/cross-gpu-8b-chat.json)
+
+| Gap | Buffer | A6000 completion speed | L40S completion speed | A6000 tokens/s ratio | A6000 output length ratio |
+|---|---:|---:|---:|---:|---:|
+| 0 | 48 | 0.65× | 0.69× | 0.66× | 1.01× |
+| 0 | 64 | 0.55× | 0.55× | 0.56× | 1.01× |
+| 0.25 | 64 | 0.82× | 0.82× | 0.77× | 0.95× |
+| 0.5 | 64 | 1.17× | 1.12× | 1.00× | 0.86× |
+| 1 | 64 | 1.22× | 1.39× | 1.23× | 1.01× |
+
+The gap-0.5 speedup on A6000 came from shorter answers. Hierarchy emitted 14.1% fewer tokens, and the token-throughput ratio was 1.00× [0.91, 1.10]. One direct response reached the cap. At gap 1 neither method reached the cap.
 
 On the 40 MT-Bench first turns, exact Qwen3-8B hierarchy on L40S took longer than direct DFlash. At K=48 the completion speed ratio was **0.69×** [0.62, 0.77]. Hierarchy generated 4.7% more tokens and reached the output cap on one question. At K=64, increasing the gap from 0 to 0.25, 0.5 and 1 raised the matched speed ratio from **0.55× to 0.82×, 1.12× and 1.39×**. At gap 1 the token rate was 1.35× [1.28, 1.40], hierarchy generated 2.8% fewer tokens and neither method reached the cap. MT-Bench here measures inference speed. The prompts were run without an answer-quality judge. [Paired L40S chat results](measurements/l40s-8b-chat.json) · [Chat threshold figure](chat-thresholds.png)
 
-All 200 traced chat responses matched their corresponding timed token sequences. At fixed K=64, the four thresholds accepted 18.0, 26.8, 35.5 and 45.5 draft tokens per final check, or 32.8%, 49.9%, 65.1% and 82.7% of proposed tokens. The relaxed run needed 414 final checks on the panel, down from 1,070 in exact mode. For comparison, at gap 1 the same production NVFP4 middle accepted 98.9% of proposed tokens on GSM8K.
+All 200 traced chat responses matched their corresponding timed token sequences. At fixed K=64, the four thresholds accepted 18.0, 26.8, 35.5 and 45.5 draft tokens per final check, or 32.8%, 49.9%, 65.1% and 82.7% of proposed tokens. The relaxed run needed 414 final checks on the panel, down from 1,070 in exact mode. For comparison, at gap 1 the same production NVFP4 middle accepted 98.9% of proposed tokens on GSM8K. Rescoring only the original exact K=64 chat proposals at the four gaps gave 32.8%, 48.9%, 62.6% and 82.7%. Thus much of the increase in acceptance is already visible before any answers are regenerated. [Fixed-buffer chat replay](measurements/l40s-8b-chat-fixed-buffer.json)
 
 The initial L40S Qwen3-4B chat and math/code runs both stopped during the direct DFlash gap-0.25 smoke test. At token 19 on HumanEval/126, independent BF16 replay measured a 0.75-nat gap, above the 0.50 bound including numerical tolerance. A 4B A6000 run passed that guard. The L40S comparison at this setting remains unqualified.
 

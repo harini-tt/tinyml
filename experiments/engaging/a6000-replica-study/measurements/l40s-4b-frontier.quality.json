@@ -1,0 +1,158 @@
+{
+  "task": "gsm8k",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "installed": "0.4.14.dev0",
+  "evaluation": "official scoring of native timed completions",
+  "task_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "prompt_count": 128,
+  "primary": "strict-match",
+  "input_hashes": {
+    "direct-d0": "971c7856ff28d3eb34732d8be70cd2bdb0a9cc92e13a4c51b5f49350ba8e3cd1",
+    "direct-d05": "519da0adc07020ec5a1937828b244401ab66f3f54cc0b0ee058552dbeeb58aef",
+    "direct-d1": "fdcf068871d8cdb76a83054f366f71b5db19bf939d61b8af36eb5dae49a25de4",
+    "hier-d0": "d6771199317eee5cfe8c220df5a1589cd7f4e564a22587e07780fda5623a2dbb",
+    "hier-d0-k48": "cc01d9d1240d5fcd9701c55d40df2e394ec10afcacf6c0a6ac275787806a43c6",
+    "hier-d025": "4c315212aa2ae91f7bb2808c39d75f601b918c0ee86d8056721d1e2aecd84aab",
+    "hier-d05": "29f2508848623f5440019ba3faa3511336cfa36c655b746e0ce027a3b8fcb3c0",
+    "hier-d1": "29c436d5c7d961ffe0898534a7b75f8d82cd7c99453472ac7fe6799e2aa55243"
+  },
+  "summary": {
+    "direct-d0": {
+      "strict-match": 0.90625,
+      "flexible-extract": 0.90625
+    },
+    "direct-d05": {
+      "strict-match": 0.8984375,
+      "flexible-extract": 0.8984375
+    },
+    "direct-d1": {
+      "strict-match": 0.8984375,
+      "flexible-extract": 0.8984375
+    },
+    "hier-d0": {
+      "strict-match": 0.8984375,
+      "flexible-extract": 0.8984375
+    },
+    "hier-d0-k48": {
+      "strict-match": 0.8984375,
+      "flexible-extract": 0.8984375
+    },
+    "hier-d025": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.890625
+    },
+    "hier-d05": {
+      "strict-match": 0.90625,
+      "flexible-extract": 0.90625
+    },
+    "hier-d1": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.890625
+    }
+  },
+  "paired": {
+    "direct-d05_vs_direct-d0": {
+      "one_sided_lower_95": -0.04275903191422045,
+      "lower_95_adjusted_four_thresholds": -0.05473237320645427,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.0234375,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 1
+    },
+    "direct-d1_vs_direct-d0": {
+      "one_sided_lower_95": -0.06506840892371643,
+      "lower_95_adjusted_four_thresholds": -0.08005998109731222,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.0390625,
+        0.0234375
+      ],
+      "wins": 2,
+      "losses": 3
+    },
+    "hier-d0_vs_direct-d0": {
+      "one_sided_lower_95": -0.04275903191422045,
+      "lower_95_adjusted_four_thresholds": -0.05473237320645427,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.0234375,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 1
+    },
+    "hier-d0-k48_vs_direct-d0": {
+      "one_sided_lower_95": -0.04275903191422045,
+      "lower_95_adjusted_four_thresholds": -0.05473237320645427,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.0234375,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 1
+    },
+    "hier-d025_vs_direct-d0": {
+      "one_sided_lower_95": -0.07618163231673111,
+      "lower_95_adjusted_four_thresholds": -0.09195940373099215,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.0546875,
+        0.0234375
+      ],
+      "wins": 2,
+      "losses": 4
+    },
+    "hier-d05_vs_direct-d0": {
+      "one_sided_lower_95": -0.053404696900709536,
+      "lower_95_adjusted_four_thresholds": -0.06748081222135013,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.03125,
+        0.03125
+      ],
+      "wins": 2,
+      "losses": 2
+    },
+    "hier-d05_vs_direct-d05": {
+      "one_sided_lower_95": -0.05044288648672496,
+      "lower_95_adjusted_four_thresholds": -0.06550985077892976,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.0234375,
+        0.046875
+      ],
+      "wins": 3,
+      "losses": 2
+    },
+    "hier-d1_vs_direct-d0": {
+      "one_sided_lower_95": -0.06676852623079396,
+      "lower_95_adjusted_four_thresholds": -0.08092194093268096,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.046875,
+        0.015625
+      ],
+      "wins": 1,
+      "losses": 3
+    },
+    "hier-d1_vs_direct-d1": {
+      "one_sided_lower_95": -0.07321982190274653,
+      "lower_95_adjusted_four_thresholds": -0.08998844228857178,
+      "difference": -0.0078125,
+      "paired_95pct": [
+        -0.046875,
+        0.03125
+      ],
+      "wins": 3,
+      "losses": 4
+    }
+  },
+  "gpu": "NVIDIA L40S",
+  "model": "qwen3_4b",
+  "timed_suite": "frontier",
+  "job": "30931247"
+}
