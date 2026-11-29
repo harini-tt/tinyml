@@ -1,6 +1,6 @@
 # A6000 replication and middle-model precision
 
-The team asked whether the hierarchy transfers from L40S to RTX A6000, and how end-to-end speed changes when the middle model uses fewer bits. The two experiments share the pinned merged implementation at `575f88a`. [Experiment protocol](protocol.md)
+The team asked whether the hierarchy transfers from L40S to RTX A6000, and how end-to-end speed changes when the middle model uses fewer bits. The measurements below use the merged implementation at `575f88a`. While the runs were in progress, the team merged its MLSys paper suite at `33f1b55`. It changes the decoder, evaluation panels and batch schedule. [Experiment protocol](protocol.md) · [Updated team specification](https://github.com/harini-tt/tinyml/blob/33f1b5582c176e47d38a50320111cd06d63aa4b5/HANDOFF.md)
 
 On RTX A6000, math benefited most from the extra verifier. For Qwen3-8B, relaxed hierarchy also improved chat completion speed. For Qwen3-4B, direct DFlash was competitive on chat and faster on code. Each number below is direct DFlash completion time divided by hierarchy completion time at the same verification threshold. Exact uses K=48, relaxed uses K=64 and gap 1.
 
@@ -19,8 +19,8 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B chat reference. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
-| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. | The packed and dense BF16 middle comparisons on RTX A6000. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B chat reference. The newer paper item 6 calls for the tuned 12-arm table and batch sweep on RTX A6000. The team now names Llama-3.1-8B-Instruct and Gemma-4-12B-IT for its four-model study. Only the Qwen models have reported A6000 results here. |
+| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. | The packed and dense BF16 middle comparisons on RTX A6000. The paper roadmap also adds an end-to-end FP8 middle on L40S. |
 
 ## Starting evidence
 

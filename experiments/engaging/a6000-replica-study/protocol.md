@@ -83,3 +83,23 @@ sbatch -p mit_preemptable --gres=gpu:rtx_a6000:1 --time=2:20:00 \
 All 42 engine-source hashes from the original allocation can be reconstructed from these commits. The archived native panel has SHA-256 `f077097f5630af12fb8c7f4966c4590db6fc3526dca256fb8abf3512b869c7af`. Its middle-precision helper in the original checkout and the published copy have identical Python syntax trees. To assemble the native responses after the continuation, run `python "$REC/ifeval_join.py" ORIGINAL_RUN SUPPLEMENT_RUN PRIVATE_OUTPUT` with the original checkout and its plugin on the Python module path. The join checks the per-record prompt manifest, generation limits, policy, verifier, draft head and middle weights. Its provenance file gives the native record counts and file hashes separately for each allocation.
 
 Run `python ifeval_timings.py ORIGINAL_RUN SUPPLEMENT_RUN PRIVATE_OUTPUT/provenance.json TIMING_JSON` to recover native timing for each part. It also pairs gap 0.5 with gap 0.25 on the common original prompts and gap 1 with gap 0.5 on the common continuation prompts. Both comparisons hold K=64 and allocation fixed. They cover different subsets of IFEval.
+
+### The later MLSys paper suite
+
+Team main changed to `33f1b5582c176e47d38a50320111cd06d63aa4b5` during the Engaging study. Its 12-arm serial comparison uses an INT4 learned drafter for hierarchy, an INT8 learned drafter for tuned direct DFlash, W8 draft-side vocabulary projections and shared prefill. The primary precision ablation above keeps the learned drafter and head in BF16. The paper suite separately tests fixed-round lossy batches at occupancies 1, 2, 4 and 8. [Merged specification and L40S tables](https://github.com/harini-tt/tinyml/blob/33f1b5582c176e47d38a50320111cd06d63aa4b5/HANDOFF.md)
+
+The Standard manifest rebuilt to `e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed` (464 prompts). It includes all 256 earlier math/code prompt IDs and all 40 earlier chat IDs, alongside 128 MBPP questions and 40 more chat prompts. Generation settings and calibration/packing choices still differ between the two studies. The 128-prompt in-calibration control rebuilt to `62e926ac7bdda8d4989533578802dfc8b19d6e99b8fcf8e760c693a478703a28`. Keep this control separate from held-out estimates. The team's OOD builder selects 32 chat prompts that also appear in Standard. Treat the two tables as overlapping panels when combining estimates.
+
+The Engaging wrapper below runs the pinned paper code from a Git archive, links the study's existing q276 and learned-drafter checkpoints, verifies the manifest digest and records the physical GPU. Native table and batch commands run their own per-arm smoke before measurement. The paper launcher's smoke and timing results must be checked on A6000 before reporting that hardware transfer. [Slurm launcher](paper-suite/a6000.sbatch)
+
+Create the tar file on a checkout containing the paper merge. On Engaging, `STATE` is the original scratch study root, `ARCHIVE` is the tar file, and `MANIFESTS` holds the locked paper inputs. Supply a partition and time budget appropriate to the allocation. These commands show each stage individually.
+
+```bash
+git archive --format=tar -o paper-33f1b55.tar 33f1b5582c176e47d38a50320111cd06d63aa4b5
+sbatch -p mit_preemptable --time=00:40:00 a6000.sbatch "$STATE" "$ARCHIVE" "$MANIFESTS/standard_v1.jsonl" smoke_gate
+# After the smoke gate passes, run the paper commands on that same manifest.
+sbatch -p mit_preemptable --time=06:00:00 a6000.sbatch "$STATE" "$ARCHIVE" "$MANIFESTS/standard_v1.jsonl" table1
+sbatch -p mit_preemptable --time=06:00:00 a6000.sbatch "$STATE" "$ARCHIVE" "$MANIFESTS/standard_v1.jsonl" batch --batches 1,2,4,8 --deltas 0,0.5,1
+```
+
+The OOD run uses the paper's `untouched_v1.jsonl` (320 prompts, published SHA-256 prefix `99fc0dd0f8a72045`). Two independent local CPU builds produced different digests from the published one. Both used the merged canonical grader in a network-isolated Python 3.12 container. A fresh Standard or calibration run can use the matching inputs immediately. Obtain the original OOD bytes or a hash-matched build before starting that comparison.
