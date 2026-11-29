@@ -108,7 +108,8 @@ class Experiment:
             raise ValueError("Replica precision must match the selected decoding mode")
         if self.head_precision is not None and self.head_precision not in HEAD_PRECISIONS:
             raise ValueError("Unsupported head precision")
-        if self.replica_precision is not None and self.replica_precision not in REPLICA_PRECISIONS:
+        dense_middle_control = self.mode == "head_to_replica" and self.replica_precision == "bf16"
+        if self.replica_precision is not None and self.replica_precision not in REPLICA_PRECISIONS and not dense_middle_control:
             raise ValueError("Unsupported replica precision")
         if not math.isfinite(self.delta) or self.delta < 0:
             raise ValueError("Delta must be finite and nonnegative")

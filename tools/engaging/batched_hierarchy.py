@@ -27,6 +27,11 @@ CASES = (
     "r3-hier-4",
 )
 
+# Paper replication: hold the three-round policy fixed for all four occupancies.
+BATCH_GRID = os.getenv("TINYML_TEAM_BATCH_GRID") == "1"
+if BATCH_GRID:
+    CASES = tuple(name for n in (2,8,1,4) for name in (f"w8-direct-{n}", f"r3-hier-{n}"))
+
 
 def replay_lanes(rows, cycles, concurrency):
     by = defaultdict(list)
@@ -149,7 +154,8 @@ def main():
             development_ids=[p["prompt_id"] for p in ordered_tasks()],
             confirmation_ids=[p["prompt_id"] for p in ordered_tasks(True)],
             source=digest(Path(__file__)),
-            rule="advance smallest concurrency beating same-batch W8 direct and serial W8 early hierarchy by 3% in both orders",
+            rule=("all smoke-passing sizes on the same held-out tasks" if BATCH_GRID else
+                  "advance smallest concurrency beating same-batch W8 direct and serial W8 early hierarchy by 3% in both orders"),
         ),
     )
 
@@ -233,6 +239,11 @@ def main():
             )
         return times
 
+    if BATCH_GRID:
+        timed = {label:order(label, methods) for label,methods in
+                 (("confirm-forward",CASES),("confirm-reverse",reversed(CASES)))}
+        write_json(out/"summary.json",dict(timing=timed, sizes=[1,2,4,8], policy="exact fixed three rounds"))
+        return
     timed = {
         "forward": order("forward", CASES),
         "reverse": order("reverse", reversed(CASES)),

@@ -1,0 +1,55 @@
+# A6000 replication and middle-model precision
+
+The starting revision is `575f88aa7ab124ec11ad7af42f19e35721824d3b` on the team's merged main branch. These experiments address items 6 and 8 in the group assignment.
+
+## A6000 replication
+
+Use a single physical RTX A6000 on Engaging. For each model with a calibrated replica available in the merged study (Qwen3-8B and Qwen3-4B), run the native six-method correctness smoke and then the existing fixed-width threshold experiment. The frozen evaluation set is 128 GSM8K and 128 HumanEval prompts. At batch one, compare direct DFlash and hierarchy at BF16 logit gaps of 0, 0.25, 0.5 and 1. The DFlash block is 16. Fix the hierarchy buffer at 64 for the threshold curve and include the tuned exact buffer of 48. Use matched stopping rules, prompts, weights, activation types, and output budgets. Preserve each model's actual ID and revision.
+
+The chat panel uses the first turn of the merged repo's 40-question MT-Bench subset from Spec-Bench. Rebuild it with `tools/build_regime.py QUESTION_FILE OUTPUT_DIRECTORY 40` from Spec-Bench revision `fd2c1cd7d2201ef71db4c5f4e455008f017967bf`. The input JSONL SHA-256 is `4b6d33e79484f9841c487ee87d1cf6aa8c6066f61d5d482ff09e5a007fafdf04`. Filter to the chat rows, set the split to evaluation, and save as `data/manifests/team-chat40.jsonl` (SHA-256 `0604c86040ca56c5c5dbf6886f837f858198ea6ed5483757d8b0086d1c036c89`). Match the repo's 4,096-token context and 2,048-token maximum response. Report single-turn MT-Bench as such. A matched L40S comparison must use the same model, prompt IDs, cap, method, and verification settings. The published hardware name is L40S. An NVIDIA L40 is a different device.
+
+Report total completion-time speedup relative to the matching direct policy, speed relative to plain BF16 where measured, tokens per second, output length, and per-domain paired intervals. Report mean accepted replica tokens per outer BF16 check, accepted/proposed fraction, and committed tokens per check separately. Reconstruct the first two from the native worker trace, validate its emitted tokens, and report how many traced outputs match the uninstrumented timing run. Keep trace timings separate. Grade actual timed math and code completions. Use independent quality checks across thresholds. MT-Bench latency by itself does not measure answer quality.
+
+## Middle-replica precision
+
+Hold the Qwen3-8B final verifier at BF16, the DFlash drafter and vocabulary head at BF16, activations and KV cache at BF16, and the prompt order and decode settings fixed. Use the same 128 GSM8K questions on L40S. The primary comparison varies the weights of the middle model between INT8 and INT4, both symmetric group-128 GPTQ using the same 276 BF16 calibration sequences. Include the production NVFP4-weight/A16 replica as a distinct format at the same bit width. An auxiliary allocation compares a dense BF16 middle model with the NVFP4 anchor and the same direct baseline. Separate allocations are identified when comparing these controls.
+
+Within exact mode use K=48, and within relaxed mode use K=64 and delta=1. Each precision has an actual packed-checkpoint guard and independent BF16 token replay before measurement. Record the device, checkpoint hash, physical packing, correction/stop behavior, memory, timing and per-task grades. Compare precision levels under the same policy. Distinguish the two four-bit formats in every figure. The 1- and 2-bit reference paths have no validated whole-replica serving kernel in this stack.
+
+## Interpretation
+
+Previously reported A6000 measurements are reference points; reused prompts are labeled. A timing gain alone does not establish a task-accuracy bound. Report numerator/denominator and uncertainty for correctness. The two non-Qwen model IDs, their calibrated middle checkpoints, and a shared multi-model benchmark manifest were absent from the pinned main revision. Align further model rows with the team’s four-model study as those inputs become available.
+
+For the RTX A6000 buffer figure, use Qwen3-8B on the 128 GSM8K tasks with delta fixed at 1 and proposed-buffer caps of 16, 32, 48, 64, and 96. Use the same single-stream direct relaxed baseline throughout. For instruction-following quality, run all 541 google/IFEval prompts from revision `966cd89545d6b6acfd7638bc708b98261ca58e84` with the lm-evaluation-harness cap of 1,280 generated tokens. Score strict and loose task and instruction accuracy using the official harness implementation at `d6de81643928d653435c431bae19945d41d32520`. The preregistered primary is strict prompt-level accuracy against plain BF16, paired by IFEval key. This provides a deterministic quality benchmark alongside MT-Bench timing.
+
+For the batch-size comparison, use the merged exact three-round batched worker with W8 draft vocabulary projection on both engines. Measure the same fixed backlog of 64 math/code requests at occupancies 1, 2, 4 and 8, in forward and reverse engine launch order. Require actual occupancy, continued decoding after rejection, complete request-level trace replay and independent token scoring in the smoke. Report wall-clock time to drain the backlog and compare the engines at the same occupancy. The published batched implementation explicitly supports only exact verification. Use the original single-stream results for lossy decoding or wait for a verified multi-request lossy implementation before making that claim.
+
+The merged Modal chat table uses two servers, an adaptive buffer, and 39 matched chat questions. The new Engaging chat comparison runs the same 40 first-turn inputs on both GPU types using the same single-server implementation. The two-server result has a different denominator.
+
+GSM8K uses the repository's zero-shot chat prompt with the final `#### number` answer format. The official lm-eval GSM8K strict and flexible extraction filters score the saved completions. The stock five-shot lm-eval prompting protocol produces a separate benchmark number. For HumanEval, report original test passes and the joint original-plus-expanded score with its effective coverage. Preserve changed output lengths and cap hits in every speed comparison.
+
+## Reproducing the runs
+
+The commands below use the shared scratch layout from the Engaging handoff. Set `STATE` to the study's scratch directory and `SRC` to an isolated checkout with its input manifests. The container images, pinned target and DFlash snapshots, and the rebuilt q276 exports are prerequisites. Native worker logs and per-request outputs stay in the job directory. The analysis exports aggregate measurements and source digests.
+
+```bash
+python experiments/engaging/a6000-replica-study/rebuild_inputs.py
+cd "$SRC"
+# One export for each level, using the same calibration token file.
+sbatch -p mit_normal_gpu --gres=gpu:l40s:1 tools/engaging/middle_pack.sbatch "$STATE" "$SRC" int4
+sbatch -p mit_normal_gpu --gres=gpu:l40s:1 tools/engaging/middle_pack.sbatch "$STATE" "$SRC" int8
+# After both export jobs pass, run the ranked precision comparison and the dense anchor.
+sbatch -p mit_normal_gpu --gres=gpu:l40s:1 tools/engaging/team_panel.sbatch "$STATE" "$SRC" middle qwen3_8b
+sbatch -p mit_normal_gpu --gres=gpu:l40s:1 tools/engaging/team_panel.sbatch "$STATE" "$SRC" dense qwen3_8b
+# A6000 math/code threshold panel. Set both the checkpoint and model variable for 4B.
+export APPTAINERENV_TINYML_BENCH_MODEL=qwen3_8b
+sbatch -p mit_preemptable --gres=gpu:rtx_a6000:1 tools/engaging/relaxation_curve.sbatch "$STATE" "$STATE/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt" "$SRC"
+# The chat, buffers and ifeval suite names use the same argument order as middle.
+sbatch -p mit_preemptable --gres=gpu:rtx_a6000:1 tools/engaging/team_panel.sbatch "$STATE" "$SRC" chat qwen3_8b
+```
+
+For acceptance reconstruction on a separate allocation, export `APPTAINERENV_TINYML_TEAM_FRONTIER_JOB` with the completed frontier job ID and select `acceptance`. For the A6000 precision transfer, export `APPTAINERENV_TINYML_TEAM_MIDDLE_GPU="NVIDIA RTX A6000"` and request the corresponding Slurm GPU. Every panel runs its own smoke before timing.
+
+Use `analyze_run.py ALLOCATION summary.json` to recompute a completed unbatched run. Add `--trace-run TRACE_ALLOCATION` for a frontier with a separate trace. Use `analyze_batches.py ALLOCATION batch.json` for the batch grid and `figures.py OUTPUT_DIR SUMMARY_JSON ...` to render the comparisons. Source the grading environment pinned in this protocol and call `python -m tools.engaging.team_quality` for scoring saved GSM8K and IFEval generations.
+
+The production NVFP4 checkpoint uses 16-weight groups. INT4 and INT8 use 128-weight groups. All three exclude `lm_head` from quantization. The integer pair isolates the weight bit width at the same group size. The NVFP4-to-INT4 comparison includes the change of format and group size. Completion timings start after model loading and warm-up. Device-memory readings sample the total live allocation after requests, including preallocated serving pools.

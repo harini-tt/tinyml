@@ -445,10 +445,7 @@ class SGLangRuntime(Runtime):
         overrides = self.options["extra_env"]
         mode = overrides.get("TINYML_HIER_MODE", os.environ.get("TINYML_HIER_MODE", ""))
         verifier_path = overrides.get("TINYML_HIER_TARGET", os.environ.get("TINYML_HIER_TARGET", ""))
-        replica_path = self.metadata.get("replica_checkpoint") or ""
-        hierarchy_worker = (producer == "inner" and str(mode).strip().lower() == "hier"
-                            and bool(verifier_path)
-                            and str(replica_path).strip().rstrip("/") != str(verifier_path).strip().rstrip("/"))
+        hierarchy_worker = producer == "inner" and str(mode).strip().lower() == "hier" and bool(verifier_path)
         return cycle.generate(
             target,
             inner,

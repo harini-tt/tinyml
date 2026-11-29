@@ -1,0 +1,295 @@
+"""Recompute one unbatched allocation from its native timing and trace receipts.
+
+Example: python analyze_run.py /scratch/runs/ID/middle-0 summary.json
+Run once per allocation. Point --trace-run at the separate acceptance allocation
+when analyzing a delta-curve output. No prompt text or completions are exported.
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from data import read_jsonl
+from tools.engaging_bench import check_records, digest
+from tools.engaging_stats import comparison
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def checked_groups(rows, ids):
+    check_records(rows, ids)
+    if [r["prompt_id"] for r in rows] != ids:
+        raise ValueError("Timed request order differs from the registered panel")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Repeated task IDs")
+    if not all(r["backend"]["speedup_eligible"] for r in rows):
+        raise ValueError("An engine marked its own speed ineligible")
+    return {
+        "all": rows,
+        **{
+            d: [r for r in rows if r["dataset"] == d]
+            for d in sorted({r["dataset"] for r in rows})
+        },
+    }
+
+
+def arm_stats(rows):
+    seconds = sum(r["latency_s"] for r in rows)
+    tokens = sum(r["completion_tokens"] for r in rows)
+    outer = [r["counters"].get("hierarchy_outer_checks") for r in rows]
+    return dict(
+        prompts=len(rows),
+        seconds=seconds,
+        tokens=tokens,
+        tokens_per_s=tokens / seconds,
+        mean_tokens=tokens / len(rows),
+        cap_hits=sum(r["cap_hit"] for r in rows),
+        passed=(
+            sum(r["correct"] for r in rows)
+            if all(type(r["correct"]) is bool for r in rows)
+            else None
+        ),
+        max_sampled_device_bytes=max(
+            (
+                r["peak_memory_bytes"]
+                for r in rows
+                if r["peak_memory_bytes"] is not None
+            ),
+            default=None,
+        ),
+        outer_checks=sum(outer) if all(v is not None for v in outer) else None,
+    )
+
+
+def trace_summary(folder, width, timed, record_file):
+    from tools.engaging.trace_metrics import summarize
+
+    traced = read_jsonl(folder / "method/records.jsonl")
+    receipt = load(folder / "acceptance.json")
+    check_records(traced, [r["prompt_id"] for r in timed])
+    match = [
+        x["prompt_id"] == y["prompt_id"] and x["token_ids"] == y["token_ids"]
+        for x, y in zip(timed, traced, strict=True)
+    ]
+    if receipt["matching_timed_outputs"] != sum(match):
+        raise ValueError(
+            "Trace and uninstrumented identity count differs from the receipt"
+        )
+    if receipt.get("reference_sha256", digest(record_file)) != digest(record_file):
+        raise ValueError("Reference timing file changed after the trace")
+    trace_file = folder / "cycles.jsonl"
+    replay = summarize(traced, read_jsonl(trace_file), width)
+    if any(replay[k] != receipt[k] for k in ("proof", "metrics", "per_prompt")):
+        raise ValueError("Trace reconstruction disagrees with its receipt")
+    metrics = {}
+    for group, original in replay["metrics"].items():
+        pp = [
+            p for p in replay["per_prompt"] if group == "all" or p["dataset"] == group
+        ]
+        weights = np.array(
+            [[p["accepted"], p["proposed"], p["outer_checks"]] for p in pp]
+        )
+        rng = np.random.default_rng(2101)
+        resampled = rng.integers(0, len(pp), size=(4000, len(pp)))
+        totals = weights[resampled].sum(axis=1)
+        if np.any(totals[:, 1:] == 0):
+            raise ValueError("Empty acceptance denominator")
+        metrics[group] = dict(
+            original,
+            accepted_per_check=original["accepted"] / original["outer_checks"],
+            accepted_per_check_95=np.quantile(
+                totals[:, 0] / totals[:, 2], [0.025, 0.975]
+            ).tolist(),
+            bf16_acceptance_95=np.quantile(
+                totals[:, 0] / totals[:, 1], [0.025, 0.975]
+            ).tolist(),
+            identical_to_timed=sum(
+                ok
+                for ok, r in zip(match, timed, strict=True)
+                if group == "all" or r["dataset"] == group
+            ),
+        )
+    return dict(
+        metrics=metrics,
+        trace_sha256=digest(trace_file),
+        traced_records_sha256=digest(folder / "method/records.jsonl"),
+    )
+
+
+def policy(first):
+    backend = first["backend"]
+    cfg = backend["configured_plugin"]
+    return dict(
+        model=first["trial"]["experiment"]["model"],
+        mode=cfg["TINYML_HIER_MODE"],
+        width=int(cfg["TINYML_HIER_BUFFER"]),
+        delta=float(cfg["TINYML_HIER_DELTA"]),
+        precision={k: v["precision"] for k, v in backend["kernels"].items()},
+        activation=backend["activation_dtype"],
+        cache=backend["cache_dtype"],
+    )
+
+
+def analyze(folder, manifests, trace_run=None):
+    primary = folder / "gpu-smoke-passed.json"
+    identity = load(primary if primary.is_file() else folder.parent / primary.name)[
+        "identity"
+    ]
+    design = load(folder / "design.json") if (folder / "design.json").is_file() else {}
+    if (folder / "threshold-smoke.json").is_file():
+        suite, timing, names = "frontier", folder / "evaluation", list(design["cases"])
+        control = "direct-d0"
+    elif (folder / "arm-smoke.json").is_file():
+        suite, timing = design["suite"], folder / "timed"
+        names = [a["name"] for a in design["arms"]]
+        control = "direct-0" if "direct-0" in names else "direct-1"
+    elif (folder / "identity.json").is_file():
+        suite, timing = "controls", folder
+        if load(folder / "identity.json") != identity:
+            raise ValueError("Baseline allocation differs from its smoke")
+        names = [
+            "bf16",
+            "dflash",
+            "dflash-relaxed",
+            "replica-dflash",
+            "hier-exact",
+            "hier-relaxed",
+        ]
+        control = "dflash"
+    else:
+        raise ValueError("Per-configuration correctness receipt is missing")
+    if not (folder / "paired.json").is_file():
+        raise ValueError("Timing panel is incomplete")
+    manifest = manifests / {
+        "chat": "team-chat40.jsonl",
+        "ifeval": "team-ifeval.jsonl",
+    }.get(suite, "evaluation.jsonl")
+    expected_hash = design.get("panel_sha", identity["panels"]["evaluation"])
+    if digest(manifest) != expected_hash:
+        raise ValueError("Timed manifest differs from the registered source")
+    ids = [
+        r["prompt_id"]
+        for r in read_jsonl(manifest)
+        if suite not in {"middle", "dense", "buffers"} or r["dataset"] == "gsm8k"
+    ]
+    if "prompt_ids" in design and ids != design["prompt_ids"]:
+        raise ValueError("Design differs from the manifest")
+    traces = {}
+    if trace_run:
+        trace_design = load(trace_run / "design.json")
+        if trace_design["gpu"] != identity["gpu"] or trace_design["prompt_ids"] != ids:
+            raise ValueError("Trace manifest or hardware differs")
+        trace_identity = load(trace_run / "gpu-smoke-passed.json")["identity"]
+        if any(
+            trace_identity[k] != identity[k]
+            for k in ("model_revisions", "replica", "panels")
+        ):
+            raise ValueError("Trace checkpoint or manifests differ")
+        for a in trace_design["arms"]:
+            tag = {0: "0", 0.25: "025", 0.5: "05", 1: "1"}[a["delta"]]
+            name = "hier-d0-k48" if a["width"] == 48 else "hier-d" + tag
+            traces[name] = trace_run / "trace" / a["name"]
+    data, measures = {}, {}
+    for name in names:
+        file = (
+            timing
+            / name
+            / ("records.jsonl" if suite == "controls" else "method/records.jsonl")
+        )
+        rows = read_jsonl(file)
+        graded = folder / "graded" / (name + ".jsonl")
+        if graded.is_file():
+            scores = read_jsonl(graded)
+            for a, b in zip(rows, scores, strict=True):
+                if (
+                    any(
+                        a[k] != b[k]
+                        for k in ("prompt_id", "request_ids", "token_ids", "latency_s")
+                    )
+                    or type(b["correct"]) is not bool
+                ):
+                    raise ValueError("Grades refer to different generations")
+                a["correct"] = b["correct"]
+        groups = checked_groups(rows, ids)
+        signature = policy(rows[0])
+        if any(policy(r) != signature for r in rows):
+            raise ValueError("An engine setting changed during generation")
+        stats = dict(
+            policy=signature,
+            records_sha256=digest(file),
+            stats={d: arm_stats(g) for d, g in groups.items()},
+        )
+        trace_folder = traces.get(name, folder / "trace" / name)
+        if (trace_folder / "acceptance.json").is_file():
+            stats["trace"] = trace_summary(trace_folder, signature["width"], rows, file)
+        if graded.is_file():
+            stats["graded_sha256"] = digest(graded)
+        measures[name] = stats
+        data[name] = rows
+    pairs = {}
+    for name, result in measures.items():
+        p = result["policy"]
+        baselines = [n for n in ("target", "bf16", control) if n in measures]
+        if p["mode"] == "hier":
+            for other, out in measures.items():
+                meta = out["policy"]
+                if other == name or meta["delta"] != p["delta"]:
+                    continue
+                if other.startswith(("direct-", "dflash")):
+                    baselines.append(other)
+                if suite in {"middle", "dense"} and (
+                    other.startswith("nvfp4-") or other.startswith("int8-")
+                ):
+                    baselines.append(other)
+        for ref in dict.fromkeys(baselines):
+            if ref != name:
+                pairs[f"{name}_vs_{ref}"] = comparison(data[ref], data[name])
+    (model,) = {arm["policy"]["model"] for arm in measures.values()}
+    return dict(
+        job=identity["job"],
+        gpu=identity["gpu"],
+        model=model,
+        suite=suite,
+        model_revisions=identity["model_revisions"],
+        driver=identity["driver"],
+        cuda=identity["cuda"],
+        torch=identity["torch"],
+        sglang=identity["sglang"],
+        experiment_script_sha256=design.get("script", design.get("script_sha256")),
+        engine_source_sha256={
+            path: value
+            for path, value in identity["source"].items()
+            if path.startswith(("sglang_engine/", "sglang_plugin/"))
+            or path == "config.py"
+        },
+        replica_label=identity["calibration_label"],
+        production_checkpoint_sha256=identity["replica"]["model.safetensors"],
+        packed_checkpoints={
+            level: dict(layout=info["layout"], weights=info["weights"])
+            for level, info in design.get("packed", {}).items()
+        },
+        manifest_sha256=digest(manifest),
+        ordered_ids_sha256=hashlib.sha256("\n".join(ids).encode()).hexdigest(),
+        arms=measures,
+        paired=pairs,
+    )
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("allocation", type=Path)
+    cli.add_argument("out", type=Path)
+    cli.add_argument("--trace-run", type=Path)
+    cli.add_argument("--manifests", type=Path, default=ROOT / "data/manifests")
+    args = cli.parse_args()
+    result = analyze(args.allocation, args.manifests, args.trace_run)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, indent=2) + "\n")

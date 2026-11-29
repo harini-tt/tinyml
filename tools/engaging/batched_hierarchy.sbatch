@@ -4,7 +4,7 @@
 #SBATCH -t 02:45:00
 set -euo pipefail
 state=$1
-cd "$state/lanes-repo"
+cd "${4:-$state/lanes-repo}"
 rep="$state/variants/q276-lmhead-w8"
 module load apptainer/1.4.2
 if [[ "$2" == grade ]];then

@@ -88,9 +88,14 @@ def execute_case(case, stage, replica, gpu, dest, *, hier_concurrency=1, fixed_r
     eos = rt.eos_token_ids
     tasks = ordered_tasks(stage.startswith("confirm-"))
     if stage == "guard":
+        caps = (64, 48, 1, 2, 32, 40, 16, 24)
+        if os.environ.get("TINYML_TEAM_BATCH_GRID") == "1" and batch == 8:
+            # A one-token request exits during prefill. All eight requests must
+            # reach the first verifier call to exercise eight physical lanes.
+            caps = (64, 48, 8, 2, 32, 40, 16, 24)
         tasks = [
             dict(p, max_new_tokens=n)
-            for p, n in zip(tasks[:8], (64, 48, 1, 2, 32, 40, 16, 24), strict=True)
+            for p, n in zip(tasks[:8], caps, strict=True)
         ]
 
     def request(p):

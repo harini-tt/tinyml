@@ -185,6 +185,7 @@ def environment(spec: ServerSpec) -> dict[str, str]:
         # default, used by the published B200 DFlash numbers for Qwen3.5-9B.
         env["SGLANG_ENABLE_OVERLAP_PLAN_STREAM"] = "1"
     env.update({key: str(value) for key, value in options["extra_env"].items()})
+    env["TINYML_HIER_SERVER_ROLE"] = spec.role
     if "SLURM_JOB_ID" in os.environ and "CUDA_VISIBLE_DEVICES" in os.environ:
         env["CUDA_VISIBLE_DEVICES"] = os.environ["CUDA_VISIBLE_DEVICES"]
     return env

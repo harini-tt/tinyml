@@ -75,7 +75,9 @@ def create_worker(original, algorithm, server_args):
 
         delta = _delta(os.environ.get(DELTA_ENV, "0"))
         return build_draft_projection_worker(build_worker_class(worker_class, "relaxed") if delta else worker_class)
-    if mode in ("build", "hier") and serves_the_target(server_args):
+    # A dense middle-model control intentionally loads the same checkpoint twice.
+    # The launcher's inner role identifies the copy that accumulates the buffer.
+    if mode in ("build", "hier") and os.environ.get("TINYML_HIER_SERVER_ROLE") != "inner" and serves_the_target(server_args):
         delta = _delta(os.environ.get(DELTA_ENV, "0")) if mode == "hier" else 0.0
         if delta > 0:
             # A relaxed hierarchy is compared with DFlash under the same rule, in one job.

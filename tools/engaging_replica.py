@@ -108,7 +108,7 @@ def check_packed_weights(directory):
     return dict(packed_tensors=packed, layers=layers, verified_fused_groups=2*layers)
 
 
-def quant_smoke(dest, nvfp4_activations="bf16"):
+def quant_smoke(dest, nvfp4_activations="bf16", *, precision="nvfp4"):
     import torch
     from tokenizers import Tokenizer
     from tokenizers.models import WordLevel
@@ -128,7 +128,7 @@ def quant_smoke(dest, nvfp4_activations="bf16"):
         tiny_data = tmp / "tokens.jsonl"
         write_jsonl(tiny_data, [{"prompt_id": f"fixture/{i}", "token_ids":
                                 torch.randint(0, 256, (48,)).tolist()} for i in range(4)])
-        test = replica_plan({"target": str(src)}, "tiny", "nvfp4", tmp, calibration=str(tiny_data),
+        test = replica_plan({"target": str(src)}, "tiny", precision, tmp, calibration=str(tiny_data),
                             nvfp4_activations=nvfp4_activations, algorithm="gptq", samples=4, max_seq_length=64)
         Path(test.output).mkdir()
         run_replica(test)
@@ -136,7 +136,11 @@ def quant_smoke(dest, nvfp4_activations="bf16"):
         proof = json.loads((packed / "sglang_engine_prepare.json").read_text())
         if proof["calibration_sequences"] != 4:
             raise RuntimeError("Small GPTQ smoke lost calibration samples")
-        proof["serving_layout"] = check_packed_weights(packed)
+        if precision in {"int4", "int8"}:
+            from tools.engaging.middle_precision import integer_layout
+            proof["serving_layout"] = integer_layout(packed, int(precision[3:]))
+        else:
+            proof["serving_layout"] = check_packed_weights(packed)
         if nvfp4_activations == "fp4":
             from tools.engaging.blackwell_activations import activation_layout
             proof["activation_layout"] = activation_layout(packed)

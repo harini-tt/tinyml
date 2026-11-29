@@ -88,6 +88,10 @@ def test_hierarchy_leaves_the_plain_dflash_baseline_alone(monkeypatch):
     assert plugin.create_worker(original, Algorithm(dflash=True), replica).tinyml_hier_mode == "hier"
     monkeypatch.setenv(worker.DELTA_ENV, "0")
     assert plugin.create_worker(original, Algorithm(dflash=True), target) is StockWorker
+    monkeypatch.setenv("TINYML_HIER_SERVER_ROLE", "inner")
+    assert plugin.create_worker(original, Algorithm(dflash=True), target).tinyml_hier_mode == "hier"
+    monkeypatch.setenv("TINYML_HIER_SERVER_ROLE", "target_drafted")
+    assert plugin.create_worker(original, Algorithm(dflash=True), target) is StockWorker
     monkeypatch.delenv(worker.DELTA_ENV)
     # The relaxed baseline is meant for the target server, so it still applies there.
     monkeypatch.setenv(plugin.MODE_ENV, "relaxed")

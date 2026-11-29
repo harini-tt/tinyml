@@ -765,6 +765,8 @@ def test_launch_argv_per_role():
     assert args[args.index("--mamba-radix-cache-strategy") + 1] == "extra_buffer"
     assert "SGLANG_ENABLE_OVERLAP_PLAN_STREAM" in launch.environment(inner)
     assert "SGLANG_ENABLE_OVERLAP_PLAN_STREAM" not in launch.environment(target)
+    assert launch.environment(inner)["TINYML_HIER_SERVER_ROLE"] == "inner"
+    assert launch.environment(drafted)["TINYML_HIER_SERVER_ROLE"] == "target_drafted"
     assert launch.command(target, 30001).endswith("--port 30001")
     quantized_head = launch.ServerSpec(
         "target_drafted", "p", None, None, "d", None, "compressed-tensors", 8
@@ -1295,6 +1297,18 @@ def test_profiler_skips_widths_past_an_early_eos():
     rows = profile.measure_widths(engine, [(1,) * 20], [1, 4, 16], EOS, repetitions=1, clock=clock)
     assert {row["width"] for row in rows} == {1, 4}
     assert profile.continuation(engine, (1,) * 20, 16, EOS)[-1] in EOS
+
+
+def test_dense_middle_tracks_outer_checks_when_both_checkpoints_match(tmp_path):
+    experiment = Experiment("toy", "head_to_replica", "bf16", "bf16")
+    env = {"TINYML_HIER_MODE": "hier", "TINYML_HIER_TARGET": "org/target"}
+    rt, _ = make_runtime(tmp_path, experiment, {"extra_env": env})
+    try:
+        result = rt.generate(experiment, (1, 2), Schedule(16, 48), 3)
+        assert "hierarchy_outer_checks" in result.counters
+        assert "replica_verification_accepted" not in result.counters
+    finally:
+        rt.close()
 
 
 def test_single_server_hierarchy_reports_scheduler_steps_without_replica_acceptance():
