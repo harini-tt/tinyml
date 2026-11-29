@@ -45,9 +45,15 @@ def arm_stats(rows):
     seconds = sum(r["latency_s"] for r in rows)
     tokens = sum(r["completion_tokens"] for r in rows)
     outer = [r["counters"].get("hierarchy_outer_checks") for r in rows]
+    first_token_seconds = None
+    if all(r.get("ttft_source") == "server_first_token_latency" for r in rows):
+        if any(not 0 <= r["ttft_s"] <= r["latency_s"] for r in rows):
+            raise ValueError("First-token latency is outside the timed request")
+        first_token_seconds = sum(r["ttft_s"] for r in rows)
     return dict(
         prompts=len(rows),
         seconds=seconds,
+        sum_server_first_token_seconds=first_token_seconds,
         tokens=tokens,
         tokens_per_s=tokens / seconds,
         mean_tokens=tokens / len(rows),
@@ -171,8 +177,13 @@ def analyze(folder, manifests, trace_run=None):
     rejected = qualification.get("rejected", {})
     if qualification:
         passed = set(qualification["passed"])
-        unchecked = {a["name"] for a in design.get("arms", []) if a["method"] == "replica-dflash"}
-        if passed & rejected.keys() or (passed | rejected.keys()) != set(names) - unchecked:
+        unchecked = {
+            a["name"] for a in design.get("arms", []) if a["method"] == "replica-dflash"
+        }
+        if (
+            passed & rejected.keys()
+            or (passed | rejected.keys()) != set(names) - unchecked
+        ):
             raise ValueError("The qualification receipt does not account for every arm")
         if any((timing / label).exists() for label in rejected):
             raise ValueError("A rejected arm was timed")
@@ -221,7 +232,13 @@ def analyze(folder, manifests, trace_run=None):
         rows = read_jsonl(file)
         if any(r["manifest_sha256"] != input_sha for r in rows):
             raise ValueError("Timed prompt content differs from the registered tasks")
-        budget_fields = ("prompt_id", "dataset", "prompt_tokens", "generation_budget", "max_seq_len")
+        budget_fields = (
+            "prompt_id",
+            "dataset",
+            "prompt_tokens",
+            "generation_budget",
+            "max_seq_len",
+        )
         limits = [tuple(r[key] for key in budget_fields) for r in rows]
         if prompt_budgets is not None and limits != prompt_budgets:
             raise ValueError("Engines received different prompts or token budgets")
@@ -285,6 +302,7 @@ def analyze(folder, manifests, trace_run=None):
         cuda=identity["cuda"],
         torch=identity["torch"],
         sglang=identity["sglang"],
+        sglang_commit=identity["sglang_source"]["vcs_info"]["commit_id"],
         experiment_script_sha256=design.get("script", design.get("script_sha256")),
         engine_source_sha256={
             path: value

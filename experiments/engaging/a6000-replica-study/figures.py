@@ -45,6 +45,10 @@ def matched_frontier(documents, out, suite):
     )
     for ax, model in zip(axes.flat, models, strict=True):
         panel = [r for r in documents if r["model"] == model]
+        measured_cards = {r["gpu"] for r in panel if not r["historical"]}
+        panel = [
+            r for r in panel if not r["historical"] or r["gpu"] not in measured_cards
+        ]
         if (
             len(
                 {
@@ -62,18 +66,25 @@ def matched_frontier(documents, out, suite):
         for r in panel:
             card = r["gpu"].removeprefix("NVIDIA ")
             offset = -0.012 if card == "RTX A6000" else 0.012
-            tags = ["d" + code for code in CODES] if suite == "frontier" else [str(d) for d in DELTAS]
+            tags = (
+                ["d" + code for code in CODES]
+                if suite == "frontier"
+                else [str(d) for d in DELTAS]
+            )
             estimates = []
             for tag in tags:
                 pair = r["paired"].get(f"hier-{tag}_vs_direct-{tag}")
-                estimates.append(pair["all"]["completion_time_speedup"] if pair else
-                                 {"estimate": np.nan, "paired_95pct": [np.nan, np.nan]})
+                estimates.append(
+                    pair["all"]["completion_time_speedup"]
+                    if pair
+                    else {"estimate": np.nan, "paired_95pct": [np.nan, np.nan]}
+                )
             errorbar(
                 ax,
                 np.array(DELTAS) + offset,
                 estimates,
                 marker="o",
-                label=card,
+                label=card + (" (historical)" if r["historical"] else ""),
                 color=COLORS[card],
             )
         ax.axhline(1, color="#59636b", ls="--", lw=0.85)
@@ -86,9 +97,15 @@ def matched_frontier(documents, out, suite):
         ax.legend(frameon=False, fontsize=9)
     axes[0, 0].set_ylabel("Completion speedup vs matched DFlash (×)")
     workload = "Math and code" if suite == "frontier" else "Single-turn chat"
-    fig.suptitle(f"{workload} at a fixed 64-token buffer", x=0.08, ha="left", fontsize=13)
+    fig.suptitle(
+        f"{workload} at a fixed 64-token buffer", x=0.08, ha="left", fontsize=13
+    )
     fig.tight_layout()
-    save(fig, out / ("hardware-thresholds.png" if suite == "frontier" else "chat-thresholds.png"))
+    save(
+        fig,
+        out
+        / ("hardware-thresholds.png" if suite == "frontier" else "chat-thresholds.png"),
+    )
 
 
 def middle(docs, out):
@@ -325,6 +342,7 @@ if __name__ == "__main__":
     for f in args.summaries:
         r = json.loads(f.read_text())
         if "suite" in r:
+            r["historical"] = f.stem.endswith("-reference")
             docs.append(r)
         elif "sizes" in r:
             batches(r, args.out)

@@ -1,0 +1,133 @@
+{
+  "model": "qwen3_8b",
+  "workload": "controls",
+  "jobs": {
+    "a6000": "30786825",
+    "l40s": "30786824"
+  },
+  "different_engine_source_files": [],
+  "different_experiment_scripts": false,
+  "native_input_sha256": "ec40c30da824056becf462df064e30c081ab688b2a3737df9764d2c1b529049d",
+  "unavailable": [],
+  "comparisons": {
+    "hier-exact_vs_dflash": {
+      "all": {
+        "prompts": 256,
+        "a6000_completion_speedup": 1.1254645156297678,
+        "l40s_completion_speedup": 1.1532656334044797,
+        "relative_completion_speedup": {
+          "estimate": 0.9758935695563544,
+          "paired_95pct": [
+            0.9485194700706702,
+            1.0035805858808644
+          ]
+        },
+        "relative_token_rate_speedup": {
+          "estimate": 0.965617217465781,
+          "paired_95pct": [
+            0.9408840009190895,
+            0.9912136315916142
+          ]
+        }
+      },
+      "gsm8k": {
+        "prompts": 128,
+        "a6000_completion_speedup": 1.1705336994885476,
+        "l40s_completion_speedup": 1.1855709256263791,
+        "relative_completion_speedup": {
+          "estimate": 0.9873164685361301,
+          "paired_95pct": [
+            0.9532242133737258,
+            1.0222276263233296
+          ]
+        },
+        "relative_token_rate_speedup": {
+          "estimate": 0.9757483701815601,
+          "paired_95pct": [
+            0.9458834571272139,
+            1.006735954270224
+          ]
+        }
+      },
+      "humaneval": {
+        "prompts": 128,
+        "a6000_completion_speedup": 0.9865446529619644,
+        "l40s_completion_speedup": 1.0490251150874323,
+        "relative_completion_speedup": {
+          "estimate": 0.9404394983238695,
+          "paired_95pct": [
+            0.9147362780490953,
+            0.9692843111979823
+          ]
+        },
+        "relative_token_rate_speedup": {
+          "estimate": 0.9340256513008616,
+          "paired_95pct": [
+            0.9001572350004448,
+            0.9666046689484312
+          ]
+        }
+      }
+    },
+    "hier-relaxed_vs_dflash-relaxed": {
+      "all": {
+        "prompts": 256,
+        "a6000_completion_speedup": 1.3347696846951131,
+        "l40s_completion_speedup": 1.4129977193607726,
+        "relative_completion_speedup": {
+          "estimate": 0.9446368287833833,
+          "paired_95pct": [
+            0.9142718843195519,
+            0.9768618591514001
+          ]
+        },
+        "relative_token_rate_speedup": {
+          "estimate": 0.951336281596922,
+          "paired_95pct": [
+            0.9328414956857528,
+            0.9686974802637783
+          ]
+        }
+      },
+      "gsm8k": {
+        "prompts": 128,
+        "a6000_completion_speedup": 1.4418474052509578,
+        "l40s_completion_speedup": 1.4906886856923476,
+        "relative_completion_speedup": {
+          "estimate": 0.9672357609538671,
+          "paired_95pct": [
+            0.9269115581973155,
+            1.0080572358952
+          ]
+        },
+        "relative_token_rate_speedup": {
+          "estimate": 0.9713044102971724,
+          "paired_95pct": [
+            0.9527879504915905,
+            0.9894905541172606
+          ]
+        }
+      },
+      "humaneval": {
+        "prompts": 128,
+        "a6000_completion_speedup": 1.059284134111056,
+        "l40s_completion_speedup": 1.1979891071472044,
+        "relative_completion_speedup": {
+          "estimate": 0.8842185023147252,
+          "paired_95pct": [
+            0.8562339888670358,
+            0.9108749846984259
+          ]
+        },
+        "relative_token_rate_speedup": {
+          "estimate": 0.9001904704829512,
+          "paired_95pct": [
+            0.8624896325440092,
+            0.9340703452899799
+          ]
+        }
+      }
+    }
+  },
+  "interval_scope": "Prompt-level uncertainty conditional on these allocations, stratified by dataset."
+}

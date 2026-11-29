@@ -1,0 +1,104 @@
+{
+  "task": "gsm8k",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "installed": "0.4.14.dev0",
+  "evaluation": "official scoring of native timed completions",
+  "task_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "prompt_count": 128,
+  "primary": "strict-match",
+  "input_hashes": {
+    "bf16": "c5f250dc2cfac73e92fe75d9d1b713f80f300aa7a10c1b78ec24159bdfbf6d19",
+    "dflash": "b1b4a5d31ed71c15cc27e83a964b3c08cc277a21fd3b371f784f1d12d4d44e45",
+    "dflash-relaxed": "46e532084fb24a2c01df0b11179139c7debf0fe8b3d70ba0f90358bdd80407c0",
+    "hier-exact": "cd75096b0141173d7dee57c97d0eb9347d176b79e55e165daa7297a4b8f72783",
+    "hier-relaxed": "9d5c140cb0ccc60395ab747cb069f6c90227da79933a5672fb19468c318b6aed",
+    "replica-dflash": "76e3c7281a3a870ca197d169e063d875cdb32a97ce2bcea032ade4dc951954fa"
+  },
+  "summary": {
+    "bf16": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "dflash": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    },
+    "dflash-relaxed": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "hier-exact": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    },
+    "hier-relaxed": {
+      "strict-match": 0.90625,
+      "flexible-extract": 0.9140625
+    },
+    "replica-dflash": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    }
+  },
+  "paired": {
+    "dflash_vs_bf16": {
+      "one_sided_lower_95": -0.04086113879248118,
+      "lower_95_adjusted_four_thresholds": -0.053821433218983666,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.015625,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 1
+    },
+    "dflash-relaxed_vs_bf16": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "hier-exact_vs_bf16": {
+      "one_sided_lower_95": -0.04086113879248118,
+      "lower_95_adjusted_four_thresholds": -0.053821433218983666,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.015625,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 1
+    },
+    "hier-relaxed_vs_bf16": {
+      "one_sided_lower_95": -0.04957224590518325,
+      "lower_95_adjusted_four_thresholds": -0.06820904200495254,
+      "difference": 0.0234375,
+      "paired_95pct": [
+        -0.0234375,
+        0.0703125
+      ],
+      "wins": 6,
+      "losses": 3
+    },
+    "replica-dflash_vs_bf16": {
+      "one_sided_lower_95": -0.07141037031565861,
+      "lower_95_adjusted_four_thresholds": -0.09152649504495786,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.046875,
+        0.0625
+      ],
+      "wins": 6,
+      "losses": 5
+    }
+  },
+  "gpu": "NVIDIA L40S",
+  "model": "qwen3_8b",
+  "timed_suite": "controls",
+  "job": "30786824"
+}

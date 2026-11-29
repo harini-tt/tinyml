@@ -2,9 +2,16 @@
 
 The team asked whether the hierarchy transfers from L40S to RTX A6000, and how end-to-end speed changes when the middle model uses fewer bits. The two experiments share the pinned merged implementation at `575f88a`. [Experiment protocol](protocol.md)
 
+| Team task | Verified results | Remaining work |
+|---|---|---|
+| 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. The first-turn L40S 8B chat timing reference is available. | A6000 chat, buffer and batch sweeps, acceptance traces and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | An additional RTX A6000 packed-weight comparison is queued. |
+
 ## Starting evidence
 
 The merged Engaging study already measured Qwen3-8B on A6000. Across 128 GSM8K and 128 HumanEval prompts, the original q276 hierarchy completed the panel **1.125× faster in exact mode** and **1.335× faster in relaxed mode** than the corresponding direct DFlash baseline. Token-throughput ratios were 1.112× and 1.337×. These are historical controls, extracted again from the per-request outputs of allocation `30786825`. The 1.32× and 1.61× L40S result in the earlier report used separately tuned learned DFlash layers. That was a different experiment. [Historical A6000 measurements](measurements/a6000-8b-controls-reference.json)
+
+The original paired L40S allocation (`30786824`) used identical engine source, model weights and prompts. Exact hierarchy reached 1.15× direct DFlash on L40S versus 1.13× on RTX A6000. Relaxed hierarchy reached 1.41× versus 1.33×. Resampling the same questions across both cards puts the A6000-to-L40S ratio of speedups at 0.976 [0.949, 1.004] exact and 0.945 [0.914, 0.977] relaxed. The largest gap was on relaxed HumanEval, at 1.06× on A6000 versus 1.20× on L40S. These intervals measure variation across prompts within the two allocations. [Cross-hardware timing comparison](measurements/cross-gpu-8b-controls-reference.json)
 
 ## New experiments
 
@@ -28,11 +35,15 @@ Each entry compares all 128 questions with direct DFlash under the same outer ve
 
 All three middle formats produced identical token sequences on all 128 exact runs. INT4 needed 1,013 final checks and INT8 needed 797. INT4/INT8 completion speed was 0.98× [0.93, 1.02]. Under relaxed verification the check counts converged to 584 and 565. INT4 then completed the panel 1.24× faster than INT8 [1.20, 1.27], and generated 0.12% more tokens. This combination is consistent with the cheaper 4-bit model paying off once fewer of its proposals trigger costly final corrections. The speed and accuracy results apply to this prompt panel.
 
+Dividing total request time by final check count gives 134 ms per check for exact INT4 and 168 ms for exact INT8. INT4 saved 20% per check but required 27% more checks. At gap 1, INT4 used 163 ms per check against 208 ms for INT8 and required only 3.4% more checks. These averages include drafting, prefill, verification and the rest of the serving loop.
+
 All 768 instrumented responses reproduced their respective timed token sequences. Under exact verification, BF16 accepted 71.2% of proposed INT4 tokens, 74.6% of NVFP4 tokens and 92.6% of INT8 tokens. Mean accepted tokens per check were 28.6, 30.0 and 36.8. At gap 1 those acceptance fractions rose to 97.1%, 98.9% and 99.997%, with 50.8, 52.5 and 52.5 accepted tokens per check. These are surviving draft tokens and exclude replacement tokens. [Precision and acceptance figure](middle-precision-l40s.png)
 
 On the Mac, a separate Metal implementation of prefix counting replayed all 7,398 verifier decisions for the ten native traces and matched the accepted and committed lengths. Holding the original exact INT4 proposals fixed at K=48, gaps of 0, 0.25, 0.5 and 1 would accept 71.2%, 86.6%, 92.4% and 97.5% of the proposed tokens. INT8 on its own exact proposals gave 92.6%, 99.9%, 99.9% and 100.0%. This replay isolates the immediate effect of the threshold on a fixed buffer. Later generated histories can change in a live relaxed run. [Fixed-buffer replay](measurements/mps-trace-replay.json)
 
 The dense BF16 middle model made hierarchy slower than direct DFlash in both modes. On that same card, swapping the dense middle for NVFP4 made hierarchy 1.44× faster in exact mode and 1.79× faster in relaxed mode. Its repeated NVFP4-to-direct ratios were 1.18× and 1.49×. The dense run's client used legacy counter labels, so dense acceptance is reconstructed from verifier traces. The launcher and client now both identify the middle by its server role. [Dense control measurements](measurements/l40s-8b-dense.json)
+
+The highest sampled device allocation during exact requests was 21.0 GiB for direct DFlash, 28.0 GiB with the INT4 middle, 28.3 GiB with NVFP4, 31.2 GiB with INT8 and 37.5 GiB with dense BF16. These readings include the full serving stack and its reserved pools. The middle-model safetensors files themselves were 5.65 GiB for INT4, 5.96 GiB for NVFP4 and 8.89 GiB for INT8.
 
 The repository's numeric grader accepts `7.00` for a gold answer of `7`. The official strict GSM8K filter and exact-match scorer can distinguish those spellings. The direct exact run passed 118 by the repository metric and 114 under lm-eval. All table rows use the same lm-eval metric.
 
@@ -68,10 +79,14 @@ The smaller target changes the conclusion on the same 256 questions. Exact hiera
 
 Direct DFlash finished the 4B code workloads faster at every tested threshold. The gain on math was large enough to produce an overall win at gap 1. The strict GSM8K counts were 115 versus 113 for K=48 exact hierarchy versus exact direct, and 111 versus 113 for K=64 relaxed hierarchy versus relaxed direct. [GSM8K quality](measurements/a6000-4b-frontier.quality.json)
 
+The first token explains part of the 4B code slowdown. At gap 1, getting to that token accounted for 24.8% of hierarchy request time and 19.8% of direct request time. Subtracting the recorded first-token latency from each request raises the code speed ratio from 0.85× to 0.91×. For math the ratio rises from 1.20× to 1.26×. These ratios use full responses and include differences in answer length.
+
 On the original HumanEval tests, exact hierarchy passed 90/128 against direct’s 92/128. Relaxed hierarchy passed 90/128 against 91/128. The expanded HumanEval+ tests gave 78/127 against 80/127 in exact mode and 79/127 for both methods at gap 1. The relaxed tie includes two tasks gained and two lost, with a paired 95% interval of −3.15 to +3.15 percentage points. The same canonical-reference exclusion applies to both models. [Expanded code grades](measurements/a6000-4b-evalplus.json)
 
 ## Single-turn chat
 
 On the 40 MT-Bench first turns, exact Qwen3-8B hierarchy on L40S took longer than direct DFlash. At K=48 the completion speed ratio was **0.69×** [0.62, 0.77]. Hierarchy generated 4.7% more tokens and reached the output cap on one question. At K=64, increasing the gap from 0 to 0.25, 0.5 and 1 raised the matched speed ratio from **0.55× to 0.82×, 1.12× and 1.39×**. At gap 1 the token rate was 1.35× [1.28, 1.40], hierarchy generated 2.8% fewer tokens and neither method reached the cap. MT-Bench here measures inference speed. The prompts were run without an answer-quality judge. [Paired L40S chat results](measurements/l40s-8b-chat.json) · [Chat threshold figure](chat-thresholds.png)
+
+All 200 traced chat responses matched their corresponding timed token sequences. At fixed K=64, the four thresholds accepted 18.0, 26.8, 35.5 and 45.5 draft tokens per final check, or 32.8%, 49.9%, 65.1% and 82.7% of proposed tokens. The relaxed run needed 414 final checks on the panel, down from 1,070 in exact mode. For comparison, at gap 1 the same production NVFP4 middle accepted 98.9% of proposed tokens on GSM8K.
 
 The initial L40S Qwen3-4B chat and math/code runs both stopped during the direct DFlash gap-0.25 smoke test. At token 19 on HumanEval/126, independent BF16 replay measured a 0.75-nat gap, above the 0.50 bound including numerical tolerance. A 4B A6000 run passed that guard. The L40S comparison at this setting remains unqualified.

@@ -13,6 +13,7 @@
   "cuda": "13.0",
   "torch": "2.14.1+cu130",
   "sglang": "0.5.6.post3.dev15580+ga3f0bff5b",
+  "sglang_commit": "a3f0bff5babfe18d3862e134449cd8fd11fcb84a",
   "experiment_script_sha256": "be08b4f212a1d6cbfc07c944aeded2c82055e7e6966861768469a9c2b8802e2e",
   "engine_source_sha256": {
     "config.py": "ece40df5439c92879c3dd6dacb367f4d961aaf1a1f8da0dde8e2480c12626be5",
@@ -65,6 +66,7 @@
         "all": {
           "prompts": 256,
           "seconds": 214.3512583070551,
+          "sum_server_first_token_seconds": 16.353993486380205,
           "tokens": 38546,
           "tokens_per_s": 179.82632947637475,
           "mean_tokens": 150.5703125,
@@ -76,6 +78,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 168.3175795924617,
+          "sum_server_first_token_seconds": 7.786207951488905,
           "tokens": 30040,
           "tokens_per_s": 178.4721481424236,
           "mean_tokens": 234.6875,
@@ -87,6 +90,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 46.03367871459341,
+          "sum_server_first_token_seconds": 8.5677855348913,
           "tokens": 8506,
           "tokens_per_s": 184.77775918663357,
           "mean_tokens": 66.453125,
@@ -120,6 +124,7 @@
         "all": {
           "prompts": 256,
           "seconds": 155.8378552159993,
+          "sum_server_first_token_seconds": 16.160691863275133,
           "tokens": 39401,
           "tokens_per_s": 252.83330513878147,
           "mean_tokens": 153.91015625,
@@ -131,6 +136,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 111.46046399901388,
+          "sum_server_first_token_seconds": 7.232217695738655,
           "tokens": 30736,
           "tokens_per_s": 275.75697155066507,
           "mean_tokens": 240.125,
@@ -142,6 +148,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 44.377391216985416,
+          "sum_server_first_token_seconds": 8.928474167536478,
           "tokens": 8665,
           "tokens_per_s": 195.25708389733998,
           "mean_tokens": 67.6953125,
@@ -174,6 +181,7 @@
         "all": {
           "prompts": 256,
           "seconds": 208.6270526938024,
+          "sum_server_first_token_seconds": 16.35793952003587,
           "tokens": 38596,
           "tokens_per_s": 184.99997723999172,
           "mean_tokens": 150.765625,
@@ -185,6 +193,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 162.9386597070261,
+          "sum_server_first_token_seconds": 7.789168235321995,
           "tokens": 30089,
           "tokens_per_s": 184.6645851518719,
           "mean_tokens": 235.0703125,
@@ -196,6 +205,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 45.68839298677631,
+          "sum_server_first_token_seconds": 8.568771284713876,
           "tokens": 8507,
           "tokens_per_s": 186.19608709945652,
           "mean_tokens": 66.4609375,
@@ -229,6 +239,7 @@
         "all": {
           "prompts": 256,
           "seconds": 151.12785951193655,
+          "sum_server_first_token_seconds": 16.10393301770091,
           "tokens": 39551,
           "tokens_per_s": 261.70555268716777,
           "mean_tokens": 154.49609375,
@@ -240,6 +251,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 108.9743173813331,
+          "sum_server_first_token_seconds": 7.195260151231196,
           "tokens": 30870,
           "tokens_per_s": 283.2777551794779,
           "mean_tokens": 241.171875,
@@ -251,6 +263,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 42.153542130603455,
+          "sum_server_first_token_seconds": 8.908672866469715,
           "tokens": 8681,
           "tokens_per_s": 205.93761665636154,
           "mean_tokens": 67.8203125,
@@ -283,6 +296,7 @@
         "all": {
           "prompts": 256,
           "seconds": 199.97135060006985,
+          "sum_server_first_token_seconds": 16.408181266626343,
           "tokens": 39494,
           "tokens_per_s": 197.4982910376273,
           "mean_tokens": 154.2734375,
@@ -294,6 +308,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 155.5552653921768,
+          "sum_server_first_token_seconds": 7.830187218962237,
           "tokens": 31132,
           "tokens_per_s": 200.1346590326713,
           "mean_tokens": 243.21875,
@@ -305,6 +320,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 44.41608520789305,
+          "sum_server_first_token_seconds": 8.577994047664106,
           "tokens": 8362,
           "tokens_per_s": 188.26512874471013,
           "mean_tokens": 65.328125,
@@ -338,6 +354,7 @@
         "all": {
           "prompts": 256,
           "seconds": 202.23773171863286,
+          "sum_server_first_token_seconds": 16.333240665262565,
           "tokens": 38138,
           "tokens_per_s": 188.5800422893401,
           "mean_tokens": 148.9765625,
@@ -349,6 +366,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 152.2772040363634,
+          "sum_server_first_token_seconds": 7.334875938948244,
           "tokens": 29775,
           "tokens_per_s": 195.53156487486996,
           "mean_tokens": 232.6171875,
@@ -360,6 +378,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 49.96052768226946,
+          "sum_server_first_token_seconds": 8.998364726314321,
           "tokens": 8363,
           "tokens_per_s": 167.39214712033464,
           "mean_tokens": 65.3359375,
@@ -392,6 +411,7 @@
         "all": {
           "prompts": 256,
           "seconds": 201.04288290557452,
+          "sum_server_first_token_seconds": 16.357769104128238,
           "tokens": 38232,
           "tokens_per_s": 190.16838321979665,
           "mean_tokens": 149.34375,
@@ -403,6 +423,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 156.2727847325732,
+          "sum_server_first_token_seconds": 7.788883611327037,
           "tokens": 29815,
           "tokens_per_s": 190.7881788311501,
           "mean_tokens": 232.9296875,
@@ -414,6 +435,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 44.770098173001315,
+          "sum_server_first_token_seconds": 8.5688854928012,
           "tokens": 8417,
           "tokens_per_s": 188.004948469733,
           "mean_tokens": 65.7578125,
@@ -447,6 +469,7 @@
         "all": {
           "prompts": 256,
           "seconds": 166.7692679358879,
+          "sum_server_first_token_seconds": 16.169460862292908,
           "tokens": 39345,
           "tokens_per_s": 235.92476291930254,
           "mean_tokens": 153.69140625,
@@ -458,6 +481,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 120.62363018887118,
+          "sum_server_first_token_seconds": 7.23286373965675,
           "tokens": 30725,
           "tokens_per_s": 254.7179184699642,
           "mean_tokens": 240.0390625,
@@ -469,6 +493,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 46.145637747016735,
+          "sum_server_first_token_seconds": 8.936597122636158,
           "tokens": 8620,
           "tokens_per_s": 186.79988880546512,
           "mean_tokens": 67.34375,
@@ -502,6 +527,7 @@
         "all": {
           "prompts": 256,
           "seconds": 188.67463500186568,
+          "sum_server_first_token_seconds": 15.906268099730369,
           "tokens": 38095,
           "tokens_per_s": 201.90843352962258,
           "mean_tokens": 148.80859375,
@@ -513,6 +539,7 @@
         "gsm8k": {
           "prompts": 128,
           "seconds": 142.500227573968,
+          "sum_server_first_token_seconds": 7.076603784691542,
           "tokens": 29807,
           "tokens_per_s": 209.1715957753681,
           "mean_tokens": 232.8671875,
@@ -524,6 +551,7 @@
         "humaneval": {
           "prompts": 128,
           "seconds": 46.17440742789768,
+          "sum_server_first_token_seconds": 8.829664315038826,
           "tokens": 8288,
           "tokens_per_s": 179.4933700652659,
           "mean_tokens": 64.75,
