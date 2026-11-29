@@ -1,0 +1,57 @@
+{
+  "gpu": "NVIDIA L40S",
+  "model": "qwen3_4b",
+  "job": "30931981",
+  "cases": {
+    "stock": {
+      "failed_guard": "stock/HumanEval/126 exceeds BF16 replay tolerance: 0.9999999701976776 (position=19, emitted=481, argmax=12, limit=0.5)",
+      "full-prefill": {
+        "candidate": 481,
+        "best": 12,
+        "gap": 0.7499999701976776
+      },
+      "prefix-plus-one": {
+        "candidate": 481,
+        "best": 12,
+        "gap": 0.9999999701976776
+      },
+      "prefix-plus-16": {
+        "candidate": 481,
+        "best": 12,
+        "gap": 0.7499999701976776
+      }
+    },
+    "batch-invariant": {
+      "guard": {
+        "scored_tokens": 254,
+        "max_gap": 0.0
+      },
+      "full-prefill": {
+        "candidate": 481,
+        "best": 481,
+        "gap": 0.0
+      },
+      "prefix-plus-one": {
+        "candidate": 481,
+        "best": 481,
+        "gap": 0.0
+      },
+      "prefix-plus-16": {
+        "candidate": 481,
+        "best": 481,
+        "gap": 0.0
+      }
+    }
+  },
+  "native_comparison": {
+    "prompts": 6,
+    "identical_answers": 5,
+    "focused_prompt": "HumanEval/126",
+    "focused_answer_tokens": 47,
+    "focused_answer_identical": true,
+    "records_sha256": {
+      "stock": "a53555a542771d2f1e356a271340eaa9149e139ef32f5a04793424e2a2c06f28",
+      "batch-invariant": "2f94a4bc3176f442e5d5c8029728369ec8d903f4392f049dfcb81825fda4d628"
+    }
+  }
+}
