@@ -320,18 +320,10 @@ def quality_thresholds(records, out):
         title = (
             ("GSM8K" if math else "IFEval") + " · " + r["model"].split("_")[-1].upper()
         )
-        ax.set_title(title, loc="left")
         baseline = "BF16" if ref in {"target", "bf16"} else "exact DFlash"
-        ax.text(
-            0.04,
-            0.96,
-            f"{r['prompt_count']} prompts · vs {baseline}",
-            va="top",
-            transform=ax.transAxes,
-            fontsize=9,
-        )
+        ax.set_title(f"{title}\n{r['prompt_count']} prompts vs {baseline}", loc="left", fontsize=11)
     axes[0, 0].set_ylabel("Strict accuracy difference (percentage points)")
-    figure.suptitle("RTX A6000 · paired task-quality differences")
+    figure.suptitle("RTX A6000 · paired quality differences at a 64-token buffer")
     figure.tight_layout()
     save(figure, out / "a6000-quality.png")
 

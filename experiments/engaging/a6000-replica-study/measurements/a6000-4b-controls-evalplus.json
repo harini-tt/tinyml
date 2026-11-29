@@ -1,0 +1,329 @@
+{
+  "job": "30956991",
+  "sources": {
+    "evaluation": [
+      "HumanEvalPlus-OriginFmt.jsonl.gz",
+      "daa7661c8189924068069b0872a440b491edb60f8bdf431d5957adc88d18bae5",
+      "https://github.com/evalplus/humanevalplus_release/releases/tag/v0.1.10"
+    ],
+    "confirmation": [
+      "MbppPlus-OriginFmt.jsonl.gz",
+      "7a5aec547b134fa297ee6c45f829298aa3f58de02547b8d8a5c3d85d9cb10efc",
+      "https://github.com/evalplus/mbppplus_release/releases/tag/v0.2.0"
+    ]
+  },
+  "native_humaneval_sha256": "272720b90ac375502c8ed23cd791c2a93dfb22a911641a494da74a426c09f101",
+  "special_oracle_revision": "26d6d00bb1fd0fa37f39c99d5290da67891d1c5e",
+  "script_sha256": "25fa9af435d7a36d2211b26dbfe15422899087826b435ed5c7b14db47e323a5d",
+  "image_sha256": "7d91d7574cbf8322319a48e445609bfa4af0a65085855339eab684aa36544972",
+  "wheel_sha256": "fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249",
+  "reference_sha256": "1d554a3414df9fd5ad2dc078094b51e7b46a40a506737131a9ad8cc55d55ddda",
+  "unique_programs": 242,
+  "results": {
+    "a6000-4b-controls": {
+      "phase": "evaluation",
+      "input_sha256": {
+        "bf16": {
+          "timed": "1fe867a5f7e442073a3479baf2821fc9a62bedff0804659f3119e10580746f54",
+          "graded": "e5c7276aeb2474b215416a674feea1db1ab77a07bca4658bcf5781ec1efd1c3d"
+        },
+        "dflash": {
+          "timed": "a29e050064b5b82d9e39447c4cb8f842b529ab001177ce734d89a0404ee59be6",
+          "graded": "903ee6892de1d67746c25364a8f2a54bcf9cd2b8745070fb6de3bc851017f8ca"
+        },
+        "dflash-relaxed": {
+          "timed": "0c6a164b628951d87967f9b736f367507c28b4798ae2a904839dd6ba601dc3e4",
+          "graded": "6109100ba68fba2590bf26dae182d948b3ebeba59e48b48470f3ec9c654cf88f"
+        },
+        "replica-dflash": {
+          "timed": "c400a2b3073d58c5d50e44556424bf0747c82096672fa24368a2b40414df3ee0",
+          "graded": "41ca8e2042300dd1fdff3a7e80322027e6cfaf90c0fc95012ba9e7e0333d8419"
+        },
+        "hier-exact": {
+          "timed": "afa95caffe934bcb4525bcf77fc72cff523400fc487bad38ddc5dde05b43309e",
+          "graded": "2ecf76b07d647061cd305e1604f0ad564c5703ab87fc04b3c12b9f85ae34c907"
+        },
+        "hier-relaxed": {
+          "timed": "34de1c12db3592156de45a3f102c5f030390b4a11bda5b68f13fb38c235c6ef8",
+          "graded": "37c46f2eff1a6f7cc0a7e86ba12aaf90a4d4e288b90294b6b2461c554e772d12"
+        }
+      },
+      "per_method": {
+        "bf16": {
+          "covered": 127,
+          "original": 92,
+          "expanded": 80,
+          "joint": 80
+        },
+        "dflash": {
+          "covered": 127,
+          "original": 92,
+          "expanded": 80,
+          "joint": 80
+        },
+        "dflash-relaxed": {
+          "covered": 127,
+          "original": 91,
+          "expanded": 79,
+          "joint": 79
+        },
+        "replica-dflash": {
+          "covered": 127,
+          "original": 87,
+          "expanded": 75,
+          "joint": 75
+        },
+        "hier-exact": {
+          "covered": 127,
+          "original": 90,
+          "expanded": 78,
+          "joint": 78
+        },
+        "hier-relaxed": {
+          "covered": 127,
+          "original": 90,
+          "expanded": 79,
+          "joint": 79
+        }
+      },
+      "paired_joint": {
+        "hier-exact_vs_bf16": {
+          "pairs": 127,
+          "completion_time_speedup": {
+            "estimate": 3.255808487675206,
+            "paired_95pct": [
+              2.9488907193932388,
+              3.5634488714141765
+            ]
+          },
+          "token_rate_speedup": {
+            "estimate": 3.266956989550549,
+            "paired_95pct": [
+              2.968327742755456,
+              3.5788040713687153
+            ]
+          },
+          "output_length_ratio": {
+            "estimate": 1.0034241884673332,
+            "paired_95pct": [
+              0.9916264082352443,
+              1.0202282907202647
+            ]
+          },
+          "caps_reference_candidate": [
+            0,
+            0
+          ],
+          "identical_outputs": 117,
+          "accuracy_difference": {
+            "estimate": -0.015748031496062992,
+            "paired_95pct": [
+              -0.03937007874015748,
+              0.0
+            ]
+          },
+          "wins": 0,
+          "losses": 2,
+          "quality_lower_95": -0.05572908669409177,
+          "clears_one_point_budget": false
+        },
+        "hier-relaxed_vs_bf16": {
+          "pairs": 127,
+          "completion_time_speedup": {
+            "estimate": 3.4596383684829366,
+            "paired_95pct": [
+              3.140806869715501,
+              3.7733742748610757
+            ]
+          },
+          "token_rate_speedup": {
+            "estimate": 3.4416317587031324,
+            "paired_95pct": [
+              3.126699748966985,
+              3.767853017555094
+            ]
+          },
+          "output_length_ratio": {
+            "estimate": 0.9947952335296535,
+            "paired_95pct": [
+              0.9698623874486717,
+              1.0236277911901666
+            ]
+          },
+          "caps_reference_candidate": [
+            0,
+            0
+          ],
+          "identical_outputs": 98,
+          "accuracy_difference": {
+            "estimate": -0.007874015748031496,
+            "paired_95pct": [
+              -0.03937007874015748,
+              0.023622047244094488
+            ]
+          },
+          "wins": 2,
+          "losses": 3,
+          "quality_lower_95": -0.06556870659074229,
+          "clears_one_point_budget": false
+        },
+        "hier-exact_vs_dflash": {
+          "pairs": 127,
+          "completion_time_speedup": {
+            "estimate": 0.8399840204052722,
+            "paired_95pct": [
+              0.79752903281475,
+              0.8840525027888645
+            ]
+          },
+          "token_rate_speedup": {
+            "estimate": 0.8412471542705434,
+            "paired_95pct": [
+              0.7995092373491608,
+              0.8849869456561672
+            ]
+          },
+          "output_length_ratio": {
+            "estimate": 1.0015037593984963,
+            "paired_95pct": [
+              0.9944822746171639,
+              1.0079686830846373
+            ]
+          },
+          "caps_reference_candidate": [
+            0,
+            0
+          ],
+          "identical_outputs": 117,
+          "accuracy_difference": {
+            "estimate": -0.015748031496062992,
+            "paired_95pct": [
+              -0.03937007874015748,
+              0.0
+            ]
+          },
+          "wins": 0,
+          "losses": 2,
+          "quality_lower_95": -0.05572908669409177,
+          "clears_one_point_budget": false
+        },
+        "hier-relaxed_vs_dflash-relaxed": {
+          "pairs": 127,
+          "completion_time_speedup": {
+            "estimate": 0.8716258659861492,
+            "paired_95pct": [
+              0.8222292320165715,
+              0.9258467834032835
+            ]
+          },
+          "token_rate_speedup": {
+            "estimate": 0.8749991243479478,
+            "paired_95pct": [
+              0.8265909913725459,
+              0.9293762927406576
+            ]
+          },
+          "output_length_ratio": {
+            "estimate": 1.0038700760193504,
+            "paired_95pct": [
+              0.9772660362447971,
+              1.0331453234268888
+            ]
+          },
+          "caps_reference_candidate": [
+            0,
+            0
+          ],
+          "identical_outputs": 93,
+          "accuracy_difference": {
+            "estimate": 0.0,
+            "paired_95pct": [
+              -0.031496062992125984,
+              0.031496062992125984
+            ]
+          },
+          "wins": 2,
+          "losses": 2,
+          "quality_lower_95": -0.05381620457129793,
+          "clears_one_point_budget": false
+        }
+      },
+      "excluded": {},
+      "expanded_canonical_failed": [
+        "HumanEval/32"
+      ],
+      "paired_quality_tuned": {
+        "hier-exact_vs_dflash": {
+          "one_sided_lower_95": -0.05572908669409177,
+          "lower_95_adjusted_four_thresholds": -0.06891546834515769,
+          "difference": -0.015748031496062992,
+          "paired_95pct": [
+            -0.03937007874015748,
+            0.0
+          ],
+          "wins": 0,
+          "losses": 2
+        },
+        "hier-relaxed_vs_dflash-relaxed": {
+          "one_sided_lower_95": -0.05381620457129793,
+          "lower_95_adjusted_four_thresholds": -0.06799733044153042,
+          "difference": 0.0,
+          "paired_95pct": [
+            -0.031496062992125984,
+            0.031496062992125984
+          ],
+          "wins": 2,
+          "losses": 2
+        },
+        "hier-exact_vs_bf16": {
+          "one_sided_lower_95": -0.05572908669409177,
+          "lower_95_adjusted_four_thresholds": -0.06891546834515769,
+          "difference": -0.015748031496062992,
+          "paired_95pct": [
+            -0.03937007874015748,
+            0.0
+          ],
+          "wins": 0,
+          "losses": 2
+        },
+        "hier-relaxed_vs_bf16": {
+          "one_sided_lower_95": -0.06556870659074229,
+          "lower_95_adjusted_four_thresholds": -0.08067105936140712,
+          "difference": -0.007874015748031496,
+          "paired_95pct": [
+            -0.03937007874015748,
+            0.023622047244094488
+          ],
+          "wins": 2,
+          "losses": 3
+        },
+        "replica-dflash_vs_bf16": {
+          "one_sided_lower_95": -0.12713473780609869,
+          "lower_95_adjusted_four_thresholds": -0.14920244431720828,
+          "difference": -0.03937007874015748,
+          "paired_95pct": [
+            -0.10236220472440945,
+            0.015748031496062992
+          ],
+          "wins": 5,
+          "losses": 10
+        },
+        "hier-relaxed_vs_replica-dflash": {
+          "one_sided_lower_95": -0.051093830767817344,
+          "lower_95_adjusted_four_thresholds": -0.07216331471211343,
+          "difference": 0.031496062992125984,
+          "paired_95pct": [
+            -0.023622047244094488,
+            0.08661417322834646
+          ],
+          "wins": 8,
+          "losses": 4
+        }
+      }
+    }
+  },
+  "timing_job": "30923443",
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_4b",
+  "source_receipt_sha256": "c542aabc1b0649ea9da6a24537ce4d62cecac9e58d4ea37198825344280ed632"
+}

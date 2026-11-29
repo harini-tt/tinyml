@@ -1,0 +1,104 @@
+{
+  "task": "gsm8k",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "installed": "0.4.14.dev0",
+  "evaluation": "official scoring of native timed completions",
+  "task_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "prompt_count": 128,
+  "primary": "strict-match",
+  "input_hashes": {
+    "bf16": "1fe867a5f7e442073a3479baf2821fc9a62bedff0804659f3119e10580746f54",
+    "dflash": "a29e050064b5b82d9e39447c4cb8f842b529ab001177ce734d89a0404ee59be6",
+    "dflash-relaxed": "0c6a164b628951d87967f9b736f367507c28b4798ae2a904839dd6ba601dc3e4",
+    "hier-exact": "afa95caffe934bcb4525bcf77fc72cff523400fc487bad38ddc5dde05b43309e",
+    "hier-relaxed": "34de1c12db3592156de45a3f102c5f030390b4a11bda5b68f13fb38c235c6ef8",
+    "replica-dflash": "c400a2b3073d58c5d50e44556424bf0747c82096672fa24368a2b40414df3ee0"
+  },
+  "summary": {
+    "bf16": {
+      "strict-match": 0.8984375,
+      "flexible-extract": 0.8984375
+    },
+    "dflash": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8828125
+    },
+    "dflash-relaxed": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8828125
+    },
+    "hier-exact": {
+      "strict-match": 0.8984375,
+      "flexible-extract": 0.8984375
+    },
+    "hier-relaxed": {
+      "strict-match": 0.8671875,
+      "flexible-extract": 0.8671875
+    },
+    "replica-dflash": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8828125
+    }
+  },
+  "paired": {
+    "dflash_vs_bf16": {
+      "one_sided_lower_95": -0.055302590022448805,
+      "lower_95_adjusted_four_thresholds": -0.06839175220882074,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.0390625,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 2
+    },
+    "dflash-relaxed_vs_bf16": {
+      "one_sided_lower_95": -0.07618163231673111,
+      "lower_95_adjusted_four_thresholds": -0.09195940373099215,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.0546875,
+        0.0234375
+      ],
+      "wins": 2,
+      "losses": 4
+    },
+    "hier-exact_vs_bf16": {
+      "one_sided_lower_95": -0.053404696900709536,
+      "lower_95_adjusted_four_thresholds": -0.06748081222135013,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.03125,
+        0.03125
+      ],
+      "wins": 2,
+      "losses": 2
+    },
+    "hier-relaxed_vs_bf16": {
+      "one_sided_lower_95": -0.07807952543847038,
+      "lower_95_adjusted_four_thresholds": -0.09287034371846276,
+      "difference": -0.03125,
+      "paired_95pct": [
+        -0.0625,
+        -0.0078125
+      ],
+      "wins": 0,
+      "losses": 4
+    },
+    "replica-dflash_vs_bf16": {
+      "one_sided_lower_95": -0.06676852623079396,
+      "lower_95_adjusted_four_thresholds": -0.08092194093268096,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.046875,
+        0.015625
+      ],
+      "wins": 1,
+      "losses": 3
+    }
+  },
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_4b",
+  "timed_suite": "controls",
+  "job": "30923443"
+}

@@ -10,6 +10,8 @@ On RTX A6000, math benefited most from the extra verifier. For Qwen3-8B, relaxed
 | HumanEval code, 128 | 1.00× | 1.05× | 0.76× | 0.85× |
 | MT-Bench first-turn chat, 40 | 0.65× | 1.22× | 0.52× | 0.98× |
 
+Against plain BF16, relaxed 4B hierarchy passed 111 versus 115 strict math questions and 79 versus 80 expanded code tasks. In the 4B unchecked run, allowing the quantized replica to make the final decision brought the highest speed and 75 expanded code passes.
+
 For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact decoding at similar speeds. Under the relaxed policy, INT4 finished 1.24× faster than INT8 [1.20, 1.27]. Both scored 114/128, with three tasks gained and three lost by INT4.
 
 | Team task | Verified results | Remaining work |
@@ -139,6 +141,14 @@ The smaller target changes the conclusion on the same 256 questions. Exact hiera
 Direct DFlash finished the 4B code workloads faster at every tested threshold. The gain on math was large enough to produce an overall win at gap 1. The strict GSM8K counts were 115 versus 113 for K=48 exact hierarchy versus exact direct, and 111 versus 113 for K=64 relaxed hierarchy versus relaxed direct. [GSM8K quality](measurements/a6000-4b-frontier.quality.json)
 
 At gap 1, 4B hierarchy saved an average of 103 ms per GSM8K request and added 37 ms per HumanEval request. Reweighting those two observed means puts the break-even point at about 26% math requests. The benchmark mix was 50% math. A production estimate would need the request lengths and task mix of that workload.
+
+A second A6000 allocation repeated the same prompts with the same weights and engine source and added a plain BF16 control. Exact hierarchy ran at 0.935× [0.899, 0.973] matched direct DFlash and relaxed hierarchy at 1.109× [1.070, 1.147]. The first allocation gave 0.869× and 1.084×. Both show a reversal between exact and relaxed on the combined workload. In the second allocation, exact direct DFlash was 3.90× faster than plain BF16, relaxed hierarchy was 4.58× faster, and unchecked NVFP4 DFlash was 6.51× faster. In the unchecked configuration, the quantized replica makes the final token decision. [Six-method comparison](measurements/a6000-4b-controls.json)
+
+Plain BF16 passed 115/128 strict GSM8K questions. The K=64, gap-1 hierarchy passed 111, losing four questions that BF16 got right and gaining none. That is a difference of −3.13 percentage points, with a paired bootstrap interval of −6.25 to −0.78 points. With only four discordant outcomes, the two-sided exact sign-test p-value is 0.125. The data do not establish a one-point quality guarantee. Exact hierarchy and plain BF16 each passed 115, with two questions gained and two lost. [Paired strict grades against plain BF16](measurements/a6000-4b-controls.quality.json)
+
+On the 127 eligible HumanEval+ tasks, 4B plain BF16 passed 80, unchecked NVFP4 DFlash passed 75, exact hierarchy passed 78 and relaxed hierarchy passed 79. Relative to plain BF16, the unchecked run gained five and lost ten. The relaxed hierarchy gained two and lost three. The original HumanEval tests gave 92, 87, 90 and 90 passes respectively out of 128. [Fresh 4B expanded code grades](measurements/a6000-4b-controls-evalplus.json)
+
+For the historical A6000 8B control, unchecked NVFP4 DFlash achieved 7.81× plain BF16 completion speed, compared with 6.04× for relaxed hierarchy. Strict math gave 112/128 unchecked and 113/128 for both plain BF16 and relaxed hierarchy. Expanded code gave 84/127 unchecked, 82/127 for plain BF16, and 81/127 for relaxed hierarchy. All six raw timing and grading files matched the archived HumanEval+ receipt by hash. The two model sizes show different quality trade-offs on these workloads. [8B control timings](measurements/a6000-8b-controls-reference.json) · [8B expanded code grades](measurements/a6000-8b-controls-reference.evalplus.json)
 
 The first token explains part of the 4B code slowdown. At gap 1, getting to that token accounted for 24.8% of hierarchy request time and 19.8% of direct request time. Subtracting the recorded first-token latency from each request raises the code speed ratio from 0.85× to 0.91×. For math the ratio rises from 1.20× to 1.26×. These ratios use full responses and include differences in answer length.
 

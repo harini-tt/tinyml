@@ -203,7 +203,7 @@ def policy(first):
     )
 
 
-def analyze(folder, manifests, trace_run=None):
+def analyze(folder, manifests, trace_run=None, *, completed_ifeval_only=False):
     primary = folder / "gpu-smoke-passed.json"
     identity = load(primary if primary.is_file() else folder.parent / primary.name)[
         "identity"
@@ -252,7 +252,20 @@ def analyze(folder, manifests, trace_run=None):
         if any((timing / label).exists() for label in rejected):
             raise ValueError("A rejected arm was timed")
         names = [name for name in names if name not in rejected]
-    if not (folder / "paired.json").is_file():
+    omitted = []
+    if completed_ifeval_only:
+        if suite != "ifeval" or set(load(folder / "arm-smoke.json")) != set(names):
+            raise ValueError("Partial timing analysis requires a fully smoke-tested IFEval design")
+        for name in names:
+            receipt = timing / name / "method/summary.json"
+            if not receipt.is_file():
+                omitted.append(name)
+            elif load(receipt) != {"ok": 541, "error": 0, "unsupported": 0}:
+                raise ValueError(f"Incomplete IFEval closure for {name}")
+        names = [name for name in names if name not in omitted]
+        if not {"target", "direct-0"}.issubset(names):
+            raise ValueError("Both 541-prompt timing baselines must be complete")
+    elif not (folder / "paired.json").is_file():
         raise ValueError("Timing panel is incomplete")
     manifest = manifests / {
         "chat": "team-chat40.jsonl",
@@ -423,6 +436,8 @@ def analyze(folder, manifests, trace_run=None):
         ordered_ids_sha256=hashlib.sha256("\n".join(ids).encode()).hexdigest(),
         arms=measures,
         paired=pairs,
+        **({"timing_scope": "Complete 541-prompt arms from this allocation only",
+            "omitted_timing_arms": omitted} if completed_ifeval_only else {}),
         **({"precision_threshold_interaction": interactions} if interactions else {}),
     )
 
@@ -432,8 +447,10 @@ if __name__ == "__main__":
     cli.add_argument("allocation", type=Path)
     cli.add_argument("out", type=Path)
     cli.add_argument("--trace-run", type=Path)
+    cli.add_argument("--completed-ifeval-only", action="store_true")
     cli.add_argument("--manifests", type=Path, default=ROOT / "data/manifests")
     args = cli.parse_args()
-    result = analyze(args.allocation, args.manifests, args.trace_run)
+    result = analyze(args.allocation, args.manifests, args.trace_run,
+                     completed_ifeval_only=args.completed_ifeval_only)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n")
