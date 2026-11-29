@@ -100,6 +100,28 @@
       "wins": 1,
       "losses": 1
     },
+    "int4-0_vs_int8-0": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
+    "int4-0_vs_nvfp4-0": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
     "int4-1_vs_target": {
       "one_sided_lower_95": -0.05838736650819451,
       "lower_95_adjusted_four_thresholds": -0.07531862405327511,
@@ -120,6 +142,28 @@
         0.046875
       ],
       "wins": 4,
+      "losses": 3
+    },
+    "int4-1_vs_int8-1": {
+      "one_sided_lower_95": -0.06210659850973185,
+      "lower_95_adjusted_four_thresholds": -0.07808901965489184,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.0390625,
+        0.0390625
+      ],
+      "wins": 3,
+      "losses": 3
+    },
+    "int4-1_vs_nvfp4-1": {
+      "one_sided_lower_95": -0.06676852623079396,
+      "lower_95_adjusted_four_thresholds": -0.08092194093268096,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.046875,
+        0.015625
+      ],
+      "wins": 1,
       "losses": 3
     },
     "int8-0_vs_target": {
@@ -188,6 +232,17 @@
       "wins": 1,
       "losses": 1
     },
+    "nvfp4-0_vs_int8-0": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
     "nvfp4-1_vs_target": {
       "one_sided_lower_95": -0.04957224590518325,
       "lower_95_adjusted_four_thresholds": -0.06820904200495254,
@@ -208,6 +263,17 @@
         0.0625
       ],
       "wins": 5,
+      "losses": 2
+    },
+    "nvfp4-1_vs_int8-1": {
+      "one_sided_lower_95": -0.046723654485187616,
+      "lower_95_adjusted_four_thresholds": -0.06273945517731302,
+      "difference": 0.015625,
+      "paired_95pct": [
+        -0.0234375,
+        0.0546875
+      ],
+      "wins": 4,
       "losses": 2
     }
   },

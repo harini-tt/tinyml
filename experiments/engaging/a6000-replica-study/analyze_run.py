@@ -82,7 +82,7 @@ def arm_stats(rows):
         if any(not 0 <= r["ttft_s"] <= r["latency_s"] for r in rows):
             raise ValueError("First-token latency is outside the timed request")
         first_token_seconds = sum(r["ttft_s"] for r in rows)
-    return dict(
+    result = dict(
         prompts=len(rows),
         seconds=seconds,
         sum_server_first_token_seconds=first_token_seconds,
@@ -105,6 +105,29 @@ def arm_stats(rows):
         ),
         outer_checks=sum(outer) if all(v is not None for v in outer) else None,
     )
+    if rows[0]["trial"]["experiment"]["mode"] == "direct":
+        counts = [r["counters"] for r in rows]
+        # SGLang reports nominal draft slots. A prefill-only request can fall back
+        # to one reported call locally, so use only rows with actual draft slots.
+        speculative = [c for c in counts if c.get("bf16_verification_proposed", 0) > 0]
+        block = rows[0]["trial"]["schedule"]["block_size"]
+        if speculative and all(
+            c["bf16_verification_proposed"]
+            == (block - 1) * c["bf16_verification_calls"]
+            for c in speculative
+        ):
+            calls = sum(c["bf16_verification_calls"] for c in speculative)
+            accepted = sum(c["bf16_verification_accepted"] for c in speculative)
+            result["direct_scheduler"] = dict(
+                calls=calls,
+                accepted=accepted,
+                nominal_proposals=sum(
+                    c["bf16_verification_proposed"] for c in speculative
+                ),
+                accepted_per_check=accepted / calls,
+                requests_with_draft_slots=len(speculative),
+            )
+    return result
 
 
 def trace_summary(folder, width, timed, record_file):
@@ -136,7 +159,11 @@ def trace_summary(folder, width, timed, record_file):
             [[p["accepted"], p["proposed"], p["outer_checks"]] for p in pp]
         )
         rng = np.random.default_rng(2101)
-        resampled = rng.integers(0, len(pp), size=(4000, len(pp)))
+        strata = np.array([p["dataset"] for p in pp])
+        groups = [np.flatnonzero(strata == d) for d in sorted(set(strata))]
+        resampled = np.concatenate(
+            [rng.choice(g, size=(4000, len(g))) for g in groups], axis=1
+        )
         totals = weights[resampled].sum(axis=1)
         if np.any(totals[:, 1:] == 0):
             raise ValueError("Empty acceptance denominator")
@@ -209,6 +236,11 @@ def analyze(folder, manifests, trace_run=None):
     rejected = qualification.get("rejected", {})
     if qualification:
         passed = set(qualification["passed"])
+        smoke_name = "threshold-smoke.json" if suite == "frontier" else "arm-smoke.json"
+        if passed != set(load(folder / smoke_name)):
+            raise ValueError(
+                "Qualified arms differ from the independent BF16 replay receipt"
+            )
         unchecked = {
             a["name"] for a in design.get("arms", []) if a["method"] == "replica-dflash"
         }

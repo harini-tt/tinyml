@@ -162,7 +162,11 @@ def score(task, manifest, files):
             elif k == "hier-exact48":
                 references.append("direct-0")
             elif k.startswith(("int4-", "int8-", "nvfp4-", "bf16-")):
-                references.append("direct-" + k.rsplit("-", 1)[1])
+                precision, policy = k.split("-", 1)
+                gap = policy.split("-", 1)[0].removeprefix("d")
+                references.extend(("direct-" + gap, "int8-" + policy))
+                if precision in {"int4", "bf16"}:
+                    references.append("nvfp4-" + policy)
             for other in dict.fromkeys(references):
                 if other in primary_grades and other != k:
                     pair[k + "_vs_" + other] = difference(primary_grades[other], vals)

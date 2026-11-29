@@ -124,7 +124,14 @@
           "cap_hits": 0,
           "passed": 213,
           "max_sampled_device_bytes": 22362193920,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6485,
+            "accepted": 32033,
+            "nominal_proposals": 97275,
+            "accepted_per_check": 4.939552814186585,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -136,7 +143,14 @@
           "cap_hits": 0,
           "passed": 117,
           "max_sampled_device_bytes": 22313959424,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5265,
+            "accepted": 24805,
+            "nominal_proposals": 78975,
+            "accepted_per_check": 4.711301044634378,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -148,7 +162,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22362193920,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1220,
+            "accepted": 7228,
+            "nominal_proposals": 18300,
+            "accepted_per_check": 5.924590163934426,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "482cda567590c00a6678d3c2d317e2852d43c97186c043fcb730308ef106cb4c"
@@ -181,7 +202,14 @@
           "cap_hits": 0,
           "passed": 214,
           "max_sampled_device_bytes": 22362193920,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6009,
+            "accepted": 33456,
+            "nominal_proposals": 90135,
+            "accepted_per_check": 5.567648527209186,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -193,7 +221,14 @@
           "cap_hits": 0,
           "passed": 118,
           "max_sampled_device_bytes": 22316056576,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4842,
+            "accepted": 26314,
+            "nominal_proposals": 72630,
+            "accepted_per_check": 5.434531185460553,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -205,7 +240,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22362193920,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1167,
+            "accepted": 7142,
+            "nominal_proposals": 17505,
+            "accepted_per_check": 6.119965724078835,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "90deb396151d453b6963fef0eadcd0b1aa91029cdd7fb6932fd0a9fdc91c19f2"

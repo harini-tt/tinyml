@@ -73,7 +73,14 @@
           "cap_hits": 0,
           "passed": 213,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6485,
+            "accepted": 32033,
+            "nominal_proposals": 97275,
+            "accepted_per_check": 4.939552814186585,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -85,7 +92,14 @@
           "cap_hits": 0,
           "passed": 117,
           "max_sampled_device_bytes": 22313893888,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5265,
+            "accepted": 24805,
+            "nominal_proposals": 78975,
+            "accepted_per_check": 4.711301044634378,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -97,7 +111,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1220,
+            "accepted": 7228,
+            "nominal_proposals": 18300,
+            "accepted_per_check": 5.924590163934426,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "360641d086f3d292cf2c78c664544a808eab248e823db0b2258e43df31f3b083"
@@ -158,6 +179,87 @@
           "outer_checks": 269
         }
       },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 256,
+            "visible_tokens": 39401,
+            "inner_rounds": 7312,
+            "outer_checks": 868,
+            "proposed": 43516,
+            "accepted": 39017,
+            "committed": 39145,
+            "rejections": 128,
+            "runner_up_corrections": 112,
+            "bf16_acceptance": 0.8966127401415571,
+            "candidates_per_inner_round": 5.9513129102844635,
+            "committed_per_check": 45.0979262672811,
+            "runner_up_share_of_rejections": 0.875,
+            "accepted_per_check": 44.95046082949309,
+            "accepted_per_check_95": [
+              43.4885890669475,
+              46.29378868625464
+            ],
+            "bf16_acceptance_95": [
+              0.8716727887277455,
+              0.9198531784125311
+            ],
+            "identical_to_timed": 256
+          },
+          "gsm8k": {
+            "prompts": 128,
+            "visible_tokens": 30736,
+            "inner_rounds": 5566,
+            "outer_checks": 599,
+            "proposed": 31724,
+            "accepted": 30570,
+            "committed": 30608,
+            "rejections": 38,
+            "runner_up_corrections": 33,
+            "bf16_acceptance": 0.9636237548858908,
+            "candidates_per_inner_round": 5.699604743083004,
+            "committed_per_check": 51.09849749582638,
+            "runner_up_share_of_rejections": 0.868421052631579,
+            "accepted_per_check": 51.03505843071786,
+            "accepted_per_check_95": [
+              49.91974840823694,
+              52.03364756588441
+            ],
+            "bf16_acceptance_95": [
+              0.9498522239151701,
+              0.9764212916838444
+            ],
+            "identical_to_timed": 128
+          },
+          "humaneval": {
+            "prompts": 128,
+            "visible_tokens": 8665,
+            "inner_rounds": 1746,
+            "outer_checks": 269,
+            "proposed": 11792,
+            "accepted": 8447,
+            "committed": 8537,
+            "rejections": 90,
+            "runner_up_corrections": 79,
+            "bf16_acceptance": 0.7163331071913162,
+            "candidates_per_inner_round": 6.753722794959908,
+            "committed_per_check": 31.736059479553905,
+            "runner_up_share_of_rejections": 0.8777777777777778,
+            "accepted_per_check": 31.401486988847584,
+            "accepted_per_check_95": [
+              28.682434802501145,
+              34.33344017094017
+            ],
+            "bf16_acceptance_95": [
+              0.6584252503255724,
+              0.7779006947598015
+            ],
+            "identical_to_timed": 128
+          }
+        },
+        "trace_sha256": "6dcac48f6f4af949529899051e1c3cca358386d5dd8fdd8a5a3045b46f1cb67b",
+        "traced_records_sha256": "91f74f524fa8789b883ce8cc3ea3aed0f9fa4199e40790c5cf1a93c3ae3160ee"
+      },
       "graded_sha256": "24f089aeb9fecb35ecfef99711ad53fc89c753041408a33529069417eccf13cd"
     },
     "direct-d025": {
@@ -188,7 +290,14 @@
           "cap_hits": 0,
           "passed": 213,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6289,
+            "accepted": 32278,
+            "nominal_proposals": 94335,
+            "accepted_per_check": 5.132453490221021,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -200,7 +309,14 @@
           "cap_hits": 0,
           "passed": 117,
           "max_sampled_device_bytes": 22315991040,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5082,
+            "accepted": 25038,
+            "nominal_proposals": 76230,
+            "accepted_per_check": 4.926800472255017,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -212,7 +328,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1207,
+            "accepted": 7240,
+            "nominal_proposals": 18105,
+            "accepted_per_check": 5.998342999171499,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "e9573db580b48fbeb83587b052202ba1d346fae8ead121e54d365a17dcf00471"
@@ -273,6 +396,87 @@
           "outer_checks": 257
         }
       },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 256,
+            "visible_tokens": 39551,
+            "inner_rounds": 7065,
+            "outer_checks": 841,
+            "proposed": 42031,
+            "accepted": 39214,
+            "committed": 39295,
+            "rejections": 81,
+            "runner_up_corrections": 69,
+            "bf16_acceptance": 0.9329780400180819,
+            "candidates_per_inner_round": 5.949186128803963,
+            "committed_per_check": 46.724137931034484,
+            "runner_up_share_of_rejections": 0.8518518518518519,
+            "accepted_per_check": 46.62782401902497,
+            "accepted_per_check_95": [
+              45.22298176193081,
+              47.93651854367613
+            ],
+            "bf16_acceptance_95": [
+              0.9114157709617492,
+              0.9524678200600964
+            ],
+            "identical_to_timed": 256
+          },
+          "gsm8k": {
+            "prompts": 128,
+            "visible_tokens": 30870,
+            "inner_rounds": 5438,
+            "outer_checks": 584,
+            "proposed": 31021,
+            "accepted": 30731,
+            "committed": 30742,
+            "rejections": 11,
+            "runner_up_corrections": 7,
+            "bf16_acceptance": 0.9906514941491248,
+            "candidates_per_inner_round": 5.704486943729313,
+            "committed_per_check": 52.64041095890411,
+            "runner_up_share_of_rejections": 0.6363636363636364,
+            "accepted_per_check": 52.62157534246575,
+            "accepted_per_check_95": [
+              51.67055440375867,
+              53.50873341597427
+            ],
+            "bf16_acceptance_95": [
+              0.9817974950859385,
+              0.9973166366130607
+            ],
+            "identical_to_timed": 128
+          },
+          "humaneval": {
+            "prompts": 128,
+            "visible_tokens": 8681,
+            "inner_rounds": 1627,
+            "outer_checks": 257,
+            "proposed": 11010,
+            "accepted": 8483,
+            "committed": 8553,
+            "rejections": 70,
+            "runner_up_corrections": 62,
+            "bf16_acceptance": 0.7704813805631244,
+            "candidates_per_inner_round": 6.767055931161647,
+            "committed_per_check": 33.280155642023345,
+            "runner_up_share_of_rejections": 0.8857142857142857,
+            "accepted_per_check": 33.007782101167315,
+            "accepted_per_check_95": [
+              30.323639939185618,
+              35.91317934782609
+            ],
+            "bf16_acceptance_95": [
+              0.7128798024670442,
+              0.8304928555326958
+            ],
+            "identical_to_timed": 128
+          }
+        },
+        "trace_sha256": "59ee451ae2d940f075bd4d6079a13f98fac685c26d73d6885ec643b6f6c1e312",
+        "traced_records_sha256": "b3a15b8e7ae138908a39cbcbcf42036100150a021405af12fc606ea2fb3c0b22"
+      },
       "graded_sha256": "9cf2aacd52a2a29a5f677266091bfcda7f172ace8d2d36a52b1282a67c569c70"
     },
     "direct-d1": {
@@ -303,7 +507,14 @@
           "cap_hits": 0,
           "passed": 214,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6009,
+            "accepted": 33456,
+            "nominal_proposals": 90135,
+            "accepted_per_check": 5.567648527209186,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -315,7 +526,14 @@
           "cap_hits": 0,
           "passed": 118,
           "max_sampled_device_bytes": 22315991040,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4842,
+            "accepted": 26314,
+            "nominal_proposals": 72630,
+            "accepted_per_check": 5.434531185460553,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -327,7 +545,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1167,
+            "accepted": 7142,
+            "nominal_proposals": 17505,
+            "accepted_per_check": 6.119965724078835,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "b2f500c88b67e195e08f66ab8bb53eee369176795c155670b07342a831e40377"
@@ -388,6 +613,87 @@
           "outer_checks": 302
         }
       },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 256,
+            "visible_tokens": 38138,
+            "inner_rounds": 9813,
+            "outer_checks": 1107,
+            "proposed": 56061,
+            "accepted": 37373,
+            "committed": 37882,
+            "rejections": 509,
+            "runner_up_corrections": 473,
+            "bf16_acceptance": 0.6666488289541749,
+            "candidates_per_inner_round": 5.71293182512993,
+            "committed_per_check": 34.220415537488705,
+            "runner_up_share_of_rejections": 0.9292730844793713,
+            "accepted_per_check": 33.76061427280939,
+            "accepted_per_check_95": [
+              32.5695499596014,
+              34.98120270406619
+            ],
+            "bf16_acceptance_95": [
+              0.6432580960031715,
+              0.6908742943020127
+            ],
+            "identical_to_timed": 256
+          },
+          "gsm8k": {
+            "prompts": 128,
+            "visible_tokens": 29775,
+            "inner_rounds": 7782,
+            "outer_checks": 805,
+            "proposed": 42740,
+            "accepted": 29267,
+            "committed": 29647,
+            "rejections": 380,
+            "runner_up_corrections": 360,
+            "bf16_acceptance": 0.6847683668694431,
+            "candidates_per_inner_round": 5.492161398098175,
+            "committed_per_check": 36.82857142857143,
+            "runner_up_share_of_rejections": 0.9473684210526315,
+            "accepted_per_check": 36.356521739130436,
+            "accepted_per_check_95": [
+              35.03055692478027,
+              37.705737212598805
+            ],
+            "bf16_acceptance_95": [
+              0.6587071083403517,
+              0.7119533723910332
+            ],
+            "identical_to_timed": 128
+          },
+          "humaneval": {
+            "prompts": 128,
+            "visible_tokens": 8363,
+            "inner_rounds": 2031,
+            "outer_checks": 302,
+            "proposed": 13321,
+            "accepted": 8106,
+            "committed": 8235,
+            "rejections": 129,
+            "runner_up_corrections": 113,
+            "bf16_acceptance": 0.6085128744088282,
+            "candidates_per_inner_round": 6.558838010832102,
+            "committed_per_check": 27.2682119205298,
+            "runner_up_share_of_rejections": 0.875968992248062,
+            "accepted_per_check": 26.841059602649008,
+            "accepted_per_check_95": [
+              24.485982280431433,
+              29.366310125192182
+            ],
+            "bf16_acceptance_95": [
+              0.5562099887660776,
+              0.6640806418687829
+            ],
+            "identical_to_timed": 128
+          }
+        },
+        "trace_sha256": "78a53aa267cd454d5978031275fc39f9e58f72c5958b025f444d7f6b2f79c81e",
+        "traced_records_sha256": "93592b195bf23c750b483e96c2401f245cbbd5660083ae15c99b8fba0bf79031"
+      },
       "graded_sha256": "ca207b851b0287938ab99db31da8a7dbfaa032a1fa8144bb9b817b91a831764d"
     },
     "direct-d05": {
@@ -418,7 +724,14 @@
           "cap_hits": 0,
           "passed": 213,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6045,
+            "accepted": 32142,
+            "nominal_proposals": 90675,
+            "accepted_per_check": 5.31712158808933,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -430,7 +743,14 @@
           "cap_hits": 0,
           "passed": 118,
           "max_sampled_device_bytes": 22315991040,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4867,
+            "accepted": 24963,
+            "nominal_proposals": 73005,
+            "accepted_per_check": 5.129032258064516,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -442,7 +762,14 @@
           "cap_hits": 0,
           "passed": 95,
           "max_sampled_device_bytes": 22362128384,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1178,
+            "accepted": 7179,
+            "nominal_proposals": 17670,
+            "accepted_per_check": 6.094227504244482,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "bcc9945e4bef671d8210b852a31969e182f6c0fcf2058bbb78ff312a78e8a450"
@@ -503,6 +830,87 @@
           "outer_checks": 279
         }
       },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 256,
+            "visible_tokens": 39345,
+            "inner_rounds": 7913,
+            "outer_checks": 920,
+            "proposed": 46508,
+            "accepted": 38880,
+            "committed": 39089,
+            "rejections": 209,
+            "runner_up_corrections": 189,
+            "bf16_acceptance": 0.835985206846134,
+            "candidates_per_inner_round": 5.877416908884115,
+            "committed_per_check": 42.48804347826087,
+            "runner_up_share_of_rejections": 0.9043062200956937,
+            "accepted_per_check": 42.26086956521739,
+            "accepted_per_check_95": [
+              40.88804396208711,
+              43.59673007701323
+            ],
+            "bf16_acceptance_95": [
+              0.8102050347411192,
+              0.8616268713613419
+            ],
+            "identical_to_timed": 256
+          },
+          "gsm8k": {
+            "prompts": 128,
+            "visible_tokens": 30725,
+            "inner_rounds": 6074,
+            "outer_checks": 641,
+            "proposed": 34086,
+            "accepted": 30489,
+            "committed": 30597,
+            "rejections": 108,
+            "runner_up_corrections": 101,
+            "bf16_acceptance": 0.894472804083788,
+            "candidates_per_inner_round": 5.61178794863352,
+            "committed_per_check": 47.73322932917317,
+            "runner_up_share_of_rejections": 0.9351851851851852,
+            "accepted_per_check": 47.56474258970359,
+            "accepted_per_check_95": [
+              46.400239430749075,
+              48.74882246376812
+            ],
+            "bf16_acceptance_95": [
+              0.8728872881640073,
+              0.9162103519028001
+            ],
+            "identical_to_timed": 128
+          },
+          "humaneval": {
+            "prompts": 128,
+            "visible_tokens": 8620,
+            "inner_rounds": 1839,
+            "outer_checks": 279,
+            "proposed": 12422,
+            "accepted": 8391,
+            "committed": 8492,
+            "rejections": 101,
+            "runner_up_corrections": 88,
+            "bf16_acceptance": 0.6754950893575914,
+            "candidates_per_inner_round": 6.754758020663404,
+            "committed_per_check": 30.43727598566308,
+            "runner_up_share_of_rejections": 0.8712871287128713,
+            "accepted_per_check": 30.0752688172043,
+            "accepted_per_check_95": [
+              27.434542236390637,
+              32.90898957893255
+            ],
+            "bf16_acceptance_95": [
+              0.6198669162487741,
+              0.738091322561813
+            ],
+            "identical_to_timed": 128
+          }
+        },
+        "trace_sha256": "286d26b8457e67068d07b7edd2a2b3b48a75aceb39d3ebc11705c914637154c3",
+        "traced_records_sha256": "c562ad8d5c6b109c2224654f6e7a73b2165646b5fac05edfc016d6c3fb253f7f"
+      },
       "graded_sha256": "b78d0cb9c7491e3071c7ec5462181587c9ce41e5816e6547d15f456f0b27996d"
     },
     "hier-d0-k48": {
@@ -560,6 +968,87 @@
           "max_sampled_device_bytes": 30188699648,
           "outer_checks": 338
         }
+      },
+      "trace": {
+        "metrics": {
+          "all": {
+            "prompts": 256,
+            "visible_tokens": 38095,
+            "inner_rounds": 8682,
+            "outer_checks": 1292,
+            "proposed": 49499,
+            "accepted": 37356,
+            "committed": 37839,
+            "rejections": 483,
+            "runner_up_corrections": 455,
+            "bf16_acceptance": 0.7546819127659145,
+            "candidates_per_inner_round": 5.701336097673347,
+            "committed_per_check": 29.287151702786378,
+            "runner_up_share_of_rejections": 0.9420289855072463,
+            "accepted_per_check": 28.91331269349845,
+            "accepted_per_check_95": [
+              28.007423677801363,
+              29.809184574066034
+            ],
+            "bf16_acceptance_95": [
+              0.732942526765871,
+              0.7764445554214229
+            ],
+            "identical_to_timed": 256
+          },
+          "gsm8k": {
+            "prompts": 128,
+            "visible_tokens": 29807,
+            "inner_rounds": 6935,
+            "outer_checks": 954,
+            "proposed": 38026,
+            "accepted": 29315,
+            "committed": 29679,
+            "rejections": 364,
+            "runner_up_corrections": 348,
+            "bf16_acceptance": 0.7709198969126387,
+            "candidates_per_inner_round": 5.483201153568854,
+            "committed_per_check": 31.11006289308176,
+            "runner_up_share_of_rejections": 0.9560439560439561,
+            "accepted_per_check": 30.728511530398322,
+            "accepted_per_check_95": [
+              29.70705846179469,
+              31.7447697431474
+            ],
+            "bf16_acceptance_95": [
+              0.7470162509860766,
+              0.7953806402694003
+            ],
+            "identical_to_timed": 128
+          },
+          "humaneval": {
+            "prompts": 128,
+            "visible_tokens": 8288,
+            "inner_rounds": 1747,
+            "outer_checks": 338,
+            "proposed": 11473,
+            "accepted": 8041,
+            "committed": 8160,
+            "rejections": 119,
+            "runner_up_corrections": 107,
+            "bf16_acceptance": 0.700862895493768,
+            "candidates_per_inner_round": 6.567258156840298,
+            "committed_per_check": 24.142011834319526,
+            "runner_up_share_of_rejections": 0.8991596638655462,
+            "accepted_per_check": 23.78994082840237,
+            "accepted_per_check_95": [
+              21.957942342342342,
+              25.64664284296208
+            ],
+            "bf16_acceptance_95": [
+              0.6517629749932132,
+              0.7516203105261178
+            ],
+            "identical_to_timed": 128
+          }
+        },
+        "trace_sha256": "82fbcf3aa1b82eb1a9d633f4483f7dc80103b114e948d53007c9bffa1bb4b9db",
+        "traced_records_sha256": "3c4256d5a08d8d9cc37d56c803556897287d7714a8064fff6e03ddd1be012888"
       },
       "graded_sha256": "acf0db0974485002c4fbd7cee8a769c53b89707c5caa648360791317d6a5bd6a"
     }

@@ -561,7 +561,31 @@
       "excluded": {},
       "expanded_canonical_failed": [
         "HumanEval/32"
-      ]
+      ],
+      "paired_quality_tuned": {
+        "hier-d0-k48_vs_direct-d0": {
+          "one_sided_lower_95": -0.05572908669409177,
+          "lower_95_adjusted_four_thresholds": -0.06891546834515769,
+          "difference": -0.015748031496062992,
+          "paired_95pct": [
+            -0.03937007874015748,
+            0.0
+          ],
+          "wins": 0,
+          "losses": 2
+        },
+        "hier-d1_vs_direct-d1": {
+          "one_sided_lower_95": -0.05381620457129793,
+          "lower_95_adjusted_four_thresholds": -0.06799733044153042,
+          "difference": 0.0,
+          "paired_95pct": [
+            -0.031496062992125984,
+            0.031496062992125984
+          ],
+          "wins": 2,
+          "losses": 2
+        }
+      }
     }
   }
 }

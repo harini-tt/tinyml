@@ -74,7 +74,14 @@
           "cap_hits": 0,
           "passed": 208,
           "max_sampled_device_bytes": 12447842304,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5577,
+            "accepted": 25915,
+            "nominal_proposals": 83655,
+            "accepted_per_check": 4.646763492917339,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -86,7 +93,14 @@
           "cap_hits": 0,
           "passed": 117,
           "max_sampled_device_bytes": 12433162240,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4371,
+            "accepted": 19656,
+            "nominal_proposals": 65565,
+            "accepted_per_check": 4.49691146190803,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -98,7 +112,14 @@
           "cap_hits": 0,
           "passed": 91,
           "max_sampled_device_bytes": 12447842304,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1206,
+            "accepted": 6259,
+            "nominal_proposals": 18090,
+            "accepted_per_check": 5.189883913764511,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "aa09b1d85ab8f0a0eb158e7c830e8d97a7f1851cf0895e3cee9bfb2bd67af991"
@@ -247,7 +268,14 @@
           "cap_hits": 1,
           "passed": 205,
           "max_sampled_device_bytes": 12447842304,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5403,
+            "accepted": 27005,
+            "nominal_proposals": 81045,
+            "accepted_per_check": 4.998149176383491,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -259,7 +287,14 @@
           "cap_hits": 1,
           "passed": 117,
           "max_sampled_device_bytes": 12433162240,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4250,
+            "accepted": 20798,
+            "nominal_proposals": 63750,
+            "accepted_per_check": 4.89364705882353,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -271,7 +306,14 @@
           "cap_hits": 0,
           "passed": 88,
           "max_sampled_device_bytes": 12447842304,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1153,
+            "accepted": 6207,
+            "nominal_proposals": 17295,
+            "accepted_per_check": 5.383347788378144,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "0ca919414782dcd28c3b2f2b6435d12e2b2e00b82d6b88bbb21eec0b4362c6d7"
@@ -362,7 +404,14 @@
           "cap_hits": 0,
           "passed": 207,
           "max_sampled_device_bytes": 12447842304,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5484,
+            "accepted": 26418,
+            "nominal_proposals": 82260,
+            "accepted_per_check": 4.817286652078774,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -374,7 +423,14 @@
           "cap_hits": 0,
           "passed": 117,
           "max_sampled_device_bytes": 12433162240,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4316,
+            "accepted": 20290,
+            "nominal_proposals": 64740,
+            "accepted_per_check": 4.701112140871177,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -386,7 +442,14 @@
           "cap_hits": 0,
           "passed": 90,
           "max_sampled_device_bytes": 12447842304,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1168,
+            "accepted": 6128,
+            "nominal_proposals": 17520,
+            "accepted_per_check": 5.2465753424657535,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "93ee3c822e3d9dba2dbfa0f00db4e1589aed567d30573320bd11989486db0f95"

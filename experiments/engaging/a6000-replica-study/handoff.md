@@ -4,7 +4,7 @@ The team asked whether the hierarchy transfers from L40S to RTX A6000, and how e
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. The full 8B chat timing comparison is available on both cards. | 4B chat, A6000 buffer and batch sweeps, acceptance traces and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native 8B acceptance traces cover all three workloads on A6000. | 4B chat and acceptance traces, A6000 buffer and batch sweeps, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -39,6 +39,8 @@ Dividing total request time by final check count gives 134 ms per check for exac
 
 The exact policy above uses K=48 and the relaxed policy uses K=64. Each within-policy precision comparison holds the buffer fixed. Attributing the difference between the two speedups to the relaxed threshold alone requires holding K fixed across thresholds as well.
 
+The two integer middles both scored 114/128 on relaxed GSM8K. Three questions were correct only with INT4 and three only with INT8. The paired 95% interval for INT4 minus INT8 accuracy was −3.91 to +3.91 percentage points. The exact pair agreed on every question.
+
 All 768 instrumented responses reproduced their respective timed token sequences. Under exact verification, BF16 accepted 71.2% of proposed INT4 tokens, 74.6% of NVFP4 tokens and 92.6% of INT8 tokens. Mean accepted tokens per check were 28.6, 30.0 and 36.8. At gap 1 those acceptance fractions rose to 97.1%, 98.9% and 99.997%, with 50.8, 52.5 and 52.5 accepted tokens per check. These are surviving draft tokens and exclude replacement tokens. [Precision and acceptance figure](middle-precision-l40s.png)
 
 On the Mac, a separate Metal implementation of prefix counting replayed all 7,398 verifier decisions for the ten native traces and matched the accepted and committed lengths. Holding the original exact INT4 proposals fixed at K=48, gaps of 0, 0.25, 0.5 and 1 would accept 71.2%, 86.6%, 92.4% and 97.5% of the proposed tokens. INT8 on its own exact proposals gave 92.6%, 99.9%, 99.9% and 100.0%. This replay isolates the immediate effect of the threshold on a fixed buffer. Later generated histories can change in a live relaxed run. [Fixed-buffer replay](measurements/mps-trace-replay.json)
@@ -65,7 +67,19 @@ The merged-code rerun measured **1.14× exact** [1.11, 1.17] at K=48 and **1.32�
 
 GSM8K accounts for most of the overall time saved. On HumanEval alone, the gap-1 interval is 1.00–1.11× (unrounded lower bound 0.996). On GSM8K the corresponding interval is 1.35–1.51×. The exact K=48 and relaxed K=64 hierarchy each passed 113/128 GSM8K items under the strict lm-eval scorer, matching their direct baselines. Accuracy inference uses paired score changes across the full threshold sweep. [GSM8K quality](measurements/a6000-8b-frontier.quality.json)
 
-On the original HumanEval tests, exact K=48 and relaxed K=64 hierarchy each passed 95/128, versus 96/128 for each matched direct baseline. On the expanded HumanEval+ checks, the canonical implementation of HumanEval/32 failed the reference check, leaving 127 eligible tasks. Exact K=48 and exact direct each passed 82/127. At gap 1, hierarchy passed 81/127 and direct passed 84/127. Three tasks flipped from pass to fail and none flipped the other way. The observed difference was −2.36 percentage points (paired bootstrap interval −5.51 to 0.00). The conservative one-sided lower bound was −6.75 points. A one-point code-quality loss is compatible with these results. [Expanded code grades](measurements/a6000-8b-evalplus.json)
+On the original HumanEval tests, exact K=48 and relaxed K=64 hierarchy each passed 95/128, versus 96/128 for each matched direct baseline. On the expanded HumanEval+ checks, the canonical implementation of HumanEval/32 failed the reference check, leaving 127 eligible tasks. Exact K=48 and exact direct each passed 82/127, with one question gained and one lost. At gap 1, hierarchy passed 81/127 and direct passed 84/127. Three tasks flipped from pass to fail and none flipped the other way. The observed difference was −2.36 percentage points (paired bootstrap interval −5.51 to 0.00). The conservative one-sided lower bound was −6.75 points. A one-point code-quality loss is compatible with these results. [Expanded code grades](measurements/a6000-8b-evalplus.json)
+
+### Relaxed decoding across workloads
+
+On RTX A6000, at the registered K=64 and gap 1, the BF16 verifier accepted almost every middle-model proposal on math. It accepted shorter prefixes on code and chat. Direct DFlash proposes in blocks of 16. Its column gives the accepted drafts per verification call reported by SGLang. Hierarchy's column counts surviving replica tokens from the native worker trace. Both exclude the verifier's replacement token. [Math and code](measurements/a6000-8b-frontier.json) · [Single-turn chat](measurements/a6000-8b-chat.json)
+
+| Qwen3-8B workload | Prompts | Completion speed vs direct | Tokens/s vs direct | Hierarchy accepted per check | Hierarchy accepted / proposed | Direct accepted per check |
+|---|---:|---:|---:|---:|---:|---:|
+| GSM8K math | 128 | 1.43× | 1.42× | 52.6 | 99.1% | 5.4 |
+| HumanEval code | 128 | 1.05× | 1.09× | 33.0 | 77.0% | 6.1 |
+| MT-Bench first-turn chat | 40 | 1.22× | 1.23× | 45.4 | 82.7% | 2.6 |
+
+Across the fixed 256-question math/code panel, gaps 0, 0.25, 0.5 and 1 yielded 33.8, 42.3, 45.0 and 46.6 accepted draft tokens per check. The fractions accepted were 66.7%, 83.6%, 89.7% and 93.3%. Rescoring the exact K=64 buffers on fixed histories gave 66.7%, 83.4%, 89.7% and 93.9% at those same thresholds. All 1,280 traced outputs across the four K=64 settings and the exact K=48 control matched their uninstrumented timed runs. [Threshold sweep with paired speed and acceptance](a6000-acceptance.png) · [Fixed-buffer math/code replay](measurements/a6000-8b-math-code-fixed-buffer.json)
 
 ## RTX A6000 results on Qwen3-4B
 
@@ -85,7 +99,7 @@ At gap 1, 4B hierarchy saved an average of 103 ms per GSM8K request and added 37
 
 The first token explains part of the 4B code slowdown. At gap 1, getting to that token accounted for 24.8% of hierarchy request time and 19.8% of direct request time. Subtracting the recorded first-token latency from each request raises the code speed ratio from 0.85× to 0.91×. For math the ratio rises from 1.20× to 1.26×. These ratios use full responses and include differences in answer length.
 
-On the original HumanEval tests, exact hierarchy passed 90/128 against direct’s 92/128. Relaxed hierarchy passed 90/128 against 91/128. The expanded HumanEval+ tests gave 78/127 against 80/127 in exact mode and 79/127 for both methods at gap 1. The relaxed tie includes two tasks gained and two lost, with a paired 95% interval of −3.15 to +3.15 percentage points. The same canonical-reference exclusion applies to both models. [Expanded code grades](measurements/a6000-4b-evalplus.json)
+On the original HumanEval tests, exact hierarchy passed 90/128 against direct’s 92/128. Relaxed hierarchy passed 90/128 against 91/128. The expanded HumanEval+ tests gave 78/127 against 80/127 in exact mode and 79/127 for both methods at gap 1. Exact hierarchy lost two tasks and gained none. The relaxed tie includes two tasks gained and two lost, with a paired 95% interval of −3.15 to +3.15 percentage points. The same canonical-reference exclusion applies to both models. [Expanded code grades](measurements/a6000-4b-evalplus.json)
 
 On L40S, Qwen3-4B reached **0.98×** direct DFlash [0.94, 1.02] in exact mode at K=48 and **1.19×** [1.13, 1.25] at K=64 and gap 1. The latter combined 1.31× on math with 0.90× on code. On the same prompts the A6000-to-L40S ratios of speedups were 0.886 [0.842, 0.930] exact and 0.915 [0.879, 0.949] relaxed. The L40S rerun used the updated launcher and per-setting replay guard. Of nine planned settings, eight passed. The direct gap-0.25 setting failed again and contributes no paired speed ratio. [L40S timings](measurements/l40s-4b-frontier.json) · [Cross-hardware comparison](measurements/cross-gpu-4b-frontier.json) · [Threshold figure](hardware-thresholds.png)
 
@@ -104,6 +118,8 @@ On RTX A6000, the Qwen3-8B math/code speedup did not transfer to exact chat. Wit
 | 1 | 64 | 1.22× | 1.39× | 1.23× | 1.01× |
 
 The gap-0.5 speedup on A6000 came from shorter answers. Hierarchy emitted 14.1% fewer tokens, and the token-throughput ratio was 1.00× [0.91, 1.10]. One direct response reached the cap. At gap 1 neither method reached the cap.
+
+All 200 traced A6000 chat responses reproduced the timed token sequences. At fixed K=64, the four thresholds accepted 18.9, 27.0, 35.5 and 45.4 draft tokens per final check. The accepted shares of proposed tokens were 34.8%, 49.4%, 65.2% and 82.7%. Rescoring only the original exact buffers gave 34.8%, 52.4%, 65.9% and 83.4%. At gap 1 the two GPUs had nearly identical observed proposal acceptance despite the different completion speedups. [Fixed-buffer A6000 chat replay](measurements/a6000-8b-chat-fixed-buffer.json)
 
 On the 40 MT-Bench first turns, exact Qwen3-8B hierarchy on L40S took longer than direct DFlash. At K=48 the completion speed ratio was **0.69×** [0.62, 0.77]. Hierarchy generated 4.7% more tokens and reached the output cap on one question. At K=64, increasing the gap from 0 to 0.25, 0.5 and 1 raised the matched speed ratio from **0.55× to 0.82×, 1.12× and 1.39×**. At gap 1 the token rate was 1.35× [1.28, 1.40], hierarchy generated 2.8% fewer tokens and neither method reached the cap. MT-Bench here measures inference speed. The prompts were run without an answer-quality judge. [Paired L40S chat results](measurements/l40s-8b-chat.json) · [Chat threshold figure](chat-thresholds.png)
 

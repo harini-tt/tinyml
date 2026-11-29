@@ -68,7 +68,14 @@
           "cap_hits": 0,
           "passed": 215,
           "max_sampled_device_bytes": 22570860544,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6444,
+            "accepted": 31583,
+            "nominal_proposals": 96660,
+            "accepted_per_check": 4.90114835505897,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -80,7 +87,14 @@
           "cap_hits": 0,
           "passed": 118,
           "max_sampled_device_bytes": 22524723200,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5211,
+            "accepted": 24267,
+            "nominal_proposals": 78165,
+            "accepted_per_check": 4.656879677605066,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -92,7 +106,14 @@
           "cap_hits": 0,
           "passed": 97,
           "max_sampled_device_bytes": 22570860544,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1233,
+            "accepted": 7316,
+            "nominal_proposals": 18495,
+            "accepted_per_check": 5.933495539334955,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "c582b6e5363a0f2a24d5f4064c958ffc8b81282050541641697f8bceaaf73459"
@@ -183,7 +204,14 @@
           "cap_hits": 0,
           "passed": 217,
           "max_sampled_device_bytes": 22570860544,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6293,
+            "accepted": 32249,
+            "nominal_proposals": 94395,
+            "accepted_per_check": 5.124582869855395,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -195,7 +223,14 @@
           "cap_hits": 0,
           "passed": 120,
           "max_sampled_device_bytes": 22524723200,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5086,
+            "accepted": 24964,
+            "nominal_proposals": 76290,
+            "accepted_per_check": 4.908375933936296,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -207,7 +242,14 @@
           "cap_hits": 0,
           "passed": 97,
           "max_sampled_device_bytes": 22570860544,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1207,
+            "accepted": 7285,
+            "nominal_proposals": 18105,
+            "accepted_per_check": 6.0356255178127585,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "72507894a381320e2183085b7cd368c3d80b02e9f0794f1d0b3d8e1fa611af81"
@@ -298,7 +340,14 @@
           "cap_hits": 1,
           "passed": 214,
           "max_sampled_device_bytes": 22570795008,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5919,
+            "accepted": 33102,
+            "nominal_proposals": 88785,
+            "accepted_per_check": 5.59249873289407,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -310,7 +359,14 @@
           "cap_hits": 1,
           "passed": 118,
           "max_sampled_device_bytes": 22524657664,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4743,
+            "accepted": 25919,
+            "nominal_proposals": 71145,
+            "accepted_per_check": 5.4646847986506435,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -322,7 +378,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22570795008,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1176,
+            "accepted": 7183,
+            "nominal_proposals": 17640,
+            "accepted_per_check": 6.107993197278912,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "61d9228afd701ac1d1e1e2bd6446db62ef6a967d9c677002bccf268d3cbb1042"
@@ -413,7 +476,14 @@
           "cap_hits": 1,
           "passed": 213,
           "max_sampled_device_bytes": 22570795008,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6198,
+            "accepted": 32592,
+            "nominal_proposals": 92970,
+            "accepted_per_check": 5.258470474346564,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -425,7 +495,14 @@
           "cap_hits": 1,
           "passed": 117,
           "max_sampled_device_bytes": 22524657664,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5020,
+            "accepted": 25398,
+            "nominal_proposals": 75300,
+            "accepted_per_check": 5.059362549800797,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -437,7 +514,14 @@
           "cap_hits": 0,
           "passed": 96,
           "max_sampled_device_bytes": 22570795008,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1178,
+            "accepted": 7194,
+            "nominal_proposals": 17670,
+            "accepted_per_check": 6.106960950764007,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "88cf11f41a853c0c823ce7b9e0f7f0207c8c41dbb227440cd20ceb583f215215"

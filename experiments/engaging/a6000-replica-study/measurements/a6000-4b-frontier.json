@@ -72,7 +72,14 @@
           "cap_hits": 0,
           "passed": 206,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5561,
+            "accepted": 25798,
+            "nominal_proposals": 83415,
+            "accepted_per_check": 4.639093688185578,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -84,7 +91,14 @@
           "cap_hits": 0,
           "passed": 114,
           "max_sampled_device_bytes": 12226592768,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4365,
+            "accepted": 19599,
+            "nominal_proposals": 65475,
+            "accepted_per_check": 4.490034364261168,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -96,7 +110,14 @@
           "cap_hits": 0,
           "passed": 92,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1196,
+            "accepted": 6199,
+            "nominal_proposals": 17940,
+            "accepted_per_check": 5.183110367892977,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "20cb0c23863fc6f7a9ca8a42260f1d9bf14ededf4fb5893e88ca30f5c7fce3d1"
@@ -187,7 +208,14 @@
           "cap_hits": 1,
           "passed": 207,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5535,
+            "accepted": 26115,
+            "nominal_proposals": 83025,
+            "accepted_per_check": 4.718157181571816,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -199,7 +227,14 @@
           "cap_hits": 1,
           "passed": 115,
           "max_sampled_device_bytes": 12226592768,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4344,
+            "accepted": 19888,
+            "nominal_proposals": 65160,
+            "accepted_per_check": 4.578268876611418,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -211,7 +246,14 @@
           "cap_hits": 0,
           "passed": 92,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1191,
+            "accepted": 6227,
+            "nominal_proposals": 17865,
+            "accepted_per_check": 5.228379513014274,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "0af08a2d97c75361622648ff51acc81528be9d32b9819dc30ef749206a5ab8a3"
@@ -302,7 +344,14 @@
           "cap_hits": 0,
           "passed": 206,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5190,
+            "accepted": 26233,
+            "nominal_proposals": 77850,
+            "accepted_per_check": 5.054527938342967,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -314,7 +363,14 @@
           "cap_hits": 0,
           "passed": 115,
           "max_sampled_device_bytes": 12226592768,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4032,
+            "accepted": 20068,
+            "nominal_proposals": 60480,
+            "accepted_per_check": 4.9771825396825395,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -326,7 +382,14 @@
           "cap_hits": 0,
           "passed": 91,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1158,
+            "accepted": 6165,
+            "nominal_proposals": 17370,
+            "accepted_per_check": 5.323834196891192,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "1159811d3157e4393b560df0f0dff9158a949785d96877d79a80bc6c0dd17dd0"
@@ -417,7 +480,14 @@
           "cap_hits": 0,
           "passed": 207,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5393,
+            "accepted": 26401,
+            "nominal_proposals": 80895,
+            "accepted_per_check": 4.895419988874467,
+            "requests_with_draft_slots": 256
+          }
         },
         "gsm8k": {
           "prompts": 128,
@@ -429,7 +499,14 @@
           "cap_hits": 0,
           "passed": 115,
           "max_sampled_device_bytes": 12226592768,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 4219,
+            "accepted": 20216,
+            "nominal_proposals": 63285,
+            "accepted_per_check": 4.791656790708699,
+            "requests_with_draft_slots": 128
+          }
         },
         "humaneval": {
           "prompts": 128,
@@ -441,7 +518,14 @@
           "cap_hits": 0,
           "passed": 92,
           "max_sampled_device_bytes": 12241272832,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 1174,
+            "accepted": 6185,
+            "nominal_proposals": 17610,
+            "accepted_per_check": 5.268313458262351,
+            "requests_with_draft_slots": 128
+          }
         }
       },
       "graded_sha256": "f0dd6d66050b0ec7e20a315fc03d9b91a38e10d1b1c868dd0179de1a21064121"

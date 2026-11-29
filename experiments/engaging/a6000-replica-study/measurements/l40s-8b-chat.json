@@ -161,7 +161,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6057,
+            "accepted": 13325,
+            "nominal_proposals": 90855,
+            "accepted_per_check": 2.1999339607066206,
+            "requests_with_draft_slots": 40
+          }
         },
         "chat": {
           "prompts": 40,
@@ -173,7 +180,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 6057,
+            "accepted": 13325,
+            "nominal_proposals": 90855,
+            "accepted_per_check": 2.1999339607066206,
+            "requests_with_draft_slots": 40
+          }
         }
       }
     },
@@ -306,7 +320,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5513,
+            "accepted": 13182,
+            "nominal_proposals": 82695,
+            "accepted_per_check": 2.391075639397787,
+            "requests_with_draft_slots": 40
+          }
         },
         "chat": {
           "prompts": 40,
@@ -318,7 +339,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5513,
+            "accepted": 13182,
+            "nominal_proposals": 82695,
+            "accepted_per_check": 2.391075639397787,
+            "requests_with_draft_slots": 40
+          }
         }
       }
     },
@@ -451,7 +479,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5733,
+            "accepted": 13750,
+            "nominal_proposals": 85995,
+            "accepted_per_check": 2.3983952555381127,
+            "requests_with_draft_slots": 40
+          }
         },
         "chat": {
           "prompts": 40,
@@ -463,7 +498,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5733,
+            "accepted": 13750,
+            "nominal_proposals": 85995,
+            "accepted_per_check": 2.3983952555381127,
+            "requests_with_draft_slots": 40
+          }
         }
       }
     },
@@ -596,7 +638,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5540,
+            "accepted": 14058,
+            "nominal_proposals": 83100,
+            "accepted_per_check": 2.5375451263537907,
+            "requests_with_draft_slots": 40
+          }
         },
         "chat": {
           "prompts": 40,
@@ -608,7 +657,14 @@
           "cap_hits": 0,
           "passed": null,
           "max_sampled_device_bytes": 23277535232,
-          "outer_checks": null
+          "outer_checks": null,
+          "direct_scheduler": {
+            "calls": 5540,
+            "accepted": 14058,
+            "nominal_proposals": 83100,
+            "accepted_per_check": 2.5375451263537907,
+            "requests_with_draft_slots": 40
+          }
         }
       }
     },

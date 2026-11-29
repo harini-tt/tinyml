@@ -68,6 +68,17 @@
       "wins": 1,
       "losses": 1
     },
+    "bf16-0_vs_nvfp4-0": {
+      "one_sided_lower_95": -0.028408053443543885,
+      "lower_95_adjusted_four_thresholds": -0.03887402907268975,
+      "difference": 0.0,
+      "paired_95pct": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0
+    },
     "bf16-1_vs_target": {
       "one_sided_lower_95": -0.04086113879248118,
       "lower_95_adjusted_four_thresholds": -0.053821433218983666,
@@ -89,6 +100,17 @@
       ],
       "wins": 4,
       "losses": 3
+    },
+    "bf16-1_vs_nvfp4-1": {
+      "one_sided_lower_95": -0.08394472292020722,
+      "lower_95_adjusted_four_thresholds": -0.10140647269489717,
+      "difference": -0.015625,
+      "paired_95pct": [
+        -0.0625,
+        0.0234375
+      ],
+      "wins": 3,
+      "losses": 5
     },
     "direct-0_vs_target": {
       "one_sided_lower_95": -0.04086113879248118,
