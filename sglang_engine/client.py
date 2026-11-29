@@ -31,6 +31,28 @@ class ServerError(RuntimeError):
     pass
 
 
+# Per-request phases SGLang adds to meta_info under --enable-metrics
+# (observability/req_time_stats.py compute_ttft_breakdown, tokenizer_manager.py):
+# before_queue -> queue -> prefill_latency (scheduler forward entry to prefill done) ->
+# after_prefill -> first token. e2e_latency minus first_token_latency is decode time.
+SERVER_TIMINGS = (
+    "first_token_latency",
+    "before_queue",
+    "other_queue",
+    "storage_prefetch_wait",
+    "prefill_latency",
+    "after_prefill",
+)
+
+
+def _timing(meta: dict) -> dict:
+    return {
+        key: float(meta[key])
+        for key in SERVER_TIMINGS
+        if isinstance(meta.get(key), (int, float)) and not isinstance(meta.get(key), bool)
+    }
+
+
 def fill_request(prefix: Tokens, max_tokens: int, eos: frozenset[int]) -> dict:
     """Greedy continuation of `prefix`, token IDs in and out.
 
@@ -72,7 +94,8 @@ def score_request(prefix: Tokens, candidates: Tokens, top_k: int = TOP_K) -> dic
         "return_logprob": True,
         "logprob_start_len": len(prefix) - 1,
         "top_logprobs_num": int(top_k),
-        "return_text_in_logprobs": False,
+        # No return_text_in_logprobs: Engine.generate has no such parameter (engine.py
+        # generate signature) and with --skip-tokenizer-init there is no text to return.
         "stream": False,
     }
 
@@ -110,8 +133,11 @@ def parse_fill(response: Any, eos: frozenset[int]) -> Fill:
         rounds=int(meta.get("spec_verify_ct") or 0),
         proposed=int(meta.get("spec_num_proposed_drafts") or 0),
         accepted=int(meta.get("spec_num_correct_drafts") or 0),
+        request_id=meta.get("id"),
+        first_token_s=_timing(meta).get("first_token_latency"),
         cached_tokens=meta.get("cached_tokens"),
         server_seconds=meta.get("e2e_latency"),
+        timing=_timing(meta),
     )
 
 
@@ -149,7 +175,7 @@ def parse_score(response: Any, prefix: Tokens, candidates: Tokens) -> Score:
                 raise ServerError(f"Input logprob row {j} is not for candidate {candidate}")
             rows.append(ScoreRow(_pairs(tops[j], f"input row {j}"), float(value)))
     rows.append(ScoreRow(tuple(bonus_top.items())))
-    return Score(tuple(rows), meta.get("cached_tokens"), meta.get("e2e_latency"))
+    return Score(tuple(rows), meta.get("cached_tokens"), meta.get("e2e_latency"), _timing(meta))
 
 
 Transport = Callable[[dict], Any]

@@ -75,6 +75,8 @@ RESOLVED_KEYS = (
     "mamba_radix_cache_strategy",
     "mamba_ssm_dtype",
     "disable_overlap_schedule",
+    "disable_radix_cache",
+    "enable_deterministic_inference",
     "max_total_num_tokens",
     "device_name",
 )
@@ -173,6 +175,7 @@ class SGLangRuntime(Runtime):
         self._launcher = launcher or _default_launcher
         self._tokenizer, self._eos, self._vocab = tokenizer, eos_token_ids, vocab_size
         self._servers: dict[tuple, tuple[launch.ServerSpec, object, SGLangClient]] = {}
+        self._launch_failures: dict[tuple, str] = {}
         self.kernels = self._resolve_kernels()
         super().__init__(
             target=ServerVerifier(self, "target"),
@@ -275,8 +278,13 @@ class SGLangRuntime(Runtime):
     def _metadata(self) -> dict:
         kernels = {role: k.to_dict() for role, k in self.kernels.items()}
         replica = self.kernels.get("replica")
+        env = self.options["extra_env"]
         return {
             "backend": "sglang",
+            "configured_plugin": {k: v for k, v in env.items() if k.startswith("TINYML_HIER_")},
+            "replica_checkpoint": self._checkpoint("replica", self.experiment.replica_precision)[0]
+            if self.experiment.replica_precision else None,
+            "warmup_policy": "separate_prompt" if self.study.get("warmup_prompt") else "per_prompt",
             "synthetic": False,
             # Real low-bit kernels only; unsupported precisions never get this far.
             "speedup_eligible": True,
@@ -309,6 +317,10 @@ class SGLangRuntime(Runtime):
         if spec.key in self._servers:
             self._servers[spec.key] = self._servers.pop(spec.key)  # Most recently used.
             return self._servers[spec.key][2]
+        if spec.key in self._launch_failures:
+            # A launch loads the weights before it can fail. run.py records an error per
+            # row and carries on, so never repeat a failed launch for every prompt.
+            raise RuntimeError(self._launch_failures[spec.key])
         same_role = [key for key, (other, _, _) in self._servers.items() if other.role == role]
         while len(same_role) >= max(1, int(self.options["live_servers_per_role"])):
             self._close(same_role.pop(0))
@@ -321,7 +333,14 @@ class SGLangRuntime(Runtime):
                 )
             transport = HttpTransport(url)
         else:
-            transport = self._launcher(spec)
+            try:
+                transport = self._launcher(spec)
+            except Exception as error:
+                self._launch_failures[spec.key] = (
+                    f"The {role} server failed to start earlier in this run "
+                    f"({type(error).__name__}: {error})"
+                )
+                raise
         self._servers[spec.key] = (spec, transport, SGLangClient(transport, role))
         info = getattr(transport, "server_info", None) or {}
         self.metadata["servers"][role] = {
@@ -423,6 +442,13 @@ class SGLangRuntime(Runtime):
         # Launch (or relaunch for a new block size) before the clock starts.
         inner = self.client(producer, schedule.block_size if drafted else None)
         target = self.client(verifier) if verifier else None
+        overrides = self.options["extra_env"]
+        mode = overrides.get("TINYML_HIER_MODE", os.environ.get("TINYML_HIER_MODE", ""))
+        verifier_path = overrides.get("TINYML_HIER_TARGET", os.environ.get("TINYML_HIER_TARGET", ""))
+        replica_path = self.metadata.get("replica_checkpoint") or ""
+        hierarchy_worker = (producer == "inner" and str(mode).strip().lower() == "hier"
+                            and bool(verifier_path)
+                            and str(replica_path).strip().rstrip("/") != str(verifier_path).strip().rstrip("/"))
         return cycle.generate(
             target,
             inner,
@@ -434,6 +460,8 @@ class SGLangRuntime(Runtime):
             top_k=self.top_k,
             strict_ties=self.strict_ties,
             max_seq_len=self.study.get("max_seq_len"),
+            adaptive_min=self.options["adaptive_buffer_min"],
+            hierarchy_worker=hierarchy_worker,
         )
 
     def synchronize(self) -> None:
@@ -446,7 +474,15 @@ class SGLangRuntime(Runtime):
             import pynvml
 
             pynvml.nvmlInit()
-            handle = pynvml.nvmlDeviceGetHandleByIndex(int(str(self.options["gpu"]).split(",")[0]))
+            if "SLURM_JOB_ID" in os.environ:
+                # The benchmark resolves the CUDA device UUID in an isolated preflight.
+                # Numeric ordinals alone can refer to different GPUs in Slurm and NVML.
+                uuid = os.environ.get("TINYML_GPU_UUID") or os.environ.get("CUDA_VISIBLE_DEVICES", "")
+                if not uuid.startswith(("GPU-", "MIG-")) or "," in uuid:
+                    return None
+                handle = pynvml.nvmlDeviceGetHandleByUUID(uuid)
+            else:
+                handle = pynvml.nvmlDeviceGetHandleByIndex(int(str(self.options["gpu"]).split(",")[0]))
             return int(pynvml.nvmlDeviceGetMemoryInfo(handle).used)
         except Exception:
             return None

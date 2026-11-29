@@ -14,8 +14,8 @@ calibration_per_dataset = 16
 evaluation_per_dataset = 128
 
 [matrix]
-head_precisions = ["bf16", "int4"]
-replica_precisions = ["nvfp4", "int4"] # int2/int1 have no kernel in SGLang and are refused.
+head_precisions = ["bf16", "nvfp4"] # NVFP4 drafter is weight-only (NVFP4A16).
+replica_precisions = ["nvfp4"] # B200 study targets native NVFP4; INT4 (Marlin) and int2/int1 are out of scope.
 deltas = [0.0, 0.1, 0.25, 0.5] # SGLang refuses delta > 0 for `direct` (in-server verify is exact).
 
 [sglang]
@@ -25,8 +25,6 @@ nvfp4_activations = "fp4" # Replica: native W4A4; DFlash exports remain NVFP4A16
 # Pin the native Blackwell NVFP4 backend for both replica and drafter roles.
 # CuTe-DSL supports mm_fp4 (W4A4) and mm_bf16_fp4 (W4A16). Some other FP4
 # backends fall back to Marlin for W4A16, so avoid leaving this implicit.
-# INT4 pack-quantized checkpoints independently dispatch to W4A16 Marlin;
-# the FP4 flag does not change the INT4 kernel or checkpoint loader.
 replica = ["--fp4-gemm-backend", "flashinfer_cutedsl"]
 inner = ["--fp4-gemm-backend", "flashinfer_cutedsl"]
 target_drafted = ["--fp4-gemm-backend", "flashinfer_cutedsl"]

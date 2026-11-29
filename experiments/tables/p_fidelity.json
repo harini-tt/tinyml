@@ -1,0 +1,66 @@
+{
+ "rows": [
+  {
+   "id": "bf16",
+   "method": "Plain BF16 (a second run)",
+   "ours": false,
+   "gsm8k": 121,
+   "gsm8k_total": 128,
+   "humaneval": 106,
+   "humaneval_total": 128,
+   "identical": 169,
+   "identical_total": 256,
+   "max_gap_nats": null,
+   "over_1_nat": null
+  },
+  {
+   "id": "hier-0",
+   "method": "Hierarchical, exact check (ours)",
+   "ours": true,
+   "gsm8k": 120,
+   "gsm8k_total": 128,
+   "humaneval": 106,
+   "humaneval_total": 128,
+   "identical": 165,
+   "identical_total": 256,
+   "max_gap_nats": 0.25,
+   "over_1_nat": 0
+  },
+  {
+   "id": "hier-1",
+   "method": "Hierarchical, relaxed check, delta 1.0 (ours)",
+   "ours": true,
+   "gsm8k": 119,
+   "gsm8k_total": 128,
+   "humaneval": 106,
+   "humaneval_total": 128,
+   "identical": 91,
+   "identical_total": 256,
+   "max_gap_nats": 1.25,
+   "over_1_nat": 2
+  },
+  {
+   "id": "replica-ar",
+   "method": "4-bit replica alone, no BF16 check",
+   "ours": false,
+   "gsm8k": 120,
+   "gsm8k_total": 128,
+   "humaneval": 110,
+   "humaneval_total": 128,
+   "identical": 50,
+   "identical_total": 256,
+   "max_gap_nats": 8.87,
+   "over_1_nat": 66
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "paper.py from summarize.py's tables (runs/*/records.jsonl on the Modal Volume)"
+  },
+  {
+   "label": "Speedups",
+   "value": "tokens/s divided by the plain BF16 run measured in the same job"
+  }
+ ]
+}

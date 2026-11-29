@@ -1,0 +1,59 @@
+{
+ "rows": [
+  {
+   "id": "l40s-8b.exact.one-q1k",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Exact",
+   "held_out": true,
+   "prompts": "255 held-out",
+   "ours_vs_dflash": 1.16,
+   "low": 1.13,
+   "high": 1.19,
+   "ours_tok_s": 219.2,
+   "gsm8k": 1.2,
+   "humaneval": 1.04,
+   "settings": "one server, replica quantized on 1,044 other prompts",
+   "run": "evalL_pair_q1k"
+  },
+  {
+   "id": "l40s-8b.relaxed.one-q276",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Relaxed, delta 1.0",
+   "held_out": true,
+   "prompts": "255 held-out",
+   "ours_vs_dflash": 1.34,
+   "low": 1.31,
+   "high": 1.38,
+   "ours_tok_s": 281.2,
+   "gsm8k": 1.4,
+   "humaneval": 1.17,
+   "settings": "one server, replica quantized on 276 other prompts",
+   "run": "evalL_relaxed_pair"
+  },
+  {
+   "id": "b200-32b.relaxed.two",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "check": "Relaxed, delta 1.0",
+   "held_out": true,
+   "prompts": "255 held-out",
+   "ours_vs_dflash": 1.02,
+   "low": 0.96,
+   "high": 1.08,
+   "ours_tok_s": 425.7,
+   "gsm8k": 1.15,
+   "humaneval": 0.79,
+   "settings": "two servers",
+   "run": "eval32_hier, eval32_relaxed"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "paper.py from summarize.py's tables (runs/*/records.jsonl on the Modal Volume)"
+  },
+  {
+   "label": "Speedups",
+   "value": "tokens/s divided by the plain BF16 run measured in the same job"
+  }
+ ]
+}

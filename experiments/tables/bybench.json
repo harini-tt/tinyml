@@ -1,0 +1,86 @@
+{
+ "rows": [
+  {
+   "id": "l40s-8b.Exact.gsm8k",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Exact",
+   "benchmark": "GSM8K",
+   "avg_output_tokens": 184,
+   "dflash_x": 3.83,
+   "ours_x": 4.35,
+   "ours_tok_s": 228.0,
+   "ours_vs_dflash": 1.14,
+   "run": "l40s_8b, l40s_8b"
+  },
+  {
+   "id": "l40s-8b.Exact.humaneval",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Exact",
+   "benchmark": "HumanEval",
+   "avg_output_tokens": 72,
+   "dflash_x": 4.55,
+   "ours_x": 4.52,
+   "ours_tok_s": 235.0,
+   "ours_vs_dflash": 0.99,
+   "run": "l40s_8b, l40s_8b"
+  },
+  {
+   "id": "l40s-8b.Relaxed, delta 1.0.gsm8k",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Relaxed, delta 1.0",
+   "benchmark": "GSM8K",
+   "avg_output_tokens": 196,
+   "dflash_x": 4.15,
+   "ours_x": 5.67,
+   "ours_tok_s": 297.6,
+   "ours_vs_dflash": 1.37,
+   "run": "l40s_8b, relaxedL_d1.0b"
+  },
+  {
+   "id": "l40s-8b.Relaxed, delta 1.0.humaneval",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "check": "Relaxed, delta 1.0",
+   "benchmark": "HumanEval",
+   "avg_output_tokens": 78,
+   "dflash_x": 4.43,
+   "ours_x": 5.71,
+   "ours_tok_s": 296.8,
+   "ours_vs_dflash": 1.29,
+   "run": "l40s_8b, relaxedL_d1.0b"
+  },
+  {
+   "id": "b200-32b.Relaxed, delta 1.0.gsm8k",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "check": "Relaxed, delta 1.0",
+   "benchmark": "GSM8K",
+   "avg_output_tokens": 206,
+   "dflash_x": 4.67,
+   "ours_x": 5.52,
+   "ours_tok_s": 516.8,
+   "ours_vs_dflash": 1.18,
+   "run": "hc5_w4a4, relaxed32_d1.0"
+  },
+  {
+   "id": "b200-32b.Relaxed, delta 1.0.humaneval",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "check": "Relaxed, delta 1.0",
+   "benchmark": "HumanEval",
+   "avg_output_tokens": 70,
+   "dflash_x": 3.65,
+   "ours_x": 3.25,
+   "ours_tok_s": 299.9,
+   "ours_vs_dflash": 0.89,
+   "run": "hc5_w4a4, relaxed32_d1.0"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "tools/summarize.py from runs/*/records.jsonl on the Modal Volume"
+  },
+  {
+   "label": "Tokens per second",
+   "value": "total completion tokens / total latency over all prompts and repetitions"
+  }
+ ]
+}

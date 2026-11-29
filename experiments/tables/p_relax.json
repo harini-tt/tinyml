@@ -1,0 +1,34 @@
+{
+ "rows": [
+  {
+   "id": "b200-32b",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "dflash_exact_x": 4.1,
+   "dflash_relaxed_x": 4.34,
+   "dflash_gain_pct": 6,
+   "ours_exact_x": 3.18,
+   "ours_relaxed_x": 4.67,
+   "ours_gain_pct": 47
+  },
+  {
+   "id": "l40s-8b",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "dflash_exact_x": 4.01,
+   "dflash_relaxed_x": 4.23,
+   "dflash_gain_pct": 5,
+   "ours_exact_x": 4.4,
+   "ours_relaxed_x": 5.68,
+   "ours_gain_pct": 29
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "paper.py from summarize.py's tables (runs/*/records.jsonl on the Modal Volume)"
+  },
+  {
+   "label": "Speedups",
+   "value": "tokens/s divided by the plain BF16 run measured in the same job"
+  }
+ ]
+}

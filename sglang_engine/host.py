@@ -82,7 +82,15 @@ class EngineHost:
         if not self.connection.poll(timeout):
             self.close()
             raise TimeoutError(f"SGLang engine did not come up within {timeout:.0f}s")
-        status, payload = self.connection.recv()
+        try:
+            status, payload = self.connection.recv()
+        except (EOFError, OSError):
+            # SGLang kills its process tree when the scheduler dies during startup
+            # (e.g. a CUDA graph capture error), so the child never reports "failed".
+            self.close()
+            raise RuntimeError(
+                "SGLang engine exited during startup; its traceback is in the log above"
+            ) from None
         if status != "ready":
             self.close()
             raise RuntimeError(f"SGLang engine failed to start: {payload}")

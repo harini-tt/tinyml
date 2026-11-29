@@ -40,6 +40,9 @@ class Score:
     rows: tuple[ScoreRow, ...]  # len(candidates) + 1, the last one is the bonus row.
     cached_tokens: int | None = None  # Prefix tokens served from the radix cache.
     server_seconds: float | None = None
+    # Server-side phases in seconds (client.SERVER_TIMINGS); empty unless the server
+    # runs with --enable-metrics.
+    timing: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,22 @@ class Fill:
     cached_tokens: int | None = None
     server_seconds: float | None = None
     first_token_s: float | None = None  # Only a streaming client can know this.
+    timing: dict = field(default_factory=dict)  # As Score.timing.
+    request_id: str | None = None
+
+
+def _add_server_timing(stages, role: str, reply) -> None:
+    """Sum the server's own phase timings into `server_<role>_<phase>` stages.
+
+    Diagnostic and nested inside the client-side stages. Only present when the server
+    reports phases (--enable-metrics), so default runs keep their stage keys.
+    """
+    if not reply.timing:
+        return
+    for phase, seconds in reply.timing.items():
+        stages[f"server_{role}_{phase}"] += seconds
+    if reply.server_seconds is not None:
+        stages[f"server_{role}_e2e"] += reply.server_seconds
 
 
 class Engine(Protocol):
@@ -132,6 +151,24 @@ def truncate(tokens: Tokens, cap: int, eos: frozenset[int]) -> Tokens:
     return tokens
 
 
+def adaptive_cap(accepted: int, rejections: int, low: int, high: int) -> int:
+    """Buffer size close to the run of replica tokens BF16 is expected to accept.
+
+    If BF16 agrees with a replica token with probability p, the accepted run averages
+    about 1 / (1 - p) tokens. Filling far past that is work a rejection throws away;
+    stopping far short of it pays the fixed cost of a BF16 pass too often. The estimate
+    is the request's own tokens accepted per rejection, seeded with one rejection in
+    `low` tokens, and the buffer is twice that: one rejection in a request that mostly
+    agrees should not halve its buffer (measured: sizing to exactly the accepted run
+    cost 5% against a fixed 64-token buffer on math and code). Until BF16 rejects
+    something there is no rate to estimate, so the buffer quadruples instead: a request
+    that never disagrees reaches a 64-token buffer in its second cycle.
+    """
+    if rejections == 0:
+        return max(low, min(high, low + 3 * accepted))
+    return max(low, min(high, 2 * (low + accepted) // (1 + rejections)))
+
+
 @dataclass
 class Trace:
     """Optional per-cycle record for debugging and for the on-GPU acceptance study."""
@@ -152,6 +189,8 @@ def generate(
     strict_ties: bool = False,
     trace: Trace | None = None,
     max_seq_len: int | None = None,
+    adaptive_min: int | None = None,
+    hierarchy_worker: bool = False,
 ) -> Generation:
     """Device-resident counterpart of `decoding.generate` for the SGLang engines.
 
@@ -189,14 +228,28 @@ def generate(
             "in-server DFlash verification is exact greedy."
         )
     inner_stage = "bf16_verification" if mode in {"bf16_ar", "direct"} else "replica_verification"
+    if hierarchy_worker:
+        inner_stage = "hierarchy_request"
     stages, counters = defaultdict(float), defaultdict(int)
     output: Tokens = ()
     first_token = None
+    request_ids = []
+    ttft_source = "host_first_commit" if outer else "nonstreaming_response"
     start = perf_counter()
     while len(output) < max_new_tokens:
         history = prefix + output
         remaining = max_new_tokens - len(output)
-        cap = min(schedule.buffer_cap, remaining) if outer else remaining
+        cap = remaining
+        if outer:
+            cap = schedule.buffer_cap
+            if adaptive_min is not None:
+                cap = adaptive_cap(
+                    counters["bf16_verification_accepted"],
+                    counters["bf16_verification_rejections"],
+                    min(adaptive_min, cap),
+                    cap,
+                )
+            cap = min(cap, remaining)
         if outer and max_seq_len is not None:
             # score() generates one bonus/correction token after its input. Reserve
             # that slot; at the final position score the prefix with no candidates.
@@ -204,16 +257,27 @@ def generate(
         fill_began = perf_counter()
         filled = inner.fill(history, cap, eos) if cap else Fill(())
         elapsed = perf_counter() - fill_began
+        if filled.request_id is not None:
+            request_ids.append(filled.request_id)
         buffer = truncate(filled.tokens, cap, eos)
         if cap and not buffer:
             raise RuntimeError("Inner engine returned no tokens")
         stages[inner_stage] += elapsed
         # With a drafter the server reports its own rounds; without one each token is
         # one verifier call with nothing proposed, as in the reference loop.
-        counters[f"{inner_stage}_calls"] += filled.rounds or len(buffer)
-        counters[f"{inner_stage}_proposed"] += filled.proposed
-        counters[f"{inner_stage}_accepted"] += filled.accepted
+        if hierarchy_worker:
+            # One scheduler step publishes an entire BF16-checked buffer. SGLang
+            # charges a fixed DFlash block per step and reports committed length
+            # beyond one token. Neither count measures the inner replica's acceptance.
+            counters["hierarchy_outer_checks"] += filled.rounds
+            counters["scheduler_nominal_draft_slots"] += filled.proposed
+            counters["scheduler_nonbonus_tokens"] += filled.accepted
+        else:
+            counters[f"{inner_stage}_calls"] += filled.rounds or len(buffer)
+            counters[f"{inner_stage}_proposed"] += filled.proposed
+            counters[f"{inner_stage}_accepted"] += filled.accepted
         counters["inner_requests"] += int(cap > 0)
+        _add_server_timing(stages, "inner", filled)
         if filled.cached_tokens is not None:
             # Prompt positions the server had to (re)compute: 1 when rollback is free,
             # more when recurrent state resumes from an earlier checkpoint (Qwen3.5).
@@ -222,11 +286,13 @@ def generate(
             extension = buffer
         else:
             stages["buffer_fill"] += elapsed  # Nested, like the reference loop.
-            counters["inner_rounds"] += filled.rounds or len(buffer)
+            if not hierarchy_worker:
+                counters["inner_rounds"] += filled.rounds or len(buffer)
             counters["buffer_tokens"] += len(buffer)
             began = perf_counter()
             scored = target.score(history, buffer, top_k)
             stages["bf16_verification"] += perf_counter() - began
+            _add_server_timing(stages, "bf16", scored)
             decision, ambiguous = verify_sparse(
                 buffer, scored.rows, eos, experiment.delta, strict_ties
             )
@@ -257,6 +323,7 @@ def generate(
             first_token = perf_counter() - start
             if not outer and filled.first_token_s is not None:
                 first_token = fill_began - start + filled.first_token_s
+                ttft_source = "server_first_token_latency"
         output += extension[:remaining]
         if output[-1] in eos:
             break
@@ -267,4 +334,6 @@ def generate(
         len(output) == max_new_tokens and output[-1] not in eos,
         dict(counters),
         dict(stages),
+        tuple(request_ids),
+        ttft_source,
     )

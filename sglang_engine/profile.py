@@ -100,6 +100,7 @@ def measure_widths(
                         "latency_s": elapsed,
                         "server_s": scored.server_seconds,
                         "cached_tokens": scored.cached_tokens,
+                        **({"server_timing": scored.timing} if scored.timing else {}),
                     }
                 )
     if not rows:
@@ -116,11 +117,15 @@ def measure_decode(
 ) -> dict:
     """Plain greedy generation: seconds per committed token and per server round."""
     seconds = generated = rounds = accepted = proposed = 0
+    server: dict[str, float] = {}
     for prefix in prefixes:
         engine.fill(prefix, min(tokens, 8), eos)  # Warm the prefix.
         began = clock()
         filled = engine.fill(prefix, tokens, eos)
         seconds += clock() - began
+        if filled.timing and filled.server_seconds is not None:
+            for phase, value in {**filled.timing, "e2e": filled.server_seconds}.items():
+                server[phase] = server.get(phase, 0.0) + value
         generated += len(truncate(filled.tokens, tokens, eos))
         rounds += filled.rounds
         accepted += filled.accepted
@@ -136,6 +141,9 @@ def measure_decode(
         "seconds_per_round": seconds / rounds if rounds else None,
         "tokens_per_round": generated / rounds if rounds else None,
         "draft_acceptance": accepted / proposed if proposed else None,
+        # Summed server-side phases (--enable-metrics): e2e - first_token_latency is
+        # the time spent on the tokens after the first, without the request's prefill.
+        **({"server_timing": server} if server else {}),
     }
 
 

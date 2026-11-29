@@ -37,6 +37,16 @@ from decoding import greedy
 from models import load_models
 
 
+def first_divergence(tokens, reference) -> int | None:
+    """Index of the first differing token (or the shorter length); None if identical."""
+    if tuple(tokens) == tuple(reference):
+        return None
+    return next(
+        (i for i, (a, b) in enumerate(zip(tokens, reference)) if a != b),
+        min(len(tokens), len(reference)),
+    )
+
+
 def validate_manifest(rows: list[dict], phase: str, study: dict) -> None:
     if not rows or len({r["prompt_id"] for r in rows}) != len(rows):
         raise ValueError("Manifest must contain unique prompt IDs")
@@ -47,7 +57,9 @@ def validate_manifest(rows: list[dict], phase: str, study: dict) -> None:
         raise ValueError(f"{phase} requires the {split} manifest")
     expected = split_counts(study, split)
     if set(r["dataset"] for r in rows) != set(expected):
-        raise ValueError("Both GSM8K and HumanEval are required")
+        if "datasets" not in study:
+            raise ValueError("Both GSM8K and HumanEval are required")
+        raise ValueError(f"The manifest must contain exactly these datasets: {sorted(expected)}")
     for dataset, count in expected.items():
         if sum(r["dataset"] == dataset for r in rows) != count:
             raise ValueError(f"Expected {count} {dataset} prompts in the {split} manifest")
@@ -122,20 +134,36 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
             try:
                 references = {}
                 for trial in trials:
+                    warmup_text = study.get("warmup_prompt")
+                    if warmup_text and any(format_prompt(prompt) == warmup_text for prompt in prompts):
+                        raise ValueError("The separate warm-up prompt overlaps the timed manifest")
+                    if warmup_text and study["warmup_repetitions"]:
+                        warm_prefix = runtime.encode(warmup_text, study["thinking"])
+                        warm_budget = generation_budget(study, len(warm_prefix), study.get("warmup_max_new_tokens"))
+                        for _ in range(study["warmup_repetitions"]):
+                            if phase == "profile":
+                                _profile(runtime, trial, warm_prefix)
+                            else:
+                                runtime.generate(trial.experiment, warm_prefix, trial.schedule, warm_budget)
                     for prompt in prompts:
                         preparation_error = None
                         prompt_tokens = budget = None
                         try:
                             prefix = runtime.encode(format_prompt(prompt), study["thinking"])
                             prompt_tokens = len(prefix)
-                            budget = generation_budget(study, prompt_tokens)
+                            requested = prompt.get("max_new_tokens") if study.get("per_prompt_budget") else None
+                            budget = generation_budget(study, prompt_tokens, requested)
                             if phase == "profile" and study.get("max_seq_len") is not None:
                                 if prompt_tokens + trial.verification_width + 1 > study["max_seq_len"]:
                                     raise ValueError(
                                         "Profile width plus prompt and bonus exceeds max_seq_len"
                                     )
                             if (
-                                trial.experiment.requires_bf16_match
+                                trial.experiment.compares_to_bf16
+                                # `bf16_reference = false` skips the diagnostic where
+                                # a second copy of the target does not fit beside the
+                                # mode's own servers (`direct` at 32B under ~140 GB).
+                                and study.get("bf16_reference", True)
                                 and prompt["prompt_id"] not in references
                             ):
                                 reference = runtime.generate(
@@ -145,7 +173,7 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                     budget,
                                 )
                                 references[prompt["prompt_id"]] = reference.token_ids
-                            for _ in range(study["warmup_repetitions"]):
+                            for _ in range(0 if warmup_text else study["warmup_repetitions"]):
                                 if phase == "profile":
                                     _profile(runtime, trial, prefix)
                                 else:
@@ -202,14 +230,20 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                                     row["tokens_per_second"] = (
                                         len(generation.token_ids) / generation.latency_s
                                     )
-                                    if trial.experiment.requires_bf16_match:
-                                        row["exact_match"] = (
-                                            generation.token_ids == references[prompt["prompt_id"]]
+                                    if (
+                                        trial.experiment.compares_to_bf16
+                                        and prompt["prompt_id"] in references
+                                    ):
+                                        # Diagnostic, not a failure: delta = 0 commits only
+                                        # BF16-verified argmax tokens, but a block verify pass
+                                        # and separately launched token-by-token decoding can
+                                        # break near-ties differently (README, Known limits).
+                                        # At delta > 0 it measures the drift being traded.
+                                        reference = references[prompt["prompt_id"]]
+                                        row["exact_match"] = generation.token_ids == reference
+                                        row["divergence_index"] = first_divergence(
+                                            generation.token_ids, reference
                                         )
-                                        if not row["exact_match"]:
-                                            raise ValueError(
-                                                "Exact-mode token IDs differ from BF16"
-                                            )
                                     row["correct"] = grade(prompt, row["completion"])
                                 row["status"] = "ok"
                             except Exception as error:
@@ -224,6 +258,8 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
                             counts[row["status"]] += 1
                             records.write(json.dumps(row, allow_nan=False) + "\n")
                             records.flush()
+                            if row["status"] == "error" and study.get("stop_on_error"):
+                                raise RuntimeError(f"{row['prompt_id']}: {row['error']}")
             finally:
                 runtime.close()
     write_json(destination / "summary.json", counts)

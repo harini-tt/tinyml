@@ -1,0 +1,147 @@
+{
+  "base": "767ec7026af68ab4486ce3e667c89aab17864dd4",
+  "local_revision": "57526c6dd2e825ac88c59df1d153b4af42edbd7f",
+  "unit_tests_passed": 447,
+  "synthetic_smoke": {
+    "ok": 368,
+    "error": 0,
+    "unsupported": 0
+  },
+  "actual_gpu_smoke": {
+    "job": "30784929",
+    "device": "NVIDIA L40S",
+    "six_methods": "passed",
+    "exact_hierarchy_max_gap": 0,
+    "relaxed_hierarchy_max_gap": 0.25,
+    "provenance": "verified-q276"
+  },
+  "tokenizer_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "context_limit": 1024,
+  "panels": {
+    "calibration": {
+      "count": 32,
+      "max_prompt_tokens": 281,
+      "no_output_room": [],
+      "sha256": "366caefc238e6969c80ac13758fefece6690ca30b8b85d5588c0b8ffdd8ecae6"
+    },
+    "evaluation": {
+      "count": 256,
+      "max_prompt_tokens": 428,
+      "no_output_room": [],
+      "sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f"
+    },
+    "confirmation": {
+      "count": 256,
+      "max_prompt_tokens": 218,
+      "no_output_room": [],
+      "sha256": "71e8f6a13955a4207e9dac3a9050afe6fb8fb4539eb2a911bbf3071687a7efea"
+    },
+    "quantcal": {
+      "count": 276,
+      "max_prompt_tokens": 347,
+      "no_output_room": [],
+      "sha256": "289f82585924864229554cb5c7200a6adc12a9f9cbfc362103d932ba2b7adb45"
+    },
+    "quantcal2": {
+      "count": 1044,
+      "max_prompt_tokens": 1788,
+      "no_output_room": [
+        {
+          "id": "mbpp/493",
+          "prompt_tokens": 1788
+        }
+      ],
+      "sha256": "2113b9f7c6fc005d139876a5369e5689d3da616f981d92a8fe8509a4ec4ead1f"
+    }
+  },
+  "matched_historical_prompt_ids": 256,
+  "confirmation_reference_checks": {
+    "source": "official MBPP reference implementations, tested against the frozen grading wrappers in network-disabled subprocesses",
+    "passed": 128,
+    "total": 128,
+    "excluded_duplicate": "mbpp/248 repeated the description and solution of mbpp/704 in the larger calibration pool"
+  },
+  "engaging_preflight": {
+    "device_job": 30775995,
+    "reference_job": 30778052,
+    "grader_controls_job": 30776467,
+    "weight_fetch_job": 30775906,
+    "hf_reference_prompts": 6,
+    "hf_reference_tokens": 266,
+    "max_teacher_forced_gap_nats": 0.0,
+    "gptq_exports": {
+      "H200": {
+        "job": 30778336,
+        "scheme": "NVFP4A16",
+        "calibration_sequences": 4,
+        "llmcompressor": "0.15.1.a20261124"
+      },
+      "L40S": {
+        "job": 30779132,
+        "scheme": "NVFP4A16",
+        "calibration_sequences": 4,
+        "llmcompressor": "0.15.1.a20261124"
+      }
+    },
+    "a6000_reference_job": 30779322,
+    "direct_generation_job": 30783411,
+    "direct_sglang_replay_job": 30784143,
+    "full_output_replay_control_job": 30783816,
+    "layout_control_job": 30782519
+  },
+  "primary_benchmark_source_revision": "fb3f3f6",
+  "benchmark_source_revision": "fb3f3f6a625f2e7fdbfd68f55c0135bc9731d8f7",
+  "a6000_gpu_smoke": {
+    "trace": {
+      "hier-exact": {
+        "checks": 11,
+        "rejections": 3,
+        "continued_after_rejection": 3,
+        "full_matches": 8,
+        "spare_row_nonterminal_matches": 3
+      },
+      "hier-relaxed": {
+        "checks": 8,
+        "rejections": 1,
+        "continued_after_rejection": 1,
+        "full_matches": 7,
+        "spare_row_nonterminal_matches": 1
+      }
+    },
+    "bf16_replay": {
+      "bf16": {
+        "scored_tokens": 266,
+        "max_gap": 0.0
+      },
+      "dflash": {
+        "scored_tokens": 266,
+        "max_gap": 0.25
+      },
+      "dflash-relaxed": {
+        "scored_tokens": 268,
+        "max_gap": 1.2499999403953552
+      },
+      "hier-exact": {
+        "scored_tokens": 266,
+        "max_gap": 0.25
+      },
+      "hier-relaxed": {
+        "scored_tokens": 268,
+        "max_gap": 0.25
+      },
+      "hier-exact-fast": {
+        "scored_tokens": 266,
+        "max_gap": 0.25
+      },
+      "hier-relaxed-fast": {
+        "scored_tokens": 268,
+        "max_gap": 0.25
+      }
+    },
+    "job": "30786825",
+    "gpu": "NVIDIA RTX A6000",
+    "uuid": "<redacted>"
+  },
+  "tested_clean_checkout": true,
+  "regenerated_panels_from_pinned_sources": 5
+}

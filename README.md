@@ -1,7 +1,13 @@
 # Hierarchical speculative decoding experiments
 
+The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) documents the detailed measurements and links the [validation metadata](experiments/engaging/validation.json).
+
 Basic code for [the proposal](tinyml_proposal.pdf). Python 3.12, managed by uv; run
 scripts directly from this directory.
+
+**New here? Read [`HANDOFF.md`](HANDOFF.md) first:** what has been measured, where
+everything lives, and what to do next. Every experiment is in
+[`experiments/LOG.md`](experiments/LOG.md).
 
 | File | What it does |
 | --- | --- |
@@ -17,8 +23,12 @@ scripts directly from this directory.
 | `torch_backend.py` | Real BF16 target and emulated quantized replica with KV cache and rollback |
 | `onpolicy.py` | Measure and improve how many replica tokens BF16 accepts |
 | `sglang_engine/` | B200 path: quantized replica + DFlash drafter in SGLang, BF16 buffer verification |
-| `modal_b200.py` | Run existing scripts on a Modal B200 with persistent weights and results |
+| `sglang_plugin/` | SGLang plugin: the hierarchical decoder inside one server process |
+| `tools/` | Make study variants and plans, launch on Modal, download runs, build the result tables |
+| `experiments/` | The experiment log, result tables, and every study variant and plan that was run |
+| `modal_b200.py` | Run existing scripts on a Modal GPU with persistent weights and results; grade HumanEval |
 | `study.dev.toml`, `study.sglang.toml` | Single-model studies for `--backend torch` and `--backend sglang` |
+| `study.sglang.32b.toml`, `study.sglang*.a16.toml` | Qwen3-32B, and the weight-only NVFP4 replica variants |
 | `tests/` | Correctness checks |
 
 ## Quick start
@@ -97,9 +107,9 @@ baseline; failures and cap hits remain in the denominator.
 | `torch` | BF16 target and fake-quantized replica with a KV cache and exact rollback; `bf16_ar`, `replica_ar`, `replica_to_target` | No (emulated kernels) |
 | `sglang` | SGLang servers on packed low-bit checkpoints with a DFlash drafter; all modes | Yes, once validated on hardware |
 
-No model benchmark has run on a GPU yet. The `torch` and `sglang` paths are tested on CPU/MPS
-with tiny random models and fake servers only; treat every number from them as
-unvalidated until the first exact-match run passes on the B200.
+The `sglang` path has run on a Modal B200 (2026-11-26: Qwen3-8B and Qwen3-32B BF16, DFlash
+`direct`, NVFP4 replica and drafter checkpoints). The `torch` path is tested on CPU/MPS with
+tiny random models only. See Known limits for exact-match behaviour on hardware.
 
 Use memory-bound targets. Quantization and speculation only pay when a pass is
 dominated by reading weights; an 8B NVFP4 replica at batch one may be limited by
@@ -185,7 +195,7 @@ uv venv --python 3.12 .venv-quant  # install llm-compressor as in requirements-g
 
 # Launch plan and the list of things unverified on hardware; needs no GPU.
 .venv-serve/bin/python -m sglang_engine.runtime --study study.sglang.toml --model qwen3_8b \
-  --mode hierarchical --head int4 --replica nvfp4
+  --mode hierarchical --head nvfp4 --replica nvfp4
 
 # BF16 baseline on calibration prompts, then on-policy token IDs for calibration.
 .venv-serve/bin/python run.py --study study.sglang.toml plan --phase tune --model qwen3_8b --mode bf16_ar --output runs/bf16_plan.jsonl
@@ -198,9 +208,7 @@ uv venv --python 3.12 .venv-quant  # install llm-compressor as in requirements-g
 # Checkpoints into checkpoints/sglang/ (run in .venv-quant).
 .venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml replica --model qwen3_8b \
   --precision nvfp4 --calibration runs/onpolicy/qwen3_8b.jsonl
-.venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml replica --model qwen3_8b \
-  --precision int4 --calibration runs/onpolicy/qwen3_8b.jsonl
-.venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml drafter --model qwen3_8b --precision int4
+.venv-quant/bin/python -m sglang_engine.prepare --study study.sglang.toml drafter --model qwen3_8b --precision nvfp4
 
 # Profile pass latency against width and size the buffer, then run plans as usual.
 .venv-serve/bin/python -m sglang_engine.profile --study study.sglang.toml --model qwen3_8b \
@@ -238,6 +246,12 @@ uv run --locked modal profile list
 uv run --locked modal run --env main modal_b200.py::check
 ```
 
+Another Modal GPU type is selected on the launching machine with `TINYML_GPU`, for
+example `TINYML_GPU=L40S uv run --locked modal run --env main modal_b200.py::check`.
+Modal has no A6000; the L40S is its closest card (48 GB). The NVFP4 W4A4 replica needs
+Blackwell, so older GPUs serve the weight-only replica (`nvfp4_activations = "bf16"`)
+with `--fp4-gemm-backend marlin`, and 48 GB holds the 8B models only.
+
 `token new` opens browser authentication. Choose the workspace you intend to use;
 `profile activate <name>` switches existing profiles. `--env main` selects the
 environment within that workspace, not the workspace itself. The check prints GPU
@@ -270,10 +284,101 @@ to the serving job through the same Volume. Prepare the BF16 calibration rollout
 first; quantized heads/replicas are not created by the launcher. Use `--detach`
 with `modal run` for jobs that should continue after the terminal disconnects.
 
+## Study options added for the GPU runs
+
+- `datasets = [...]` with matching `calibration_per_dataset` / `evaluation_per_dataset`
+  counts lets a study run prompt sets other than GSM8K and HumanEval (for example
+  Spec-Bench categories). They are ungraded; the default stays the two scored benchmarks.
+- `bf16_reference = false` skips the in-run BF16 reference (and so `exact_match`) where a
+  second copy of the target does not fit beside a mode's own servers.
+- `[sglang.extra_env]` and `[sglang.extra_args]` reach every server. With
+  `--enable-metrics` in `extra_args`, SGLang's per-request phases are recorded as
+  `server_<role>_<phase>` in `stage_seconds` and `server_timing` in profiles.
+- `[sglang] adaptive_buffer_min = 16` sizes each buffer from the request's own acceptance
+  so far, between that minimum and the schedule's `buffer_cap`: twice the tokens BF16
+  has been accepting per rejection, and four times larger each cycle until the first
+  rejection (`cycle.adaptive_cap`). A fixed large buffer wastes
+  most of its fill where BF16 rejects often; a fixed small one pays for too many BF16
+  passes where it rarely does.
+- `[sglang.checkpoints] "<model>/replica/nvfp4" = "<path>"` serves another replica, for
+  example a mixed one from `prepare replica --mixed-a16 down_proj --tag down`, which keeps
+  BF16 input activations in the named modules of an otherwise NVFP4 W4A4 replica. q/k/v
+  and gate/up are fused layers in SGLang and must share a scheme.
+
+## Why does an output differ from BF16?
+
+Exact modes are exact by construction, but their tokens can still differ from a separate
+BF16 run where two tokens nearly tie at BF16's maximum (different graphs and batch shapes
+round differently, and so do two launches of BF16 itself). To tell that from a real error:
+
+```bash
+uv run --locked modal run --env main modal_b200.py::serve --command \
+  "-m sglang_engine.divergence --study STUDY --model MODEL --records runs/NAME/records.jsonl \
+   --manifest data/manifests/calibration.jsonl --output runs/NAME/divergence.json"
+```
+
+For every prompt whose tokens differ from the `bf16_ar` rows (in the same file, or in a
+second file after a comma), it asks the BF16 server how many nats the other mode's token
+was below BF16's best at the first differing position. Gaps of at most 0.25 nats are
+counted as near-ties.
+
+## HumanEval grading
+
+```bash
+uv run --locked python run.py export-humaneval --records RECORDS --manifest MANIFEST --output EXPORT
+uv run --locked modal run --env main modal_b200.py::grade_humaneval --export EXPORT --output grades.jsonl
+uv run --locked python run.py import-humaneval --records RECORDS --grades grades.jsonl --output SCORED
+```
+
+`grade_humaneval` executes each completion against its tests in a CPU container with no
+GPU, no Volume, no secrets and no network; nothing else in this repository executes
+generated code. The program is the prompt, the completion, then the tests, so a completion
+that repeats the signature or adds Markdown fences fails. `--export` takes several
+directories separated by commas.
+
+## One-process plugin (`sglang_plugin/`)
+
+Separate servers pay a slow first step on every request (about 8.5 ms at 32B on a B200),
+twice per verification cycle. The plugin instead runs all three models inside one stock
+DFLASH server whose target is the replica: it replaces `DFlashWorkerV2` with a subclass
+that adds the BF16 model as a third, draft-type runner. `modal_b200.py::serve` installs it
+in the container; it does nothing unless a study sets `TINYML_HIER_MODE` in
+`[sglang.extra_env]`:
+
+| Mode | What it does | Status |
+| --- | --- | --- |
+| `passthrough` | Subclass with no behaviour change | Verified: within 1% of stock DFlash at 32B |
+| `build` | Also loads the BF16 verifier with its own KV pool and verify graph, unused | Verified at 8B: graph captured at the requested width |
+| `hier` | Each scheduler step fills a buffer with replica rounds and returns only what BF16 accepts | Runs at 8B and 32B on a B200 and at 8B on an L40S; outputs differ from a BF16 run only at ties |
+| `relaxed` | Stock DFlash (no replica) whose accept test forgives a drafted token within `TINYML_HIER_DELTA` of BF16's best logit: the like-for-like baseline for a relaxed hierarchy | Runs on the B200 and the L40S; gains DFlash about 6% at delta 1.0 |
+
+`TINYML_HIER_TARGET` names the BF16 checkpoint, `TINYML_HIER_BUFFER` the buffer size K
+(the verify graph is K + 1 wide) and `TINYML_HIER_DELTA` the acceptance threshold.
+`TINYML_HIER_MARGIN=0.5` makes BF16 verify early: as soon as the replica emits a token
+whose top-two logit gap is below that value, the buffer is checked instead of filled
+further, because those are the positions where BF16 tends to disagree (`0` only logs how
+gaps and rejections line up). `TINYML_HIER_TIMING=1` logs the time per phase (it waits for
+the GPU at each phase edge, so use it for diagnosis, not for speed numbers).
+`TINYML_HIER_PREFILL_GRAPH=0` leaves BF16's prompt pass without a captured graph, which is
+what SGLang does for draft-type models by default. A
+`hier` server is addressed as the `head_to_replica` mode (it replaces that server), needs
+`--disable-overlap-schedule` and a `--context-length` above the study's `max_seq_len` on
+the `inner` role, and runs without the separate BF16 reference (`bf16_reference = false`)
+when both copies of the target do not fit. A server whose own model is the BF16 target is
+left as stock DFlash, so one job can measure DFlash and the hierarchy on the same machine.
+Results so far are in `HANDOFF.md` and `experiments/LOG.md`.
+
 ## Known limits
 
 - Exact modes may not be bit-exact in BF16: a block verify pass and token-by-token
   decoding can differ at near-ties. `[torch] dtype = "float32"` is a noise-robust reference.
+  On the B200, plain SGLang BF16 greedy decoding differed between two server launches on
+  9 of 32 calibration prompts (each launch was self-consistent), and DFlash `direct`
+  differed from the in-run BF16 reference on 6-10 of 32 with every GSM8K answer still
+  correct. `delta = 0` therefore means verified by construction: every committed token is
+  the BF16 verifier's argmax. `exact_match` and `divergence_index` are recorded as
+  diagnostics, not errors; `lock` does not reject mismatches and `analyze` reports
+  `exact_match_rate`.
 - BF16 logits above 16 are spaced 0.125 apart, so delta = 0.1 can act as exact matching.
 - Checkpoints built by `sglang_engine/prepare.py` (llm-compressor) choose different
   scales from `quant.py`; `onpolicy` numbers predict format-level behaviour only.

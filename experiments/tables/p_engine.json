@@ -1,0 +1,44 @@
+{
+ "rows": [
+  {
+   "id": "b200-8b.engine",
+   "setup": "B200 \u00b7 Qwen3-8B",
+   "two_servers_x": 1.55,
+   "one_server_x": 1.99,
+   "one_server_tok_s": 651.8,
+   "gain_pct": 28,
+   "settings": "4-bit-activation replica, buffer 32, BF16 drafter, block 16",
+   "run": "hier8_k32_try1, hier_bf16head_cal2"
+  },
+  {
+   "id": "b200-32b.engine",
+   "setup": "B200 \u00b7 Qwen3-32B",
+   "two_servers_x": 3.18,
+   "one_server_x": 3.6,
+   "one_server_tok_s": 335.9,
+   "gain_pct": 13,
+   "settings": "4-bit-activation replica, buffer 64, NVFP4 drafter, block 16, early verification below a 0.5 gap",
+   "run": "hier32_mix_notdown_k64, hc5_a16"
+  },
+  {
+   "id": "l40s-8b.engine",
+   "setup": "L40S \u00b7 Qwen3-8B",
+   "two_servers_x": 4.4,
+   "one_server_x": 5.24,
+   "one_server_tok_s": 242.9,
+   "gain_pct": 19,
+   "settings": "weight-only replica (Marlin), buffer 48, BF16 drafter, block 16",
+   "run": "hierL_k48_ref, l40s_8b"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Built by",
+   "value": "paper.py from summarize.py's tables (runs/*/records.jsonl on the Modal Volume)"
+  },
+  {
+   "label": "Speedups",
+   "value": "tokens/s divided by the plain BF16 run measured in the same job"
+  }
+ ]
+}
