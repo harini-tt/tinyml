@@ -16,7 +16,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, and the exact batch sweep covers occupancies 1, 2, 4 and 8. | The L40S 4B chat reference, the source-matched L40S 8B threshold rerun, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, and the exact batch sweep covers occupancies 1, 2, 4 and 8. | The L40S 4B chat reference and the remaining two IFEval quality conditions. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover the packed and dense BF16 middles on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -77,13 +77,17 @@ Here *exact* means that a draft token must match the local BF16 verifier’s arg
 
 The merged-code rerun measured **1.14× exact** [1.11, 1.17] at K=48 and **1.32× relaxed** [1.26, 1.39] at K=64 and gap 1. Direct DFlash uses the same respective threshold. The rerun used the same prompts as the earlier 1.13×/1.33× result. It checks hardware reproducibility on the existing workload. [Timings and paired intervals](measurements/a6000-8b-frontier.json)
 
-| BF16 logit gap | Buffer cap | All 256 | GSM8K, 128 | HumanEval, 128 |
-|---|---:|---:|---:|---:|
-| 0 | 48 | 1.14× | 1.18× | 1.00× |
-| 0 | 64 | 1.06× | 1.11× | 0.92× |
-| 0.25 | 64 | 1.25× | 1.35× | 0.99× |
-| 0.5 | 64 | 1.29× | 1.40× | 1.01× |
-| 1 | 64 | 1.32× | 1.43× | 1.05× |
+| BF16 logit gap | Buffer cap | A6000, all 256 | L40S, all 256 | A6000 GSM8K, 128 | A6000 HumanEval, 128 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 48 | 1.14× | 1.11× | 1.18× | 1.00× |
+| 0 | 64 | 1.06× | 1.07× | 1.11× | 0.92× |
+| 0.25 | 64 | 1.25× | 1.29× | 1.35× | 0.99× |
+| 0.5 | 64 | 1.29× | 1.39× | 1.40× | 1.01× |
+| 1 | 64 | 1.32× | 1.38× | 1.43× | 1.05× |
+
+On L40S, all nine settings passed independent replay and completed the same 256 questions with identical engine-source, experiment-script, model and input hashes across the two cards. For the tuned exact policy the ratio of A6000 to L40S speedups was 1.025 [0.997, 1.053]. At gap 1 it was 0.957 [0.926, 0.989]. The relaxed difference was largest on code, where hierarchy reached 1.05× on A6000 versus 1.17× on L40S. On math it reached 1.43× versus 1.46×. These intervals resample matched prompts and describe the two measured allocations. [Paired hardware comparison](measurements/cross-gpu-8b-frontier.json) · [L40S per-method timings](measurements/l40s-8b-frontier.json) · [Hardware threshold figure](hardware-thresholds.png)
+
+At gap 1, hierarchy produced the same tokens across GPUs on 170/256 questions, and direct DFlash did so on 165/256. Both conditions held on 131 questions. On that subset, the A6000-to-L40S ratio of speedups was 0.949, close to 0.957 on all prompts. This subset was selected after generation and includes 108 code questions and 23 math questions.
 
 GSM8K accounts for most of the overall time saved. On HumanEval alone, the gap-1 interval is 1.00–1.11× (unrounded lower bound 0.996). On GSM8K the corresponding interval is 1.35–1.51×. The exact K=48 and relaxed K=64 hierarchy each passed 113/128 GSM8K items under the strict lm-eval scorer, matching their direct baselines. Accuracy inference uses paired score changes across the full threshold sweep. [GSM8K quality](measurements/a6000-8b-frontier.quality.json)
 

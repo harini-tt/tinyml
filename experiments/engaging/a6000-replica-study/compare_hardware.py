@@ -35,7 +35,24 @@ def timings(folder, result, arm):
         [tuple(r[k] for k in task_keys) for r in rows],
         np.array([r["latency_s"] for r in rows]),
         np.array([r["completion_tokens"] for r in rows]),
+        [r["token_ids"] for r in rows],
     )
+
+
+def same_output_subset(records, indices):
+    candidate = np.array([records[0][3][i] == records[2][3][i] for i in indices])
+    baseline = np.array([records[1][3][i] == records[3][3][i] for i in indices])
+    same = indices[candidate & baseline]
+    ratio = None
+    if len(same):
+        a_candidate, a_baseline, l_candidate, l_baseline = (r[1][same].sum() for r in records)
+        ratio = float((a_baseline / a_candidate) / (l_baseline / l_candidate))
+    return {
+        "candidate_identical": int(candidate.sum()),
+        "baseline_identical": int(baseline.sum()),
+        "both_identical": len(same),
+        "relative_speedup_on_both_identical": ratio,
+    }
 
 
 def compare(a6000, l40s, a_folder, l_folder):
@@ -132,6 +149,8 @@ def compare(a6000, l40s, a_folder, l_folder):
             }
         )
         for domain, observed in out.items():
+            indices = np.arange(len(ids)) if domain == "all" else groups[domain]
+            observed["across_card_token_sequences"] = same_output_subset(records, indices)
             for run, field in (
                 (a6000, "a6000_completion_speedup"),
                 (l40s, "l40s_completion_speedup"),
@@ -155,6 +174,7 @@ def compare(a6000, l40s, a_folder, l_folder):
         unavailable=unavailable,
         comparisons=comparisons,
         interval_scope="Prompt-level uncertainty conditional on these allocations, stratified by dataset.",
+        equal_output_scope="The subset requires each method to produce identical tokens on both cards. Its timing ratio is descriptive and selected after generation.",
     )
 
 
