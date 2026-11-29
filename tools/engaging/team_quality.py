@@ -124,6 +124,14 @@ def score(task, manifest, files):
         samples = (grade_math if task == "gsm8k" else grade_instructions)(
             [ids[k] for k in order], records
         )
+        if task == "ifeval":
+            for prompt_id, metrics in zip(order, samples, strict=True):
+                expected = len(ids[prompt_id]["instruction_id_list"])
+                if any(
+                    len(metrics[name]) != expected
+                    for name in ("inst_level_strict_acc", "inst_level_loose_acc")
+                ):
+                    raise ValueError(f"Incomplete instruction-level grades for {prompt_id}")
         all_grades[key] = dict(zip(order, samples, strict=True))
         summaries[key] = {
             m: float(
@@ -184,6 +192,11 @@ def score(task, manifest, files):
         evaluation="official scoring of native timed completions",
         task_sha256=sha256(manifest.read_bytes()).hexdigest(),
         prompt_count=len(ids),
+        **(
+            {"instruction_count": sum(len(doc["instruction_id_list"]) for doc in docs)}
+            if task == "ifeval"
+            else {}
+        ),
         primary=primary,
         input_hashes=hashes,
         summary=summaries,

@@ -63,3 +63,19 @@ To reproduce the fixed-buffer analysis, run `python replay_acceptance.py --devic
 Run `python precision_rejections.py MIDDLE_RUN rejection-counts.json` to classify the first rejected token of each exact buffer. The alternative replay accepts tied maximum logits while retaining the native stop-token rule. It measures acceptance on the same histories and excludes warm-up requests by request ID.
 
 For the isolated 4B L40S diagnostic, choose the `quarter-gap qwen3_4b` suite in `team_panel.sbatch`. To retain independently qualified cells after a finite replay-gap failure in a stock threshold panel, export `APPTAINERENV_TINYML_TEAM_KEEP_PASSING=1`. A failed required baseline aborts the run. Each rejected setting is recorded, and only passing comparisons supply speed ratios.
+
+### Continuing the IFEval allocation
+
+Allocation `30923204` reached its six-hour limit after five complete conditions and 221 complete responses at gap 0.5. Allocation `30953373` uses the original source checkout, repeats the six-method smoke and the independent guards for the two remaining policies, and runs the native worker on each missing suffix. Its plan records the original prefix digest and the ordered missing prompt IDs. Use the five complete conditions from the original allocation for same-allocation timing. [Archived recovery launcher and sources](ifeval-recovery/)
+
+To reconstruct the original source on another machine, start a disposable checkout at `575f88aa7ab124ec11ad7af42f19e35721824d3b`. The following commands assume that `SRC` names that checkout and `REC` names a copy of the archived recovery directory under `STATE`, which the launcher mounts in the container. Both commits are reachable from the repository. Install the locked manifests and point the launcher at the study images and q276 weights as described above.
+
+```bash
+git -C "$SRC" restore --source=dbf6d989297c2d85760c87d7881c41cb72190032 -- \
+    config.py tools/engaging_replica.py tools/engaging/middle_precision.py tools/engaging/team_panel.sbatch
+cp "$REC/pinned_team_panel.py" "$SRC/tools/engaging/team_panel.py"
+sbatch -p mit_preemptable --gres=gpu:rtx_a6000:1 --time=2:20:00 \
+    "$REC/recover.sbatch" "$STATE" "$SRC" "$ORIGINAL_RUN" "$REC"
+```
+
+All 42 engine-source hashes from the original allocation can be reconstructed from these commits. The archived native panel has SHA-256 `f077097f5630af12fb8c7f4966c4590db6fc3526dca256fb8abf3512b869c7af`. Its middle-precision helper in the original checkout and the published copy have identical Python syntax trees. To assemble the native responses after the continuation, run `ifeval_join.py ORIGINAL_RUN SUPPLEMENT_RUN PRIVATE_OUTPUT` with the original checkout and its plugin on the Python module path. The join checks the per-record prompt manifest, generation limits, policy, verifier, draft head and middle weights. Its provenance file gives the native record counts and file hashes separately for each allocation.
