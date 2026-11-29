@@ -311,8 +311,24 @@ def test_quantize_a_tied_output_leaves_inputs_intact(tmp_path):
     assert json.loads((parent/"config.json").read_text())==cfg
 
 
-def test_backlog_promotion_requires_both_orders_and_first_qualifying_batch():
+def test_backlog_promotion_requires_both_orders_and_first_qualifying_batch(monkeypatch):
+    from tools.engaging import backlog
     from tools.engaging.backlog import ordered_tasks, smallest_w8_batch
+
+    def manifest(phase):
+        if phase == "confirmation":
+            return [
+                {"prompt_id": f"{d}/confirm-{i}", "dataset": d}
+                for d in ("gsm8k", "mbpp")
+                for i in range(128)
+            ]
+        return [
+            {"prompt_id": f"{d}/timing-{i}", "dataset": d}
+            for d in ("gsm8k", "humaneval")
+            for i in range(16)
+        ]
+
+    monkeypatch.setattr(backlog, "panel", manifest)
     tasks = ordered_tasks(True)
     assert len({r["prompt_id"] for r in tasks}) == 64
     assert [r["dataset"] for r in tasks] == ["gsm8k", "mbpp"] * 32
@@ -324,9 +340,18 @@ def test_backlog_promotion_requires_both_orders_and_first_qualifying_batch():
     assert smallest_w8_batch({"forward": rows, "reverse": {k: {"seconds": 12} for k in rows}}) is None
 
 
-def test_open_loop_arrival_lock_and_qualification():
+def test_open_loop_arrival_lock_and_qualification(monkeypatch):
     from tools.engaging import arrival_load as load
+    from tools.engaging import backlog
     from tools.engaging.backlog import ordered_tasks
+
+    confirmation = [
+        {"prompt_id": f"{d}/confirm-{i}", "dataset": d}
+        for d in ("gsm8k", "mbpp")
+        for i in range(128)
+    ]
+    monkeypatch.setattr(backlog, "panel", lambda phase: list(confirmation))
+    monkeypatch.setattr(load, "panel", lambda phase: list(confirmation))
     a,b=load.arrivals(1),load.arrivals(2)
     assert len(a)==64 and a==sorted(a) and all(abs(x/2-y)<1e-10 for x,y in zip(a,b,strict=True))
     assert abs(a[-1]-63)<1e-9 and a[0]==0
