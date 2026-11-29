@@ -105,6 +105,7 @@ def score(task, manifest, files):
     all_grades = {}
     summaries = {}
     hashes = {}
+    capped = {}
     for file in files:
         key = (
             file.parent.parent.name
@@ -125,6 +126,7 @@ def score(task, manifest, files):
             [ids[k] for k in order], records
         )
         if task == "ifeval":
+            capped[key] = {r["prompt_id"] for r in records if r["cap_hit"]}
             for prompt_id, metrics in zip(order, samples, strict=True):
                 expected = len(ids[prompt_id]["instruction_id_list"])
                 if any(
@@ -184,7 +186,17 @@ def score(task, manifest, files):
                 references.append("hier-0")
             for other in dict.fromkeys(references):
                 if other in primary_grades and other != k:
-                    pair[k + "_vs_" + other] = difference(primary_grades[other], vals)
+                    baseline = primary_grades[other]
+                    stats = difference(baseline, vals)
+                    if task == "ifeval":
+                        ids_at_cap = capped[other] | capped[k]
+                        stats["wins_with_either_response_capped"] = sum(
+                            vals[pid] and not baseline[pid] for pid in ids_at_cap
+                        )
+                        stats["losses_with_either_response_capped"] = sum(
+                            baseline[pid] and not vals[pid] for pid in ids_at_cap
+                        )
+                    pair[k + "_vs_" + other] = stats
     return dict(
         task=task,
         harness_revision="d6de81643928d653435c431bae19945d41d32520",
