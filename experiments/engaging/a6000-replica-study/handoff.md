@@ -16,7 +16,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover all three 8B workloads and 4B chat. The 8B buffer sweep covers five caps, and the exact batch sweep covers occupancies 1, 2, 4 and 8. | The L40S 4B chat reference, 4B math/code acceptance traces, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, and the exact batch sweep covers occupancies 1, 2, 4 and 8. | The L40S 4B chat reference, the source-matched L40S 8B threshold rerun, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover the packed and dense BF16 middles on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -139,6 +139,16 @@ The smaller target changes the conclusion on the same 256 questions. Exact hiera
 | 0.25 | 64 | 0.98× | 1.06× | 0.79× |
 | 0.5 | 64 | 1.03× | 1.13× | 0.81× |
 | 1 | 64 | 1.08× | 1.20× | 0.85× |
+
+At K=64 and gap 1, the 4B hierarchy accepted a smaller share of its proposed tokens than 8B on all three workloads. The largest difference was on chat, at 67.4% versus 82.7%. The 4B direct DFlash baseline used a 16-token block, accepting 5.0 tokens per check on math, 5.3 on code, and 2.5 on chat. [Math/code native traces](measurements/a6000-4b-frontier.json) · [Chat native traces](measurements/a6000-4b-chat.json)
+
+| Qwen3-4B at gap 1 | Completion speed vs direct | Tokens/s vs direct | Hierarchy accepted per check | Accepted share |
+|---|---:|---:|---:|---:|
+| GSM8K math | 1.20× | 1.18× | 46.6 | 91.1% |
+| HumanEval code | 0.85× | 0.86× | 27.2 | 67.8% |
+| MT-Bench first-turn chat | 0.98× | 0.94× | 37.2 | 67.4% |
+
+All 1,280 separately traced 4B math/code responses matched their timed outputs. At K=64, increasing the allowed gap through 0, 0.25, 0.5 and 1 gave mean accepted lengths of 30.3, 34.5, 37.2 and 39.9. The corresponding acceptance fractions were 62.0%, 71.7%, 78.3% and 84.2%. Rescoring the same exact proposals on fixed histories gave 62.0%, 74.4%, 80.5% and 86.4%. [Fixed-buffer 4B math/code replay](measurements/a6000-4b-math-code-fixed-buffer.json)
 
 Direct DFlash finished the 4B code workloads faster at every tested threshold. The gain on math was large enough to produce an overall win at gap 1. The strict GSM8K counts were 115 versus 113 for K=48 exact hierarchy versus exact direct, and 111 versus 113 for K=64 relaxed hierarchy versus relaxed direct. [GSM8K quality](measurements/a6000-4b-frontier.quality.json)
 
