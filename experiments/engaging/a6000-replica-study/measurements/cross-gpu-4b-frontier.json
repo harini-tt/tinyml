@@ -34,6 +34,12 @@
             0.912158481618171,
             0.9738409313543684
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 193,
+          "baseline_identical": 190,
+          "both_identical": 167,
+          "relative_speedup_on_both_identical": 0.9154983259658256
         }
       },
       "gsm8k": {
@@ -53,6 +59,12 @@
             0.9033062369210695,
             0.9848551558513363
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 73,
+          "baseline_identical": 75,
+          "both_identical": 57,
+          "relative_speedup_on_both_identical": 0.9120007086350821
         }
       },
       "humaneval": {
@@ -72,6 +84,12 @@
             0.9055967111206888,
             0.9658073172043808
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 120,
+          "baseline_identical": 115,
+          "both_identical": 110,
+          "relative_speedup_on_both_identical": 0.9206658426053121
         }
       }
     },
@@ -93,6 +111,12 @@
             0.9065829099892649,
             0.9488388586916848
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 186,
+          "baseline_identical": 184,
+          "both_identical": 157,
+          "relative_speedup_on_both_identical": 0.9148223128044429
         }
       },
       "gsm8k": {
@@ -112,6 +136,12 @@
             0.9114025656202073,
             0.9657211190181197
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 72,
+          "baseline_identical": 72,
+          "both_identical": 53,
+          "relative_speedup_on_both_identical": 0.9289698648842575
         }
       },
       "humaneval": {
@@ -131,6 +161,12 @@
             0.8762469387371031,
             0.9560831736516462
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 114,
+          "baseline_identical": 112,
+          "both_identical": 104,
+          "relative_speedup_on_both_identical": 0.9068497102989864
         }
       }
     },
@@ -152,6 +188,12 @@
             0.9045820193120959,
             0.9603973836895073
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 193,
+          "baseline_identical": 177,
+          "both_identical": 156,
+          "relative_speedup_on_both_identical": 0.9268475337392024
         }
       },
       "gsm8k": {
@@ -171,6 +213,12 @@
             0.914261417509059,
             0.9674831825446462
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 79,
+          "baseline_identical": 65,
+          "both_identical": 50,
+          "relative_speedup_on_both_identical": 0.9196387984938208
         }
       },
       "humaneval": {
@@ -190,6 +238,12 @@
             0.8394182749130327,
             0.9867752863610022
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 114,
+          "baseline_identical": 112,
+          "both_identical": 106,
+          "relative_speedup_on_both_identical": 0.9396728330291751
         }
       }
     },
@@ -211,6 +265,12 @@
             0.8651046714925689,
             0.9227330943842257
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 197,
+          "baseline_identical": 190,
+          "both_identical": 164,
+          "relative_speedup_on_both_identical": 0.8639345572564407
         }
       },
       "gsm8k": {
@@ -230,6 +290,12 @@
             0.8641347466927223,
             0.9431422321203005
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 79,
+          "baseline_identical": 75,
+          "both_identical": 55,
+          "relative_speedup_on_both_identical": 0.8712442375258074
         }
       },
       "humaneval": {
@@ -249,9 +315,16 @@
             0.842060065059875,
             0.8948282266324397
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 118,
+          "baseline_identical": 115,
+          "both_identical": 109,
+          "relative_speedup_on_both_identical": 0.857288405423351
         }
       }
     }
   },
-  "interval_scope": "Prompt-level uncertainty conditional on these allocations, stratified by dataset."
+  "interval_scope": "Prompt-level uncertainty conditional on these allocations, stratified by dataset.",
+  "equal_output_scope": "The subset requires each method to produce identical tokens on both cards. Its timing ratio is descriptive and selected after generation."
 }

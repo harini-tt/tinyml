@@ -622,5 +622,9 @@
         }
       }
     }
-  }
+  },
+  "timing_job": "30922579",
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_4b",
+  "source_receipt_sha256": "217227ca8f0ae26a614bbba119d51f646e243e40cab87413ae0adb284b04388a"
 }

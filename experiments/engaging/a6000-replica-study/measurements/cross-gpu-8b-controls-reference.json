@@ -28,6 +28,12 @@
             0.9408840009190895,
             0.9912136315916142
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 179,
+          "baseline_identical": 185,
+          "both_identical": 161,
+          "relative_speedup_on_both_identical": 0.9395850210454134
         }
       },
       "gsm8k": {
@@ -47,6 +53,12 @@
             0.9458834571272139,
             1.006735954270224
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 66,
+          "baseline_identical": 65,
+          "both_identical": 51,
+          "relative_speedup_on_both_identical": 0.9631512156136078
         }
       },
       "humaneval": {
@@ -66,6 +78,12 @@
             0.9001572350004448,
             0.9666046689484312
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 113,
+          "baseline_identical": 120,
+          "both_identical": 110,
+          "relative_speedup_on_both_identical": 0.9117554213644926
         }
       }
     },
@@ -87,6 +105,12 @@
             0.9328414956857528,
             0.9686974802637783
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 170,
+          "baseline_identical": 165,
+          "both_identical": 131,
+          "relative_speedup_on_both_identical": 0.9338356102250013
         }
       },
       "gsm8k": {
@@ -106,6 +130,12 @@
             0.9527879504915905,
             0.9894905541172606
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 53,
+          "baseline_identical": 50,
+          "both_identical": 23,
+          "relative_speedup_on_both_identical": 0.9717556728919636
         }
       },
       "humaneval": {
@@ -125,9 +155,16 @@
             0.8624896325440092,
             0.9340703452899799
           ]
+        },
+        "across_card_token_sequences": {
+          "candidate_identical": 117,
+          "baseline_identical": 115,
+          "both_identical": 108,
+          "relative_speedup_on_both_identical": 0.9158649804845298
         }
       }
     }
   },
-  "interval_scope": "Prompt-level uncertainty conditional on these allocations, stratified by dataset."
+  "interval_scope": "Prompt-level uncertainty conditional on these allocations, stratified by dataset.",
+  "equal_output_scope": "The subset requires each method to produce identical tokens on both cards. Its timing ratio is descriptive and selected after generation."
 }
