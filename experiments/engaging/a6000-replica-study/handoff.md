@@ -2,9 +2,19 @@
 
 The team asked whether the hierarchy transfers from L40S to RTX A6000, and how end-to-end speed changes when the middle model uses fewer bits. The two experiments share the pinned merged implementation at `575f88a`. [Experiment protocol](protocol.md)
 
+On RTX A6000, math benefited most from the extra verifier. For Qwen3-8B, relaxed hierarchy also improved chat completion speed. For Qwen3-4B, direct DFlash was competitive on chat and faster on code. Each number below is direct DFlash completion time divided by hierarchy completion time at the same verification threshold. Exact uses K=48, relaxed uses K=64 and gap 1.
+
+| RTX A6000 workload | 8B exact | 8B relaxed | 4B exact | 4B relaxed |
+|---|---:|---:|---:|---:|
+| GSM8K math, 128 | 1.18× | 1.43× | 0.91× | 1.20× |
+| HumanEval code, 128 | 1.00× | 1.05× | 0.76× | 0.85× |
+| MT-Bench first-turn chat, 40 | 0.65× | 1.22× | 0.52× | 0.98× |
+
+For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact decoding at similar speeds. Under the relaxed policy, INT4 finished 1.24× faster than INT8 [1.20, 1.27]. Both scored 114/128, with three tasks gained and three lost by INT4.
+
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math/code threshold sweeps, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native 8B acceptance traces cover all three workloads on A6000. | 4B chat and acceptance traces, A6000 buffer and batch sweeps, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. 8B chat timing is available on both cards, and native 8B acceptance traces cover all three workloads on A6000. | The L40S 4B chat reference, 4B acceptance traces, A6000 buffer and batch sweeps, and IFEval. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover packed weights on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -125,6 +135,10 @@ On the 40 MT-Bench first turns, exact Qwen3-8B hierarchy on L40S took longer tha
 
 All 200 traced chat responses matched their corresponding timed token sequences. At fixed K=64, the four thresholds accepted 18.0, 26.8, 35.5 and 45.5 draft tokens per final check, or 32.8%, 49.9%, 65.1% and 82.7% of proposed tokens. The relaxed run needed 414 final checks on the panel, down from 1,070 in exact mode. For comparison, at gap 1 the same production NVFP4 middle accepted 98.9% of proposed tokens on GSM8K. Rescoring only the original exact K=64 chat proposals at the four gaps gave 32.8%, 48.9%, 62.6% and 82.7%. Thus much of the increase in acceptance is already visible before any answers are regenerated. [Fixed-buffer chat replay](measurements/l40s-8b-chat-fixed-buffer.json)
 
-The initial L40S Qwen3-4B chat and math/code runs both stopped during the direct DFlash gap-0.25 smoke test. At token 19 on HumanEval/126, independent BF16 replay measured a 0.75-nat gap, above the 0.50 bound including numerical tolerance. A 4B A6000 run passed that guard. The L40S comparison at this setting remains unqualified.
+### Qwen3-4B chat
+
+On RTX A6000, the 4B hierarchy reached **0.52×** [0.46, 0.59] direct DFlash in exact mode at K=48. At fixed K=64, the four thresholds gave 0.40×, 0.51×, 0.69× and **0.98×** [0.86, 1.12]. At gap 1 hierarchy generated 3.5% fewer tokens and achieved 0.94× direct token throughput [0.86, 1.04]. Neither method hit the output cap at that threshold. On the same 40 prompts the relaxed hierarchy was 2.68× faster than plain BF16 [2.19, 3.39]. Direct DFlash already captures most of that gain for this model and workload. [Paired A6000 4B chat measurements](measurements/a6000-4b-chat.json)
+
+The initial L40S Qwen3-4B chat and math/code runs both stopped during the direct DFlash gap-0.25 smoke test. At token 19 on HumanEval/126, independent BF16 replay measured a 0.75-nat gap, above the 0.50 bound including numerical tolerance. The 4B A6000 math/code and chat runs both passed that guard. The L40S comparison at this setting remains unqualified.
 
 A focused rerun reproduced the stock failure. Three scoring shapes on the same answer measured gaps of 0.75, 1.00 and 0.75 nats at token 19. The repository's deterministic FlashInfer configuration with radix caching disabled generated exactly the same 47 tokens on this question, but all three replays agreed with the emitted token. Its six-prompt guard passed all 254 tokens. Five of the six complete answers matched between configurations. This isolates a numerical sensitivity in the stock verification/replay setup on L40S. The diagnostic does not establish a throughput number for the changed configuration. [Kernel and replay-shape diagnostic](measurements/l40s-4b-quarter-probe.json)
