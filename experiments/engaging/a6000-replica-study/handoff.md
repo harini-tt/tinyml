@@ -16,7 +16,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, and the exact batch sweep covers occupancies 1, 2, 4 and 8. | The L40S 4B chat reference and the remaining two IFEval quality conditions. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B chat reference. The merged study contains calibrated replicas for the two Qwen models. Extending the comparison to the team's two other models requires their model IDs, compatible drafters and calibrated middle checkpoints. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. Native traces and independent scoring are complete. | Follow-ups cover the packed and dense BF16 middles on RTX A6000 and a matched-width L40S test to separate the effects of buffer size and verification threshold. |
 
 ## Starting evidence
@@ -144,7 +144,21 @@ The repository grader gave hierarchy versus direct 54/64 versus 55/64 at batch 1
 
 On all 541 IFEval prompts, exact Qwen3-8B hierarchy at K=64 took 92.2 request-minutes, versus 75.3 for plain BF16 and 41.0 for exact direct DFlash. Its completion speed relative to exact DFlash was 0.445× [0.429, 0.461]. At gap 0.25 the hierarchy finished in 59.2 minutes, or 1.27× plain BF16 [1.21, 1.34]. It issued 8,775 final checks versus 13,351 at gap 0 while generating nearly the same number of tokens (187,894 versus 187,819). Direct DFlash at gap 1 took 37.5 minutes. The original allocation did not include a direct gap-0.25 condition. [Five complete timing conditions](measurements/a6000-8b-ifeval-original-timings.json)
 
-The six-hour allocation completed five conditions and saved 221 of 541 responses at gap 0.5. The continuation covers the remaining 320 responses at gap 0.5 and all 541 at gap 1, with a fresh correctness smoke. The seven-condition quality analysis uses the same 541 prompts and 834 instructions in every condition.
+All seven settings completed all 541 IFEval prompts, containing 834 individual instructions. A strict prompt pass requires satisfying every instruction in that prompt. The official loose scorer also checks the framework’s permitted response transformations. [Official lm-eval grades and paired comparisons](measurements/a6000-8b-ifeval.quality.json) · [Accuracy across thresholds](a6000-quality.png)
+
+| Serving policy | Strict prompts / 541 | Loose prompts / 541 | Strict instructions / 834 | Loose instructions / 834 |
+|---|---:|---:|---:|---:|
+| Plain BF16 | 435 | 455 | 724 | 744 |
+| Direct DFlash, exact | 435 | 452 | 722 | 740 |
+| Direct DFlash, gap 1 | 443 | 458 | 732 | 748 |
+| Hierarchy K=64, exact | 442 | 462 | 731 | 751 |
+| Hierarchy K=64, gap 0.25 | 447 | 463 | 732 | 748 |
+| Hierarchy K=64, gap 0.5 | 443 | 462 | 730 | 749 |
+| Hierarchy K=64, gap 1 | 437 | 456 | 725 | 744 |
+
+At gap 1, hierarchy gained 19 strict prompt passes and lost 17 against plain BF16. The net difference was +0.37 percentage points [−1.85, +2.59]. Against exact hierarchy at the same buffer size it gained 19 and lost 24 (−0.92 points [−3.33, +1.48]). Against direct DFlash at the same gap it gained 15 and lost 21. Gap 0.25 had the highest observed strict score, with 20 gains and eight losses against plain BF16. The conservative lower bounds adjusted for the four hierarchy thresholds reached −1.36 points at gap 0.25 and −3.70 at gap 1. These bounds leave room for a decrease greater than one point.
+
+The first six-hour allocation saved 221 gap-0.5 responses. Slurm returned the same physical RTX A6000 for a fresh smoke-tested continuation that generated the other 320 and all 541 gap-1 responses. The complete gap-1 arm took 31.4 request-minutes, generated 185,002 tokens and reached 98.2 tokens/s. Comparing adjacent thresholds **within one allocation**, gap 0.5 was 1.35× faster than gap 0.25 [1.30, 1.42] on the first 221 prompts. Gap 1 was 1.47× faster than gap 0.5 [1.42, 1.52] on the last 320. Its token-rate ratio was 1.45× [1.37, 1.52]. The two paired comparisons cover different questions. [Native timings by allocation and prompt subset](measurements/a6000-8b-ifeval-continuation-timings.json)
 
 ## RTX A6000 results on Qwen3-4B
 

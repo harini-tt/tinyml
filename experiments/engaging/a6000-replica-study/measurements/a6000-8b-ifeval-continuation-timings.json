@@ -1,0 +1,193 @@
+{
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_8b",
+  "native_timings_by_job": {
+    "30923204": {
+      "target": {
+        "prompts": 541,
+        "seconds": 4519.100314565469,
+        "sum_server_first_token_seconds": 28.336003468488343,
+        "tokens": 190012,
+        "tokens_per_s": 42.046422246386996,
+        "mean_tokens": 351.2236598890943,
+        "cap_hits": 28,
+        "passed": null,
+        "max_sampled_device_bytes": 20179058688,
+        "outer_checks": null,
+        "native_file_sha256": "9800c70903c40a9f0cb6c14f1669c3073dd50e4a4f9c399e862aa6248b9ff8c2"
+      },
+      "direct-0": {
+        "prompts": 541,
+        "seconds": 2459.5744422510616,
+        "sum_server_first_token_seconds": 32.55943174113054,
+        "tokens": 189105,
+        "tokens_per_s": 76.88525167261315,
+        "mean_tokens": 349.547134935305,
+        "cap_hits": 29,
+        "passed": null,
+        "max_sampled_device_bytes": 23083614208,
+        "outer_checks": null,
+        "direct_scheduler": {
+          "calls": 79399,
+          "accepted": 110090,
+          "nominal_proposals": 1190985,
+          "accepted_per_check": 1.38654139220897,
+          "requests_with_draft_slots": 541
+        },
+        "native_file_sha256": "4074325b83b970ed0c7ff7ccb842c8e9e92905971a15b2d19f191ad967ee0cab"
+      },
+      "direct-1": {
+        "prompts": 541,
+        "seconds": 2249.5986510896473,
+        "sum_server_first_token_seconds": 32.73621567024384,
+        "tokens": 189639,
+        "tokens_per_s": 84.29903703406995,
+        "mean_tokens": 350.53419593345654,
+        "cap_hits": 29,
+        "passed": null,
+        "max_sampled_device_bytes": 23083614208,
+        "outer_checks": null,
+        "direct_scheduler": {
+          "calls": 72209,
+          "accepted": 117848,
+          "nominal_proposals": 1083135,
+          "accepted_per_check": 1.6320403273830133,
+          "requests_with_draft_slots": 541
+        },
+        "native_file_sha256": "e41865e931d27eda0ea4fe0fe4a70de7e965cb839b911284980c3ce102f630f5"
+      },
+      "hier-0": {
+        "prompts": 541,
+        "seconds": 5532.980082032154,
+        "sum_server_first_token_seconds": 30.968503028794657,
+        "tokens": 187819,
+        "tokens_per_s": 33.94535986310975,
+        "mean_tokens": 347.1700554528651,
+        "cap_hits": 27,
+        "passed": null,
+        "max_sampled_device_bytes": 30943739904,
+        "outer_checks": 13351,
+        "native_file_sha256": "d02a13bc0c61e9885cb363152a03c156d819649a07f1d1b86f02a4cba844d220"
+      },
+      "hier-0.25": {
+        "prompts": 541,
+        "seconds": 3554.2806695330655,
+        "sum_server_first_token_seconds": 29.620994651457295,
+        "tokens": 187894,
+        "tokens_per_s": 52.86414255649768,
+        "mean_tokens": 347.3086876155268,
+        "cap_hits": 25,
+        "passed": null,
+        "max_sampled_device_bytes": 30943739904,
+        "outer_checks": 8775,
+        "native_file_sha256": "fd191fa276965ae9da818884eaf1c6b70ae8680e205c1f6be68242508e10227e"
+      },
+      "hier-0.5": {
+        "prompts": 221,
+        "seconds": 1127.7618267469807,
+        "sum_server_first_token_seconds": 11.554777038225438,
+        "tokens": 81303,
+        "tokens_per_s": 72.09234970695701,
+        "mean_tokens": 367.8868778280543,
+        "cap_hits": 13,
+        "passed": null,
+        "max_sampled_device_bytes": 30922702848,
+        "outer_checks": 2885,
+        "native_file_sha256": "1b5fad5409a5c8f54bcaabe2c5d3a2433354df3d9cfd0375c814a174a3d3e27b"
+      }
+    },
+    "30953373": {
+      "hier-0.5": {
+        "prompts": 320,
+        "seconds": 1592.2838850851986,
+        "sum_server_first_token_seconds": 20.810626084683463,
+        "tokens": 107198,
+        "tokens_per_s": 67.32342203806462,
+        "mean_tokens": 334.99375,
+        "cap_hits": 14,
+        "passed": null,
+        "max_sampled_device_bytes": 30943674368,
+        "outer_checks": 3791,
+        "native_file_sha256": "c8290a9c2f16a162624326f88c85b9ac85901007247d2e6f78ef4df5d3222b24"
+      },
+      "hier-1": {
+        "prompts": 541,
+        "seconds": 1884.0855689631426,
+        "sum_server_first_token_seconds": 34.28022290894296,
+        "tokens": 185002,
+        "tokens_per_s": 98.19193090142453,
+        "mean_tokens": 341.9630314232902,
+        "cap_hits": 25,
+        "passed": null,
+        "max_sampled_device_bytes": 30943739904,
+        "outer_checks": 4602,
+        "native_file_sha256": "a7c01cb78259156004221cf09817f421cba2ded1e6f6cb16cf0a969aead36b3f"
+      }
+    }
+  },
+  "within_job_adjacent_thresholds": {
+    "30923204": {
+      "hier-0.5_vs_hier-0.25": {
+        "pairs": 221,
+        "completion_time_speedup": {
+          "estimate": 1.3547648020768763,
+          "paired_95pct": [
+            1.2990116467117627,
+            1.4152155335171865
+          ]
+        },
+        "token_rate_speedup": {
+          "estimate": 1.3515232607334693,
+          "paired_95pct": [
+            1.2884766096899796,
+            1.419733817234558
+          ]
+        },
+        "output_length_ratio": {
+          "estimate": 0.9976073032467054,
+          "paired_95pct": [
+            0.9743036139757402,
+            1.022590775791729
+          ]
+        },
+        "caps_reference_candidate": [
+          12,
+          13
+        ],
+        "identical_outputs": 36
+      }
+    },
+    "30953373": {
+      "hier-1_vs_hier-0.5": {
+        "pairs": 320,
+        "completion_time_speedup": {
+          "estimate": 1.4651073000280996,
+          "paired_95pct": [
+            1.4152403814447707,
+            1.520434891004963
+          ]
+        },
+        "token_rate_speedup": {
+          "estimate": 1.4462600923680804,
+          "paired_95pct": [
+            1.370309064749848,
+            1.5189645068842879
+          ]
+        },
+        "output_length_ratio": {
+          "estimate": 0.9871359540289931,
+          "paired_95pct": [
+            0.9392409626917699,
+            1.0314361505928742
+          ]
+        },
+        "caps_reference_candidate": [
+          14,
+          13
+        ],
+        "identical_outputs": 55
+      }
+    }
+  },
+  "scope": "Each ratio uses only common prompts measured within one allocation. The prefix and suffix cover different questions."
+}

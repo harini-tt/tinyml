@@ -1,0 +1,264 @@
+{
+  "task": "ifeval",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "installed": "0.4.14.dev0",
+  "evaluation": "official scoring of native timed completions",
+  "task_sha256": "6a85310ca8ce15eff755aa08a3a4ff931c7e273e7515ebb3c492ea85fd8288f2",
+  "prompt_count": 541,
+  "instruction_count": 834,
+  "primary": "prompt_level_strict_acc",
+  "input_hashes": {
+    "direct-0": "4074325b83b970ed0c7ff7ccb842c8e9e92905971a15b2d19f191ad967ee0cab",
+    "direct-1": "e41865e931d27eda0ea4fe0fe4a70de7e965cb839b911284980c3ce102f630f5",
+    "hier-0": "d02a13bc0c61e9885cb363152a03c156d819649a07f1d1b86f02a4cba844d220",
+    "hier-0.25": "fd191fa276965ae9da818884eaf1c6b70ae8680e205c1f6be68242508e10227e",
+    "hier-0.5": "b5804161b6e6e24a80c579786bb176bd217f784c8fe007f78fdd995bebf97224",
+    "hier-1": "a7c01cb78259156004221cf09817f421cba2ded1e6f6cb16cf0a969aead36b3f",
+    "target": "9800c70903c40a9f0cb6c14f1669c3073dd50e4a4f9c399e862aa6248b9ff8c2"
+  },
+  "summary": {
+    "direct-0": {
+      "prompt_level_strict_acc": 0.8040665434380776,
+      "inst_level_strict_acc": 0.8657074340527577,
+      "prompt_level_loose_acc": 0.8354898336414048,
+      "inst_level_loose_acc": 0.8872901678657075
+    },
+    "direct-1": {
+      "prompt_level_strict_acc": 0.8188539741219963,
+      "inst_level_strict_acc": 0.8776978417266187,
+      "prompt_level_loose_acc": 0.8465804066543438,
+      "inst_level_loose_acc": 0.8968824940047961
+    },
+    "hier-0": {
+      "prompt_level_strict_acc": 0.8170055452865065,
+      "inst_level_strict_acc": 0.8764988009592326,
+      "prompt_level_loose_acc": 0.8539741219963032,
+      "inst_level_loose_acc": 0.9004796163069544
+    },
+    "hier-0.25": {
+      "prompt_level_strict_acc": 0.8262476894639557,
+      "inst_level_strict_acc": 0.8776978417266187,
+      "prompt_level_loose_acc": 0.8558225508317929,
+      "inst_level_loose_acc": 0.8968824940047961
+    },
+    "hier-0.5": {
+      "prompt_level_strict_acc": 0.8188539741219963,
+      "inst_level_strict_acc": 0.8752997601918465,
+      "prompt_level_loose_acc": 0.8539741219963032,
+      "inst_level_loose_acc": 0.8980815347721822
+    },
+    "hier-1": {
+      "prompt_level_strict_acc": 0.8077634011090573,
+      "inst_level_strict_acc": 0.8693045563549161,
+      "prompt_level_loose_acc": 0.8428835489833642,
+      "inst_level_loose_acc": 0.8920863309352518
+    },
+    "target": {
+      "prompt_level_strict_acc": 0.8040665434380776,
+      "inst_level_strict_acc": 0.86810551558753,
+      "prompt_level_loose_acc": 0.8410351201478743,
+      "inst_level_loose_acc": 0.8920863309352518
+    }
+  },
+  "paired": {
+    "direct-0_vs_target": {
+      "one_sided_lower_95": -0.025896449471335348,
+      "lower_95_adjusted_four_thresholds": -0.03263211315778641,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.0166358595194085,
+        0.0166358595194085
+      ],
+      "wins": 11,
+      "losses": 11
+    },
+    "direct-1_vs_target": {
+      "one_sided_lower_95": -0.017380705228350085,
+      "lower_95_adjusted_four_thresholds": -0.025802929636776606,
+      "difference": 0.014787430683918669,
+      "paired_95pct": [
+        -0.0073937153419593345,
+        0.036968576709796676
+      ],
+      "wins": 22,
+      "losses": 14
+    },
+    "hier-0_vs_target": {
+      "one_sided_lower_95": -0.014347235447349588,
+      "lower_95_adjusted_four_thresholds": -0.02146502705160397,
+      "difference": 0.012939001848428836,
+      "paired_95pct": [
+        -0.005545286506469501,
+        0.031423290203327174
+      ],
+      "wins": 16,
+      "losses": 9
+    },
+    "hier-0_vs_direct-0": {
+      "one_sided_lower_95": -0.014347235447349588,
+      "lower_95_adjusted_four_thresholds": -0.02146502705160397,
+      "difference": 0.012939001848428836,
+      "paired_95pct": [
+        -0.0036968576709796672,
+        0.031423290203327174
+      ],
+      "wins": 16,
+      "losses": 9
+    },
+    "hier-0.25_vs_target": {
+      "one_sided_lower_95": -0.0062034360030619184,
+      "lower_95_adjusted_four_thresholds": -0.01362725409204188,
+      "difference": 0.022181146025878003,
+      "paired_95pct": [
+        0.0036968576709796672,
+        0.04066543438077634
+      ],
+      "wins": 20,
+      "losses": 8
+    },
+    "hier-0.25_vs_hier-0": {
+      "one_sided_lower_95": -0.020904983480922457,
+      "lower_95_adjusted_four_thresholds": -0.028779551780453716,
+      "difference": 0.009242144177449169,
+      "paired_95pct": [
+        -0.011090573012939002,
+        0.029574861367837338
+      ],
+      "wins": 18,
+      "losses": 13
+    },
+    "hier-0.5_vs_target": {
+      "one_sided_lower_95": -0.013894094752350122,
+      "lower_95_adjusted_four_thresholds": -0.021385553876185764,
+      "difference": 0.014787430683918669,
+      "paired_95pct": [
+        -0.0036968576709796672,
+        0.03512014787430684
+      ],
+      "wins": 18,
+      "losses": 10
+    },
+    "hier-0.5_vs_hier-0": {
+      "one_sided_lower_95": -0.02832154963840855,
+      "lower_95_adjusted_four_thresholds": -0.036193135552860606,
+      "difference": 0.0018484288354898336,
+      "paired_95pct": [
+        -0.018484288354898338,
+        0.022181146025878003
+      ],
+      "wins": 16,
+      "losses": 15
+    },
+    "hier-1_vs_target": {
+      "one_sided_lower_95": -0.028561492418233747,
+      "lower_95_adjusted_four_thresholds": -0.03699291552006276,
+      "difference": 0.0036968576709796672,
+      "paired_95pct": [
+        -0.018484288354898338,
+        0.025878003696857672
+      ],
+      "wins": 19,
+      "losses": 17
+    },
+    "hier-1_vs_direct-1": {
+      "one_sided_lower_95": -0.04312618756430492,
+      "lower_95_adjusted_four_thresholds": -0.05148128880247055,
+      "difference": -0.011090573012939002,
+      "paired_95pct": [
+        -0.033271719038817,
+        0.011090573012939002
+      ],
+      "wins": 15,
+      "losses": 21
+    },
+    "hier-1_vs_hier-0": {
+      "one_sided_lower_95": -0.04401622923011769,
+      "lower_95_adjusted_four_thresholds": -0.053105026380939585,
+      "difference": -0.009242144177449169,
+      "paired_95pct": [
+        -0.033271719038817,
+        0.014787430683918669
+      ],
+      "wins": 19,
+      "losses": 24
+    }
+  },
+  "job": "30923204",
+  "recovery_job": "30953373",
+  "timed_suite": "ifeval",
+  "gpu": "NVIDIA RTX A6000",
+  "model": "qwen3_8b",
+  "native_provenance": {
+    "target": [
+      {
+        "job": "30923204",
+        "prompts": 541,
+        "native_file_sha256": "9800c70903c40a9f0cb6c14f1669c3073dd50e4a4f9c399e862aa6248b9ff8c2"
+      }
+    ],
+    "direct-0": [
+      {
+        "job": "30923204",
+        "prompts": 541,
+        "native_file_sha256": "4074325b83b970ed0c7ff7ccb842c8e9e92905971a15b2d19f191ad967ee0cab"
+      }
+    ],
+    "direct-1": [
+      {
+        "job": "30923204",
+        "prompts": 541,
+        "native_file_sha256": "e41865e931d27eda0ea4fe0fe4a70de7e965cb839b911284980c3ce102f630f5"
+      }
+    ],
+    "hier-0": [
+      {
+        "job": "30923204",
+        "prompts": 541,
+        "native_file_sha256": "d02a13bc0c61e9885cb363152a03c156d819649a07f1d1b86f02a4cba844d220"
+      }
+    ],
+    "hier-0.25": [
+      {
+        "job": "30923204",
+        "prompts": 541,
+        "native_file_sha256": "fd191fa276965ae9da818884eaf1c6b70ae8680e205c1f6be68242508e10227e"
+      }
+    ],
+    "hier-0.5": [
+      {
+        "job": "30923204",
+        "prompts": 221,
+        "native_file_sha256": "1b5fad5409a5c8f54bcaabe2c5d3a2433354df3d9cfd0375c814a174a3d3e27b"
+      },
+      {
+        "job": "30953373",
+        "prompts": 320,
+        "native_file_sha256": "c8290a9c2f16a162624326f88c85b9ac85901007247d2e6f78ef4df5d3222b24"
+      }
+    ],
+    "hier-1": [
+      {
+        "job": "30953373",
+        "prompts": 541,
+        "native_file_sha256": "a7c01cb78259156004221cf09817f421cba2ded1e6f6cb16cf0a969aead36b3f"
+      }
+    ]
+  },
+  "generation_scope": "Same locked prompt inputs, model and decoding policy. Grades combine native records. Timing ratios across allocations are excluded.",
+  "recovery_identity": {
+    "same_physical_gpu": true,
+    "matched_fields": [
+      "gpu",
+      "driver",
+      "torch",
+      "cuda",
+      "sglang_source",
+      "source",
+      "model_revisions",
+      "replica",
+      "checkpoint_provenance"
+    ],
+    "original_smoke_sha256": "650f67a9879d0a908939d8d2dafde730501d299046280c0d17552d2f2a36f092",
+    "continuation_smoke_sha256": "ff2323b36839d23ddc4346186714baa739b53409079b3c4451b070e8110c2e65"
+  }
+}
