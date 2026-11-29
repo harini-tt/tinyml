@@ -4,6 +4,7 @@ Three-tier speculative decoding in a **single SGLang process**: a quantized DFla
 
 - **Chronological experiment ledger (77 entries):** [`experiments/LOG.md`](experiments/LOG.md) (generated from [`tools/ledger.py`](tools/ledger.py))
 - **Compact paper CSV tables (`Qwen3-8B`, L40S):** [`experiments/tables/exp2_mlsys/`](experiments/tables/exp2_mlsys/)
+- **How to draw paper figures (sizes, colours per method, captions):** [`FIGURES.md`](FIGURES.md)
 - **Cross-GPU hardware & correctness audit (`RTX A6000`, `L40S`, `L4`, `A100`, `H200`, `B200`):** [`experiments/engaging/handoff.md`](experiments/engaging/handoff.md) · [`experiments/engaging/technical-report.md`](experiments/engaging/technical-report.md) · [`experiments/engaging/validation.json`](experiments/engaging/validation.json)
 
 ---
