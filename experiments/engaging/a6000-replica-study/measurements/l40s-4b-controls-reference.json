@@ -7,6 +7,7 @@
     "Qwen/Qwen3-4B": "1cfa9a7208912126459214e8b04321603b3df60c",
     "z-lab/Qwen3-4B-DFlash-b16": "b74e3a329c4d963783143b1e970d95b002be72bd"
   },
+  "rejected_arms": {},
   "driver": "595.112.07",
   "cuda": "13.0",
   "torch": "2.14.1+cu130",
@@ -34,6 +35,7 @@
   "production_checkpoint_sha256": "2bb443607d27067a3c26257a5b7f0b018e06cc15f6f2e9e8afd302134a38c9c3",
   "packed_checkpoints": {},
   "manifest_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "native_input_sha256": "ec40c30da824056becf462df064e30c081ab688b2a3737df9764d2c1b529049d",
   "ordered_ids_sha256": "8dc11ec6d8a5a55d83c8d3e9d292920c66146425da51bc730f21835c4dfbd761",
   "arms": {
     "bf16": {

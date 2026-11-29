@@ -166,6 +166,17 @@ def analyze(folder, manifests, trace_run=None):
         control = "dflash"
     else:
         raise ValueError("Per-configuration correctness receipt is missing")
+    qualification_file = folder / "qualification.json"
+    qualification = load(qualification_file) if qualification_file.is_file() else {}
+    rejected = qualification.get("rejected", {})
+    if qualification:
+        passed = set(qualification["passed"])
+        unchecked = {a["name"] for a in design.get("arms", []) if a["method"] == "replica-dflash"}
+        if passed & rejected.keys() or (passed | rejected.keys()) != set(names) - unchecked:
+            raise ValueError("The qualification receipt does not account for every arm")
+        if any((timing / label).exists() for label in rejected):
+            raise ValueError("A rejected arm was timed")
+        names = [name for name in names if name not in rejected]
     if not (folder / "paired.json").is_file():
         raise ValueError("Timing panel is incomplete")
     manifest = manifests / {
@@ -175,11 +186,13 @@ def analyze(folder, manifests, trace_run=None):
     expected_hash = design.get("panel_sha", identity["panels"]["evaluation"])
     if digest(manifest) != expected_hash:
         raise ValueError("Timed manifest differs from the registered source")
-    ids = [
-        r["prompt_id"]
+    tasks = [
+        r
         for r in read_jsonl(manifest)
         if suite not in {"middle", "dense", "buffers"} or r["dataset"] == "gsm8k"
     ]
+    ids = [r["prompt_id"] for r in tasks]
+    input_sha = hashlib.sha256(json.dumps(tasks, sort_keys=True).encode()).hexdigest()
     if "prompt_ids" in design and ids != design["prompt_ids"]:
         raise ValueError("Design differs from the manifest")
     traces = {}
@@ -198,6 +211,7 @@ def analyze(folder, manifests, trace_run=None):
             name = "hier-d0-k48" if a["width"] == 48 else "hier-d" + tag
             traces[name] = trace_run / "trace" / a["name"]
     data, measures = {}, {}
+    prompt_budgets = None
     for name in names:
         file = (
             timing
@@ -205,6 +219,13 @@ def analyze(folder, manifests, trace_run=None):
             / ("records.jsonl" if suite == "controls" else "method/records.jsonl")
         )
         rows = read_jsonl(file)
+        if any(r["manifest_sha256"] != input_sha for r in rows):
+            raise ValueError("Timed prompt content differs from the registered tasks")
+        budget_fields = ("prompt_id", "dataset", "prompt_tokens", "generation_budget", "max_seq_len")
+        limits = [tuple(r[key] for key in budget_fields) for r in rows]
+        if prompt_budgets is not None and limits != prompt_budgets:
+            raise ValueError("Engines received different prompts or token budgets")
+        prompt_budgets = limits
         graded = folder / "graded" / (name + ".jsonl")
         if graded.is_file():
             scores = read_jsonl(graded)
@@ -259,6 +280,7 @@ def analyze(folder, manifests, trace_run=None):
         model=model,
         suite=suite,
         model_revisions=identity["model_revisions"],
+        rejected_arms=rejected,
         driver=identity["driver"],
         cuda=identity["cuda"],
         torch=identity["torch"],
@@ -277,6 +299,7 @@ def analyze(folder, manifests, trace_run=None):
             for level, info in design.get("packed", {}).items()
         },
         manifest_sha256=digest(manifest),
+        native_input_sha256=input_sha,
         ordered_ids_sha256=hashlib.sha256("\n".join(ids).encode()).hexdigest(),
         arms=measures,
         paired=pairs,

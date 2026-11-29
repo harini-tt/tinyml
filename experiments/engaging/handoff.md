@@ -1,5 +1,7 @@
 # TinyML handoff
 
+The November 29 study adds the matched Qwen3-4B and Qwen3-8B A6000 threshold sweeps and the L40S BF16/INT8/INT4/NVFP4 middle-model comparison. [Results, figures, and reproduction commands](a6000-replica-study/handoff.md)
+
 **The RTX A6000 prediction held at batch one.** On 128 GSM8K and 128 HumanEval questions, the hierarchy delivered **1.11× exact and 1.34× relaxed token throughput** over direct DFlash. Math accounted for most of the gain. Exact HumanEval alone reached 0.99×. Across repeated allocations, the measured times put 1.10× exact at 33–35% math requests and 1.30× relaxed at 40–44%, with HumanEval making up the rest.
 
 The proposal explored 1-, 2- and 4-bit drafting. The working 8B system runs three models in one SGLang process. DFlash proposes short blocks, a 4-bit Qwen3 replica checks and extends them, and the BF16 target verifies the accumulated buffer. We rebuilt the production replica from 276 saved BF16 continuations. The repository also contains earlier two-server, 4B and 32B experiments. [Project history and upstream measurements](technical-report.md#how-the-upstream-project-evolved)

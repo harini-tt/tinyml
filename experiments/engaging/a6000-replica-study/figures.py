@@ -31,8 +31,8 @@ def save(fig, destination):
     plt.close(fig)
 
 
-def matched_frontier(documents, out):
-    documents = [r for r in documents if r["suite"] == "frontier"]
+def matched_frontier(documents, out, suite):
+    documents = [r for r in documents if r["suite"] == suite]
     if not documents:
         return
     models = sorted({r["model"] for r in documents}, reverse=True)
@@ -62,12 +62,12 @@ def matched_frontier(documents, out):
         for r in panel:
             card = r["gpu"].removeprefix("NVIDIA ")
             offset = -0.012 if card == "RTX A6000" else 0.012
-            estimates = [
-                r["paired"][f"hier-d{t}_vs_direct-d{t}"]["all"][
-                    "completion_time_speedup"
-                ]
-                for t in CODES
-            ]
+            tags = ["d" + code for code in CODES] if suite == "frontier" else [str(d) for d in DELTAS]
+            estimates = []
+            for tag in tags:
+                pair = r["paired"].get(f"hier-{tag}_vs_direct-{tag}")
+                estimates.append(pair["all"]["completion_time_speedup"] if pair else
+                                 {"estimate": np.nan, "paired_95pct": [np.nan, np.nan]})
             errorbar(
                 ax,
                 np.array(DELTAS) + offset,
@@ -85,11 +85,10 @@ def matched_frontier(documents, out):
         )
         ax.legend(frameon=False, fontsize=9)
     axes[0, 0].set_ylabel("Completion speedup vs matched DFlash (×)")
-    fig.suptitle(
-        "Math and code at a fixed 64-token buffer", x=0.08, ha="left", fontsize=13
-    )
+    workload = "Math and code" if suite == "frontier" else "Single-turn chat"
+    fig.suptitle(f"{workload} at a fixed 64-token buffer", x=0.08, ha="left", fontsize=13)
     fig.tight_layout()
-    save(fig, out / "hardware-thresholds.png")
+    save(fig, out / ("hardware-thresholds.png" if suite == "frontier" else "chat-thresholds.png"))
 
 
 def middle(docs, out):
@@ -332,7 +331,8 @@ if __name__ == "__main__":
         elif "harness_revision" in r:
             quality.append(r)
     quality_thresholds(quality, args.out)
-    matched_frontier(docs, args.out)
+    for suite in ("frontier", "chat"):
+        matched_frontier(docs, args.out, suite)
     for gpu in sorted({doc["gpu"] for doc in docs if doc["suite"] == "middle"}):
         middle([doc for doc in docs if doc["gpu"] == gpu], args.out)
     for doc in docs:

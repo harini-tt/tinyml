@@ -8,6 +8,7 @@
     "z-lab/Qwen3-8B-DFlash-b16": "9b41424b7109f9c5413454f481b09a82b85333f4",
     "nvidia/Qwen3-8B-NVFP4": "ccd10a893cbca613259517c3efe08e151ddf2b8e"
   },
+  "rejected_arms": {},
   "driver": "595.112.07",
   "cuda": "13.0",
   "torch": "2.14.1+cu130",
@@ -63,6 +64,7 @@
     }
   },
   "manifest_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "native_input_sha256": "21511d76f8a3f590702d9573dbecd80f171e791eaeeb258241577b4b1198511b",
   "ordered_ids_sha256": "b04d70e84fbbea7365a5b764dbb3112af153398805e5ee102ba30451a9b97a29",
   "arms": {
     "target": {

@@ -1,0 +1,338 @@
+{
+  "device": "mps",
+  "torch": "2.15.0",
+  "seconds": 1.4688976660108892,
+  "arms": {
+    "30922958/int4-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 48,
+      "requests": 128,
+      "checks": 1013,
+      "proposed": 40707,
+      "observed_delta": 0.0,
+      "trace_sha256": "492e4c32b3a80fff968b5fd80e4f74df1fff8d9044ffe1a730946f08753f0107",
+      "records_sha256": "db2fdc7ecb1a13e8a81d8a233c454f7afcf3accb40c257547a8c4f2ae4dfa42f",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 28980,
+          "accepted_fraction": 0.7119168693345125,
+          "accepted_per_check": 28.608094768015796
+        },
+        "0.25": {
+          "accepted": 35260,
+          "accepted_fraction": 0.8661900901564842,
+          "accepted_per_check": 34.807502467917075
+        },
+        "0.5": {
+          "accepted": 37627,
+          "accepted_fraction": 0.9243373375586509,
+          "accepted_per_check": 37.144126357354395
+        },
+        "1": {
+          "accepted": 39694,
+          "accepted_fraction": 0.9751148451126342,
+          "accepted_per_check": 39.18460019743337
+        }
+      }
+    },
+    "30922958/nvfp4-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 48,
+      "requests": 128,
+      "checks": 969,
+      "proposed": 38956,
+      "observed_delta": 0.0,
+      "trace_sha256": "d0ab71de773c979cd6a8c8de16d7e3580351c26603a64d4c287c508b2a80ab28",
+      "records_sha256": "d35d75827cb7dd7b09b1d38e9682048699d826d2b5e51648c7082e2ffa317955",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29048,
+          "accepted_fraction": 0.7456617722558784,
+          "accepted_per_check": 29.977296181630546
+        },
+        "0.25": {
+          "accepted": 35396,
+          "accepted_fraction": 0.9086148475202793,
+          "accepted_per_check": 36.52837977296181
+        },
+        "0.5": {
+          "accepted": 37483,
+          "accepted_fraction": 0.9621881096621829,
+          "accepted_per_check": 38.68214654282766
+        },
+        "1": {
+          "accepted": 38557,
+          "accepted_fraction": 0.9897576753260088,
+          "accepted_per_check": 39.79050567595459
+        }
+      }
+    },
+    "30922958/int8-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 48,
+      "requests": 128,
+      "checks": 797,
+      "proposed": 31670,
+      "observed_delta": 0.0,
+      "trace_sha256": "f4f17c1337441e7c87701fbc90282cad3e793f9914ffe82052cba217fdbb090a",
+      "records_sha256": "b357208fbdf2419f85f43ce8e6282425a16e137e91760f1fe3874fb6b909e159",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29323,
+          "accepted_fraction": 0.9258920113672245,
+          "accepted_per_check": 36.79171894604768
+        },
+        "0.25": {
+          "accepted": 31622,
+          "accepted_fraction": 0.9984843700663089,
+          "accepted_per_check": 39.676286072772896
+        },
+        "0.5": {
+          "accepted": 31633,
+          "accepted_fraction": 0.998831701926113,
+          "accepted_per_check": 39.6900878293601
+        },
+        "1": {
+          "accepted": 31670,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 39.73651191969887
+        }
+      }
+    },
+    "30922958/int8-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 64,
+      "requests": 128,
+      "checks": 565,
+      "proposed": 29643,
+      "observed_delta": 1.0,
+      "trace_sha256": "c12b4550e22e1d15e780349d1a294716d25628d60656534f874bbec52ed10809",
+      "records_sha256": "203f6f379cdb8c1512b24fdce793df3ee5a9591dfcd198d6be366fc5a5fb59e0",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 26536,
+          "accepted_fraction": 0.8951860472961576,
+          "accepted_per_check": 46.96637168141593
+        },
+        "0.25": {
+          "accepted": 29599,
+          "accepted_fraction": 0.998515669804001,
+          "accepted_per_check": 52.38761061946903
+        },
+        "0.5": {
+          "accepted": 29604,
+          "accepted_fraction": 0.9986843436899099,
+          "accepted_per_check": 52.39646017699115
+        },
+        "1": {
+          "accepted": 29642,
+          "accepted_fraction": 0.9999662652228182,
+          "accepted_per_check": 52.46371681415929
+        }
+      }
+    },
+    "30922958/nvfp4-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 64,
+      "requests": 128,
+      "checks": 574,
+      "proposed": 30433,
+      "observed_delta": 1.0,
+      "trace_sha256": "6e753d81beadbf3f21becdd105f578cae82529cec3ecced207dc679bc49ce6f7",
+      "records_sha256": "e8ecf1332e2da626ba1ec59a2072d32f50099323af738c35e4f857423c53bf89",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 21676,
+          "accepted_fraction": 0.7122531462557092,
+          "accepted_per_check": 37.76306620209059
+        },
+        "0.25": {
+          "accepted": 26926,
+          "accepted_fraction": 0.8847632504189531,
+          "accepted_per_check": 46.90940766550523
+        },
+        "0.5": {
+          "accepted": 29240,
+          "accepted_fraction": 0.9607991325206191,
+          "accepted_per_check": 50.940766550522646
+        },
+        "1": {
+          "accepted": 30104,
+          "accepted_fraction": 0.9891893668057701,
+          "accepted_per_check": 52.44599303135889
+        }
+      }
+    },
+    "30922958/int4-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 64,
+      "requests": 128,
+      "checks": 584,
+      "proposed": 30543,
+      "observed_delta": 1.0,
+      "trace_sha256": "4ab78ffb36f6ac7c72903314f95fc39e6c53463d187e1e5742bbd419da3278ce",
+      "records_sha256": "8a4eb44589e859975fd708da4a574dc6e944b437f83ad22256d9b7b6cf31e07b",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 20340,
+          "accepted_fraction": 0.6659463706905019,
+          "accepted_per_check": 34.82876712328767
+        },
+        "0.25": {
+          "accepted": 25436,
+          "accepted_fraction": 0.8327931113512098,
+          "accepted_per_check": 43.554794520547944
+        },
+        "0.5": {
+          "accepted": 28035,
+          "accepted_fraction": 0.9178862587172183,
+          "accepted_per_check": 48.00513698630137
+        },
+        "1": {
+          "accepted": 29644,
+          "accepted_fraction": 0.9705660871558132,
+          "accepted_per_check": 50.76027397260274
+        }
+      }
+    },
+    "30924188/nvfp4-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 48,
+      "requests": 128,
+      "checks": 969,
+      "proposed": 38956,
+      "observed_delta": 0.0,
+      "trace_sha256": "89c887fe05bf5f21b0dfed906e80646b67c12e914a326da17e497d21fc79c0aa",
+      "records_sha256": "607a69c8ff3e5411a077f88cb054862b6dfbf7fed8fe70fb201fa9060bbe784d",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29048,
+          "accepted_fraction": 0.7456617722558784,
+          "accepted_per_check": 29.977296181630546
+        },
+        "0.25": {
+          "accepted": 35396,
+          "accepted_fraction": 0.9086148475202793,
+          "accepted_per_check": 36.52837977296181
+        },
+        "0.5": {
+          "accepted": 37483,
+          "accepted_fraction": 0.9621881096621829,
+          "accepted_per_check": 38.68214654282766
+        },
+        "1": {
+          "accepted": 38557,
+          "accepted_fraction": 0.9897576753260088,
+          "accepted_per_check": 39.79050567595459
+        }
+      }
+    },
+    "30924188/bf16-0": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 48,
+      "requests": 128,
+      "checks": 796,
+      "proposed": 31511,
+      "observed_delta": 0.0,
+      "trace_sha256": "b55b0ec0720bcaf92aa78a7c1c5186261c2287fef28bb2db75b1ace567b60559",
+      "records_sha256": "c9f8ad3a20ca9dcfa0db86f03f3b6f7fe5db5965a735c78135a911acd99833cd",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 29337,
+          "accepted_fraction": 0.9310082193519723,
+          "accepted_per_check": 36.85552763819096
+        },
+        "0.25": {
+          "accepted": 31443,
+          "accepted_fraction": 0.9978420234203929,
+          "accepted_per_check": 39.50125628140704
+        },
+        "0.5": {
+          "accepted": 31511,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 39.586683417085425
+        },
+        "1": {
+          "accepted": 31511,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 39.586683417085425
+        }
+      }
+    },
+    "30924188/bf16-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 64,
+      "requests": 128,
+      "checks": 557,
+      "proposed": 29318,
+      "observed_delta": 1.0,
+      "trace_sha256": "46393f4941144c494720e1905323481f9f92f8e61c60aabe78eb80b528899b62",
+      "records_sha256": "1751568d54b06050135f25f066c2c3390cc331e768c9e3c9b8c4f7296eb51b4a",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 27202,
+          "accepted_fraction": 0.9278259089978853,
+          "accepted_per_check": 48.83662477558348
+        },
+        "0.25": {
+          "accepted": 29256,
+          "accepted_fraction": 0.9978852582031517,
+          "accepted_per_check": 52.52423698384201
+        },
+        "0.5": {
+          "accepted": 29318,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 52.63554757630162
+        },
+        "1": {
+          "accepted": 29318,
+          "accepted_fraction": 1.0,
+          "accepted_per_check": 52.63554757630162
+        }
+      }
+    },
+    "30924188/nvfp4-1": {
+      "model": "qwen3_8b",
+      "source_gpu": "NVIDIA L40S",
+      "width": 64,
+      "requests": 128,
+      "checks": 574,
+      "proposed": 30433,
+      "observed_delta": 1.0,
+      "trace_sha256": "0fe4ae2c971c0d71e0cd6209e0bbae980b3436435a38af3b09402d551cc7a6e8",
+      "records_sha256": "96edf1705933e5fe20eed022c2bd0dfbfe34dd6c424da1f110560ad1168a8db5",
+      "fixed_proposal_sweep": {
+        "0": {
+          "accepted": 21676,
+          "accepted_fraction": 0.7122531462557092,
+          "accepted_per_check": 37.76306620209059
+        },
+        "0.25": {
+          "accepted": 26926,
+          "accepted_fraction": 0.8847632504189531,
+          "accepted_per_check": 46.90940766550523
+        },
+        "0.5": {
+          "accepted": 29240,
+          "accepted_fraction": 0.9607991325206191,
+          "accepted_per_check": 50.940766550522646
+        },
+        "1": {
+          "accepted": 30104,
+          "accepted_fraction": 0.9891893668057701,
+          "accepted_per_check": 52.44599303135889
+        }
+      }
+    }
+  },
+  "interpretation": "Fixed recorded histories and proposal lengths. The alternate thresholds do not regenerate answers or measure completion time."
+}
