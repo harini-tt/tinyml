@@ -23,7 +23,7 @@ from tools.engaging_bench import (
     digest,
     identity,
     monitor_gpu,
-    oracle_check,
+    qualify_arms,
     panel,
 )
 from tools.engaging_stats import comparison
@@ -373,11 +373,13 @@ def main():
     try:
         controls = {a.name: guard[a.name] for a in aa if a.method != "replica-dflash"}
         limits = {a.name: a.delta for a in aa}
-        replay = oracle_check(
-            controls, oracle, {r["prompt_id"]: r for r in guards}, policy_deltas=limits
+        replay = qualify_arms(
+            controls, oracle, {r["prompt_id"]: r for r in guards}, policy_deltas=limits,
+            dest=args.out, required=[n for n in ("target", "direct-0") if n in controls],
         )
     finally:
         oracle.close()
+    aa = [a for a in aa if a.name in replay or a.method == "replica-dflash"]
     for a in aa:
         if a.hierarchical:
             replay[a.name]["trace"] = summarize(

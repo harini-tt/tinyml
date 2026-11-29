@@ -200,6 +200,10 @@ def check_trace(rows, trace, width):
                 full_matches=full, spare_row_nonterminal_matches=bonus_slots)
 
 
+class ReplayGapExceeded(ValueError):
+    """A verified token exceeded the predeclared independent BF16 replay bound."""
+
+
 def oracle_check(records, oracle, prompts, *, policy_deltas=None):
     """Teacher-force each exact and relaxed answer at its own history, including rollbacks."""
     from sglang_engine.divergence import NEAR_TIE
@@ -228,14 +232,31 @@ def oracle_check(records, oracle, prompts, *, policy_deltas=None):
                 gap = top - scores_at_token.candidate_logprob
                 # Independent BF16 graph shapes can disagree slightly, including on EOS.
                 bound = NEAR_TIE if (best_token in oracle.eos_token_ids or token in oracle.eos_token_ids) else delta + NEAR_TIE
-                if not math.isfinite(gap) or gap > bound + 1e-4:
-                    raise ValueError(
+                if not math.isfinite(gap):
+                    raise ValueError(f"Nonfinite BF16 replay gap on {name}/{row['prompt_id']}")
+                if gap > bound + 1e-4:
+                    raise ReplayGapExceeded(
                         f"{name}/{row['prompt_id']} exceeds BF16 replay tolerance: {gap} "
                         f"(position={position}, emitted={token}, argmax={best_token}, limit={bound})"
                     )
                 gaps.append(gap)
         summary[label] = dict(scored_tokens=len(gaps), max_gap=max(gaps))
     return summary
+
+
+def qualify_arms(records, oracle, prompts, *, policy_deltas, dest, required):
+    if os.environ.get("TINYML_TEAM_KEEP_PASSING") != "1":
+        return oracle_check(records, oracle, prompts, policy_deltas=policy_deltas)
+    passed, rejected = {}, {}
+    for name, rows in records.items():
+        try:
+            passed.update(oracle_check({name: rows}, oracle, prompts, policy_deltas=policy_deltas))
+        except ReplayGapExceeded as error:
+            rejected[name] = str(error)
+    write_json(dest / "qualification.json", {"passed": list(passed), "rejected": rejected})
+    if set(required) - passed.keys():
+        raise ValueError("A required baseline failed independent BF16 replay")
+    return passed
 
 
 def identity(replica):

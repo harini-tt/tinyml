@@ -19,4 +19,7 @@ export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1
 export APPTAINERENV_CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:?}" APPTAINERENV_SLURM_JOB_ID="$SLURM_JOB_ID"
 export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
+if [[ "$suite" = quarter-gap ]]; then
+    exec apptainer exec --nv --cleanenv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.quarter_gap_probe "$parent" "$state/runs/$SLURM_JOB_ID/quarter-gap-${SLURM_RESTART_COUNT:-0}"
+fi
 apptainer exec --nv --cleanenv -B "$PWD,$state" "$state/images/serve.sif" python -m tools.engaging.team_panel "$suite" "$state" "$parent" "$state/runs/$SLURM_JOB_ID/$suite-${SLURM_RESTART_COUNT:-0}"

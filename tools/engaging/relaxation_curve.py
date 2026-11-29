@@ -9,7 +9,7 @@ from data import read_jsonl, write_json
 from run import run
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.development import invoke
-from tools.engaging_bench import METHODS, check_records, configuration, digest, identity, monitor_gpu, oracle_check, panel
+from tools.engaging_bench import METHODS, check_records, configuration, digest, identity, monitor_gpu, qualify_arms, panel
 from tools.engaging_stats import comparison
 
 # Interleave the two engines and endpoints. This order is fixed before the sweep.
@@ -76,13 +76,15 @@ def main():
     study, trial = configuration("bf16", "smoke", rep, proof["gpu"], out)
     oracle = sglang_runtime(trial.experiment, study)
     try:
-        replay = oracle_check(controls, oracle, {r["prompt_id"]: r for r in panel("smoke")},
-                              policy_deltas={name: info[1] for name, info in CASES.items()})
+        replay = qualify_arms(controls, oracle, {r["prompt_id"]: r for r in panel("smoke")},
+                              policy_deltas={name: info[1] for name, info in CASES.items()},
+                              dest=out, required=("direct-d0",))
     finally:
         oracle.close()
     write_json(out / "threshold-smoke.json", replay)
-    rows = {case: measure(case, "evaluation") for case in CASES}
-    write_json(out / "paired.json", {f"{a}_vs_{b}": comparison(rows[b], rows[a]) for b, a in PAIRS})
+    rows = {case: measure(case, "evaluation") for case in CASES if case in replay}
+    write_json(out / "paired.json", {f"{a}_vs_{b}": comparison(rows[b], rows[a])
+                                     for b, a in PAIRS if a in rows and b in rows})
 
 
 if __name__ == "__main__":

@@ -104,6 +104,10 @@ def test_oracle_refuses_large_same_history_disagreements():
         bench.oracle_check({"hier-exact": rows}, oracle, prompts)
     summary = bench.oracle_check({"hier-relaxed": rows}, oracle, prompts)
     assert summary["hier-relaxed"]["scored_tokens"] == 2
+    score.candidate_logprob = float("nan")
+    with pytest.raises(ValueError, match="Nonfinite") as error:
+        bench.oracle_check({"hier-relaxed": rows}, oracle, prompts)
+    assert not isinstance(error.value, bench.ReplayGapExceeded)
 
 
 def test_completion_gate_and_slurm_gpu_assignment(tmp_path, monkeypatch):
@@ -295,3 +299,24 @@ def test_blackwell_native_panel_replaces_parent_marlin_backend(monkeypatch,tmp_p
         assert args[args.index("--fp4-gemm-backend")+1]=="flashinfer_cutedsl"
     with pytest.raises(ValueError,match="Blackwell"):
         bench.configuration("hier-exact","smoke",tmp_path,"NVIDIA L40S",tmp_path)
+
+
+def test_panel_qualification_persists_only_replay_gap_exclusions(tmp_path, monkeypatch):
+    monkeypatch.setenv("TINYML_TEAM_KEEP_PASSING","1")
+
+    def fake_check(records, *args, **kwargs):
+        if "quarter" in records:
+            raise bench.ReplayGapExceeded("gap=0.75 limit=0.50")
+        if "misaligned" in records:
+            raise ValueError("Oracle score rows are misaligned")
+        return {key:{"scored_tokens":1} for key in records}
+
+    monkeypatch.setattr(bench,"oracle_check",fake_check)
+    opts=dict(policy_deltas={},dest=tmp_path,required=("exact",))
+    assert set(bench.qualify_arms({"exact":[],"quarter":[]},None,{},**opts))=={"exact"}
+    assert json.loads((tmp_path/"qualification.json").read_text())["rejected"]=={"quarter":"gap=0.75 limit=0.50"}
+    with pytest.raises(ValueError,match="misaligned"):
+        bench.qualify_arms({"misaligned":[]},None,{},**opts)
+    with pytest.raises(ValueError,match="required baseline"):
+        bench.qualify_arms({"quarter":[]},None,{},
+                           policy_deltas={},dest=tmp_path/"other",required=("exact",))
