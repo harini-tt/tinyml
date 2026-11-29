@@ -1,0 +1,218 @@
+{
+  "task": "gsm8k",
+  "harness_revision": "d6de81643928d653435c431bae19945d41d32520",
+  "installed": "0.4.14.dev0",
+  "evaluation": "official scoring of native timed completions",
+  "task_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "prompt_count": 128,
+  "primary": "strict-match",
+  "input_hashes": {
+    "direct-0": "5edf01582eb173b0e28cbb99d7ab5209f9edbe5d3238262934a7ad23740eb252",
+    "direct-1": "0a8a9e86bea735d640996ac1acae1ccedc0684a2fb58987a60b0974a25bc8d4a",
+    "int4-0": "828a6978895ff105848e0695556abb0486ad75b4565f759dd17ba44ac47a43c5",
+    "int4-1": "b5b143de4aa6586cb9a0f6fa07938a87ead6ef21baddd8a2401a5a4c65fce105",
+    "int8-0": "fb9e1229442055ee93f4f5339a8f72ad63d32374ddba3bf3eeb121be5efe8024",
+    "int8-1": "8d4c41b70e4ed0ed1433ac0c7a5de16dda5eebac30859707d060f110f79314d0",
+    "nvfp4-0": "a0c130c5a5c492cf79b541351e4a1e0153ef2e94760a5888b7cee57f1685356e",
+    "nvfp4-1": "432acb56c83128ecf055e857144e5e17038f066dbca9b1631f4edbe674d0fed4",
+    "target": "e376b397ed3177586268dee3420000121744c7112c9dd335f9e273edecb67b87"
+  },
+  "summary": {
+    "direct-0": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    },
+    "direct-1": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    },
+    "int4-0": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    },
+    "int4-1": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.90625
+    },
+    "int8-0": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    },
+    "int8-1": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.90625
+    },
+    "nvfp4-0": {
+      "strict-match": 0.890625,
+      "flexible-extract": 0.8984375
+    },
+    "nvfp4-1": {
+      "strict-match": 0.90625,
+      "flexible-extract": 0.9140625
+    },
+    "target": {
+      "strict-match": 0.8828125,
+      "flexible-extract": 0.8984375
+    }
+  },
+  "paired": {
+    "direct-0_vs_target": {
+      "one_sided_lower_95": -0.04086113879248118,
+      "lower_95_adjusted_four_thresholds": -0.053821433218983666,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.015625,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 1
+    },
+    "direct-1_vs_target": {
+      "one_sided_lower_95": -0.07600124951018711,
+      "lower_95_adjusted_four_thresholds": -0.09529531019569676,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.046875,
+        0.046875
+      ],
+      "wins": 5,
+      "losses": 5
+    },
+    "int4-0_vs_target": {
+      "one_sided_lower_95": -0.04086113879248118,
+      "lower_95_adjusted_four_thresholds": -0.053821433218983666,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.015625,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 1
+    },
+    "int4-0_vs_direct-0": {
+      "one_sided_lower_95": -0.042561256099558714,
+      "lower_95_adjusted_four_thresholds": -0.05468339305435241,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.0234375,
+        0.0234375
+      ],
+      "wins": 1,
+      "losses": 1
+    },
+    "int4-1_vs_target": {
+      "one_sided_lower_95": -0.05838736650819451,
+      "lower_95_adjusted_four_thresholds": -0.07531862405327511,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.03125,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 3
+    },
+    "int4-1_vs_direct-1": {
+      "one_sided_lower_95": -0.05838736650819451,
+      "lower_95_adjusted_four_thresholds": -0.07531862405327511,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.03125,
+        0.046875
+      ],
+      "wins": 4,
+      "losses": 3
+    },
+    "int8-0_vs_target": {
+      "one_sided_lower_95": -0.04086113879248118,
+      "lower_95_adjusted_four_thresholds": -0.053821433218983666,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.015625,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 1
+    },
+    "int8-0_vs_direct-0": {
+      "one_sided_lower_95": -0.042561256099558714,
+      "lower_95_adjusted_four_thresholds": -0.05468339305435241,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.0234375,
+        0.0234375
+      ],
+      "wins": 1,
+      "losses": 1
+    },
+    "int8-1_vs_target": {
+      "one_sided_lower_95": -0.05044288648672496,
+      "lower_95_adjusted_four_thresholds": -0.06550985077892976,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.0234375,
+        0.0390625
+      ],
+      "wins": 3,
+      "losses": 2
+    },
+    "int8-1_vs_direct-1": {
+      "one_sided_lower_95": -0.06527634849272643,
+      "lower_95_adjusted_four_thresholds": -0.08387727978937137,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.0390625,
+        0.0546875
+      ],
+      "wins": 5,
+      "losses": 4
+    },
+    "nvfp4-0_vs_target": {
+      "one_sided_lower_95": -0.04086113879248118,
+      "lower_95_adjusted_four_thresholds": -0.053821433218983666,
+      "difference": 0.0078125,
+      "paired_95pct": [
+        -0.015625,
+        0.0390625
+      ],
+      "wins": 2,
+      "losses": 1
+    },
+    "nvfp4-0_vs_direct-0": {
+      "one_sided_lower_95": -0.042561256099558714,
+      "lower_95_adjusted_four_thresholds": -0.05468339305435241,
+      "difference": 0.0,
+      "paired_95pct": [
+        -0.0234375,
+        0.0234375
+      ],
+      "wins": 1,
+      "losses": 1
+    },
+    "nvfp4-1_vs_target": {
+      "one_sided_lower_95": -0.04957224590518325,
+      "lower_95_adjusted_four_thresholds": -0.06820904200495254,
+      "difference": 0.0234375,
+      "paired_95pct": [
+        -0.0234375,
+        0.0703125
+      ],
+      "wins": 6,
+      "losses": 3
+    },
+    "nvfp4-1_vs_direct-1": {
+      "one_sided_lower_95": -0.04249941307670485,
+      "lower_95_adjusted_four_thresholds": -0.059398688279729356,
+      "difference": 0.0234375,
+      "paired_95pct": [
+        -0.015625,
+        0.0625
+      ],
+      "wins": 5,
+      "losses": 2
+    }
+  },
+  "gpu": "NVIDIA L40S",
+  "model": "qwen3_8b",
+  "timed_suite": "middle",
+  "job": "30922958"
+}
