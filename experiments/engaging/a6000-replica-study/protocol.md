@@ -62,6 +62,8 @@ To reproduce the fixed-buffer analysis, run `python replay_acceptance.py --devic
 
 Run `python precision_rejections.py MIDDLE_RUN rejection-counts.json` to classify the first rejected token of each exact buffer. The alternative replay accepts tied maximum logits while retaining the native stop-token rule. It measures acceptance on the same histories and excludes warm-up requests by request ID.
 
+Run `python audit_calibration.py MANIFEST_DIR audit.json --source SMOKE_JSON TOKEN_CORPUS_JSONL` to compare the original calibration IDs and normalized prompt text with the evaluation sets. Repeat the `--source` argument for another model. The audit matches the actual corpus digest to the checkpoint receipt and counts prompt and completion tokens by domain.
+
 For the isolated 4B L40S diagnostic, choose the `quarter-gap qwen3_4b` suite in `team_panel.sbatch`. To retain independently qualified cells after a finite replay-gap failure in a stock threshold panel, export `APPTAINERENV_TINYML_TEAM_KEEP_PASSING=1`. A failed required baseline aborts the run. Each rejected setting is recorded, and only passing comparisons supply speed ratios.
 
 ### Continuing the IFEval allocation
@@ -78,4 +80,6 @@ sbatch -p mit_preemptable --gres=gpu:rtx_a6000:1 --time=2:20:00 \
     "$REC/recover.sbatch" "$STATE" "$SRC" "$ORIGINAL_RUN" "$REC"
 ```
 
-All 42 engine-source hashes from the original allocation can be reconstructed from these commits. The archived native panel has SHA-256 `f077097f5630af12fb8c7f4966c4590db6fc3526dca256fb8abf3512b869c7af`. Its middle-precision helper in the original checkout and the published copy have identical Python syntax trees. To assemble the native responses after the continuation, run `ifeval_join.py ORIGINAL_RUN SUPPLEMENT_RUN PRIVATE_OUTPUT` with the original checkout and its plugin on the Python module path. The join checks the per-record prompt manifest, generation limits, policy, verifier, draft head and middle weights. Its provenance file gives the native record counts and file hashes separately for each allocation.
+All 42 engine-source hashes from the original allocation can be reconstructed from these commits. The archived native panel has SHA-256 `f077097f5630af12fb8c7f4966c4590db6fc3526dca256fb8abf3512b869c7af`. Its middle-precision helper in the original checkout and the published copy have identical Python syntax trees. To assemble the native responses after the continuation, run `python "$REC/ifeval_join.py" ORIGINAL_RUN SUPPLEMENT_RUN PRIVATE_OUTPUT` with the original checkout and its plugin on the Python module path. The join checks the per-record prompt manifest, generation limits, policy, verifier, draft head and middle weights. Its provenance file gives the native record counts and file hashes separately for each allocation.
+
+Run `python ifeval_timings.py ORIGINAL_RUN SUPPLEMENT_RUN PRIVATE_OUTPUT/provenance.json TIMING_JSON` to recover native timing for each part. It also pairs gap 0.5 with gap 0.25 on the common original prompts and gap 1 with gap 0.5 on the common continuation prompts. Both comparisons hold K=64 and allocation fixed. They cover different subsets of IFEval.

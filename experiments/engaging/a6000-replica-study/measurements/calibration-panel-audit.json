@@ -1,0 +1,74 @@
+{
+  "calibration_manifest_sha256": "289f82585924864229554cb5c7200a6adc12a9f9cbfc362103d932ba2b7adb45",
+  "models": {
+    "Qwen/Qwen3-8B": {
+      "job": "30922423",
+      "corpus_sha256": "0350ee95298cd9b3f7118f1923e9a2cf52ba0729dd8f2fbe36e3dec5c463a170",
+      "cap": 1024,
+      "domains": {
+        "gsm8k": {
+          "sequences": 256,
+          "prompt_tokens": 22593,
+          "completion_tokens": 55907,
+          "tokens_up_to_cap": 78500,
+          "above_cap": 0
+        },
+        "humaneval": {
+          "sequences": 20,
+          "prompt_tokens": 3287,
+          "completion_tokens": 1337,
+          "tokens_up_to_cap": 4624,
+          "above_cap": 0
+        }
+      }
+    },
+    "Qwen/Qwen3-4B": {
+      "job": "30922579",
+      "corpus_sha256": "620ca62937790a2bae35fac84464d1643e05377881ea3348a3d7c2236c8dea88",
+      "cap": 1024,
+      "domains": {
+        "gsm8k": {
+          "sequences": 256,
+          "prompt_tokens": 22593,
+          "completion_tokens": 44143,
+          "tokens_up_to_cap": 66736,
+          "above_cap": 0
+        },
+        "humaneval": {
+          "sequences": 20,
+          "prompt_tokens": 3287,
+          "completion_tokens": 1074,
+          "tokens_up_to_cap": 4361,
+          "above_cap": 0
+        }
+      }
+    }
+  },
+  "evaluation_panels": {
+    "evaluation": {
+      "prompts": 256,
+      "manifest_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+      "overlapping_ids": 0,
+      "overlapping_normalized_prompts": 0
+    },
+    "confirmation": {
+      "prompts": 256,
+      "manifest_sha256": "71e8f6a13955a4207e9dac3a9050afe6fb8fb4539eb2a911bbf3071687a7efea",
+      "overlapping_ids": 0,
+      "overlapping_normalized_prompts": 0
+    },
+    "team-chat40": {
+      "prompts": 40,
+      "manifest_sha256": "0604c86040ca56c5c5dbf6886f837f858198ea6ed5483757d8b0086d1c036c89",
+      "overlapping_ids": 0,
+      "overlapping_normalized_prompts": 0
+    },
+    "team-ifeval": {
+      "prompts": 541,
+      "manifest_sha256": "d23f93f9894435efa535859dc232c3191afe8337a4322dc840fc14345904c031",
+      "overlapping_ids": 0,
+      "overlapping_normalized_prompts": 0
+    }
+  },
+  "normalization": "Unicode NFKC, case-folding and whitespace folding."
+}
