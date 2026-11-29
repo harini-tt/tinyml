@@ -22,6 +22,18 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 | 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B chat reference. The newer paper item 6 calls for the tuned 12-arm table and batch sweep on RTX A6000. The team now names Llama-3.1-8B-Instruct and Gemma-4-12B-IT for its four-model study. Only the Qwen models have reported A6000 results here. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. | The packed and dense BF16 middle comparisons on RTX A6000. The paper roadmap also adds an end-to-end FP8 middle on L40S. |
 
+### November 29 run status
+
+The last Engaging snapshot was at 1:18 p.m. Central. The L40S precision sweep had finished at 1:14 p.m. All 11 configurations completed timing, and all 1,024 instrumented hierarchy outputs reproduced their timed tokens. Three follow-ups still need final Slurm accounting and output retrieval.
+
+| Follow-up | Job | Last verified state |
+|---|---:|---|
+| RTX A6000, packed INT4 / NVFP4 / INT8 middle | `30924527` | Passed all nine smoke checks and reached timed direct DFlash. |
+| RTX A6000, dense BF16 middle and NVFP4 reference | `30952429` | Queued behind the packed run. |
+| L40S, Qwen3-4B chat reference | `30931253` | Queued for a GPU. |
+
+The compute window ended at 4:14 p.m. Central. Separate Slurm job `30936568` was scheduled to cancel any of the study's remaining GPU jobs at that time. The SSH connection closed before we could collect final accounting. The new A6000 paper-suite run and the full-model L40S FP8 run also remain pending.
+
 ## Starting evidence
 
 The merged Engaging study already measured Qwen3-8B on A6000. Across 128 GSM8K and 128 HumanEval prompts, the original q276 hierarchy completed the panel **1.125× faster in exact mode** and **1.335× faster in relaxed mode** than the corresponding direct DFlash baseline. Token-throughput ratios were 1.112× and 1.337×. These are historical controls, extracted again from the per-request outputs of allocation `30786825`. The 1.32× and 1.61× L40S result in the earlier report used separately tuned learned DFlash layers. That was a different experiment. [Historical A6000 measurements](measurements/a6000-8b-controls-reference.json)
