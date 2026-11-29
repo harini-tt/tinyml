@@ -1,0 +1,64 @@
+{
+  "job": "30922958",
+  "gpu": "NVIDIA L40S",
+  "model": "qwen3_8b",
+  "source_panel_sha256": "b3521d3e553d1d8907d29bb847231333807a895248f51bb5c78b90de40bde30f",
+  "arms": {
+    "int4": {
+      "width": 48,
+      "requests": 128,
+      "checks": 1013,
+      "proposed": 40707,
+      "exact_accepted": 28980,
+      "exact_full_matches": 557,
+      "first_rejection_counts": {
+        "gap_0.25_to_0.5": 81,
+        "gap_0.5_to_1": 67,
+        "gap_0_to_0.25": 168,
+        "gap_above_1": 29,
+        "stop_token_mismatch": 5,
+        "tied_maximum": 106
+      },
+      "tied_maximum_accepted": 31210,
+      "tied_maximum_full_matches": 640,
+      "trace_sha256": "492e4c32b3a80fff968b5fd80e4f74df1fff8d9044ffe1a730946f08753f0107"
+    },
+    "nvfp4": {
+      "width": 48,
+      "requests": 128,
+      "checks": 969,
+      "proposed": 38956,
+      "exact_accepted": 29048,
+      "exact_full_matches": 581,
+      "first_rejection_counts": {
+        "gap_0.25_to_0.5": 71,
+        "gap_0.5_to_1": 33,
+        "gap_0_to_0.25": 156,
+        "gap_above_1": 13,
+        "stop_token_mismatch": 2,
+        "tied_maximum": 113
+      },
+      "tied_maximum_accepted": 31578,
+      "tied_maximum_full_matches": 672,
+      "trace_sha256": "d0ab71de773c979cd6a8c8de16d7e3580351c26603a64d4c287c508b2a80ab28"
+    },
+    "int8": {
+      "width": 48,
+      "requests": 128,
+      "checks": 797,
+      "proposed": 31670,
+      "exact_accepted": 29323,
+      "exact_full_matches": 684,
+      "first_rejection_counts": {
+        "gap_0.25_to_0.5": 2,
+        "gap_0.5_to_1": 1,
+        "gap_0_to_0.25": 60,
+        "tied_maximum": 50
+      },
+      "tied_maximum_accepted": 30194,
+      "tied_maximum_full_matches": 732,
+      "trace_sha256": "f4f17c1337441e7c87701fbc90282cad3e793f9914ffe82052cba217fdbb090a"
+    }
+  },
+  "interpretation": "The alternative replay accepts a different token only when it ties the verifier maximum and neither token is a stop. Each buffer keeps its original history and proposals."
+}

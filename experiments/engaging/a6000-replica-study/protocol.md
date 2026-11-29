@@ -60,4 +60,6 @@ For the hardware comparison, `compare_hardware.py A6000_SUMMARY L40S_SUMMARY A60
 
 To reproduce the fixed-buffer analysis, run `python replay_acceptance.py --device mps --out replay.json MIDDLE_RUN DENSE_RUN` from this directory on an Apple GPU, or use `--device cpu`. Each run directory must contain its design, native trace and validated acceptance receipts. The analysis checks the actual accepted and committed length at the native threshold before rescoring the fixed buffers.
 
+Run `python precision_rejections.py MIDDLE_RUN rejection-counts.json` to classify the first rejected token of each exact buffer. The alternative replay accepts tied maximum logits while retaining the native stop-token rule. It measures acceptance on the same histories and excludes warm-up requests by request ID.
+
 For the isolated 4B L40S diagnostic, choose the `quarter-gap qwen3_4b` suite in `team_panel.sbatch`. To retain independently qualified cells after a finite replay-gap failure in a stock threshold panel, export `APPTAINERENV_TINYML_TEAM_KEEP_PASSING=1`. A failed required baseline aborts the run. Each rejected setting is recorded, and only passing comparisons supply speed ratios.
