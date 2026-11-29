@@ -11,7 +11,7 @@ if [[ "$2" == grade ]];then
  shopt -s nullglob
  found=("$state/runs/$3"/lanes-*/summary.json)
  test "${#found[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.batched_hierarchy --replica "$rep" --out "$(dirname "${found[0]}")" --grade "$state/images/grade-python.sif"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.batched_hierarchy --replica "$rep" --out "$(dirname "${found[0]}")" --grade "$state/images/grade-python.sif"
 fi
 test "$2" == pilot
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"

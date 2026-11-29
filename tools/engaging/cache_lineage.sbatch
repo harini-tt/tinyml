@@ -6,7 +6,7 @@ set -euo pipefail
 state=$1
 cd "$state/cache-prime-repo"
 shopt -s nullglob
-src=("$state/runs/30810479"/trace-order-*/trace-order.json)
+src=("$state/runs/${TINYML_TRACE_ORDER_JOB:?set TINYML_TRACE_ORDER_JOB}"/trace-order-*/trace-order.json)
 test "${#src[@]}" -eq 1
 module load apptainer/1.4.2
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda

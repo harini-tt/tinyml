@@ -7,8 +7,8 @@ state=$1
 mode=$2
 cd "${TINYML_L4_SOURCE:-$state/l4-recovery-repo}"
 export TINYML_BENCH_MODEL=qwen3_4b APPTAINERENV_TINYML_BENCH_MODEL=qwen3_4b HF_HOME="$state/hf" HF_HUB_OFFLINE=1
-py="$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python"
-orig="$state/runs/30800986/smoke"
+py="${TINYML_PYTHON:-python}"
+orig="$state/runs/${TINYML_L4_ORIG_JOB:?set TINYML_L4_ORIG_JOB}/smoke"
 if [[ "$mode" == oracle ]];then
  exec "$py" -m tools.engaging.l4_oracle --smoke "$orig" --out "$state/runs/$SLURM_JOB_ID/l4-oracle-${SLURM_RESTART_COUNT:-0}"
 fi

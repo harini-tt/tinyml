@@ -10,7 +10,7 @@ if [[ -n "${2:-}" ]]; then
  shopt -s nullglob
  folders=("$state/runs/$2"/replica-ar-*/paired.json)
  test "${#folders[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.replica_ar --grade "$state/images/grade-python.sif" --out "$(dirname "${folders[0]}")"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.replica_ar --grade "$state/images/grade-python.sif" --out "$(dirname "${folders[0]}")"
 fi
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda

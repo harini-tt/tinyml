@@ -10,4 +10,4 @@ shopt -s nullglob
 adjud=("$state/fidelity/$2"/attempt-*/adjudication.json)
 panel=("$state/runs/$3"/extension-panel-*/extension/paired.json)
 test "${#adjud[@]}-${#panel[@]}" = "1-1"
-exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.replay_shapes --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}" --adjudication "${adjud[0]}" --run "$(dirname "${panel[0]}")"
+exec "${TINYML_PYTHON:-python}" -m tools.engaging.replay_shapes --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}" --adjudication "${adjud[0]}" --run "$(dirname "${panel[0]}")"

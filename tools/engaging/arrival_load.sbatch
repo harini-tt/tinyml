@@ -11,13 +11,13 @@ extra=()
 case "$study" in
  arrival) ;;
  lanes-arrival)
-  parent=("$state/runs/30828097"/lanes-*/summary.json)
+  parent=("$state/runs/${TINYML_LANES_JOB:?set TINYML_LANES_JOB}"/lanes-*/summary.json)
   test "${#parent[@]}" -eq 1
   extra+=(--lanes-source "${parent[0]}")
   ;;
  burst)
-  parent=("$state/runs/30827448"/arrival-*/results.json)
-  service=("$state/runs/30808958"/scheduler-*/confirmation/hier-exact-matched-risk/method/records.jsonl)
+  parent=("$state/runs/${TINYML_ARRIVAL_JOB:?set TINYML_ARRIVAL_JOB}"/arrival-*/results.json)
+  service=("$state/runs/${TINYML_SCHEDULER_JOB:?set TINYML_SCHEDULER_JOB}"/scheduler-*/confirmation/hier-exact-matched-risk/method/records.jsonl)
   test "${#parent[@]}-${#service[@]}" = "1-1"
   extra+=(--burst-source "$(dirname "${parent[0]}")" --service-times "${service[0]}")
   ;;
@@ -31,7 +31,7 @@ module load apptainer/1.4.2
 if [[ "$mode" == grade ]];then
  output=("$state/runs/$4"/"$study"-*/results.json)
  test "${#output[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.arrival_load "${extra[@]}" --out "$(dirname "${output[0]}")" --replica "$rep" --backlog "${source[0]}" --grade "$state/images/grade-python.sif"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.arrival_load "${extra[@]}" --out "$(dirname "${output[0]}")" --replica "$rep" --backlog "${source[0]}" --grade "$state/images/grade-python.sif"
 fi
 test "$mode" == measure
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"

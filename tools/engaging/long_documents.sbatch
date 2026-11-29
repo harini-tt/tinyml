@@ -10,12 +10,12 @@ assets="$state/long-document-assets"
 if [[ "$2" == score ]];then
  complete=("$state/runs/$3"/documents-*/timing-ready.json)
  test "${#complete[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.long_documents score --assets "$assets" --out "$(dirname "${complete[0]}")"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.long_documents score --assets "$assets" --out "$(dirname "${complete[0]}")"
 fi
 prefix=documents
 extra=()
 if [[ "$2" == horizon ]]; then
-  donefiles=("$state/runs/30811776"/documents-*/long-document-results.json)
+  donefiles=("$state/runs/${TINYML_DOCUMENTS_JOB:?set TINYML_DOCUMENTS_JOB}"/documents-*/long-document-results.json)
   test "${#donefiles[@]}" -eq 1
   prefix=document-horizon
   extra+=(--horizon-source "${donefiles[0]}")

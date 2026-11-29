@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -p mit_normal_gpu,mit_preemptable
+# Set Slurm partition at submission time, e.g. sbatch -p <gpu-partition>
 #SBATCH --cpus-per-task=6
 #SBATCH --mem=36G
 #SBATCH -t 00:25:00

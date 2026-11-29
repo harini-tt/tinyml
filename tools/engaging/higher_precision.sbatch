@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -p mit_normal_gpu,mit_preemptable
+# Set Slurm partition at submission time, e.g. sbatch -p <gpu-partition>
 #SBATCH --gres=gpu:l40s:1
 #SBATCH --cpus-per-task=6
 #SBATCH --mem=58G
@@ -16,4 +16,4 @@ for job in "$@"; do
  test "${#files[@]}" -eq 1
  args+=("${files[0]}")
 done
-"$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.higher_precision --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}" "${args[@]}"
+"${TINYML_PYTHON:-python}" -m tools.engaging.higher_precision --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}" "${args[@]}"

@@ -87,7 +87,7 @@ def metrics(tables):
                 valid[ref]=sum(signature(tables[ref][k])==signature(tables[other][k]) for k in task_keys)
             first_tokens=sum(len({table[k][0]["token_ids"][0] for table in tables.values()})==1 for k in task_keys)
             checks={}
-            rng=np.random.default_rng(30811772)
+            rng=np.random.default_rng(int(os.environ.get("TINYML_PREFILL_BOOTSTRAP_SEED", "20261128")))
             domains=[tables[ORDER[0]][k][0]["dataset"] for k in task_keys]
             groups=[np.flatnonzero(np.array(domains)==d) for d in sorted(set(domains))]
             draws=np.concatenate([rng.choice(g,size=(3000,len(g))) for g in groups],axis=1)

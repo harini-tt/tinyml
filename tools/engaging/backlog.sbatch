@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -p mit_normal_gpu,mit_preemptable
+# Set Slurm partition at submission time, e.g. sbatch -p <gpu-partition>
 #SBATCH --gres=gpu:l40s:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
@@ -12,7 +12,7 @@ if [[ ${5:-} == grade ]]; then
  shopt -s nullglob
  matches=("$state/runs/$6"/backlog-*/summary.json)
  test "${#matches[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.backlog --matched-w8 --base "$2" --variant "$3" --out "$(dirname "${matches[0]}")" --grade "$state/images/grade-python.sif"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.backlog --matched-w8 --base "$2" --variant "$3" --out "$(dirname "${matches[0]}")" --grade "$state/images/grade-python.sif"
 fi
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
 module load apptainer/1.4.2

@@ -11,10 +11,25 @@ from tempfile import TemporaryDirectory
 from data import format_prompt, grade, read_jsonl, write_json
 from tools.engaging_bench import check_records, configuration, digest, identity, panel
 
-STUDIES = {
-    "l40s": (("30786824", "evaluation", 0), ("30786828", "confirmation", 3)),
-    "a6000": (("30786825", "evaluation", 0),),
-}
+def load_studies():
+    raw = os.environ.get("TINYML_FIRST_FORK_STUDIES")
+    if raw:
+        return {
+            gpu: tuple((str(job), str(phase), int(rot)) for job, phase, rot in entries)
+            for gpu, entries in json.loads(raw).items()
+        }
+    return {
+        "l40s": (
+            (os.environ.get("TINYML_L40S_EVAL_JOB", "l40s-eval"), "evaluation", 0),
+            (os.environ.get("TINYML_L40S_CONFIRM_JOB", "l40s-confirm"), "confirmation", 3),
+        ),
+        "a6000": (
+            (os.environ.get("TINYML_A6000_EVAL_JOB", "a6000-eval"), "evaluation", 0),
+        ),
+    }
+
+
+STUDIES = load_studies()
 
 
 def first_difference(a, b):

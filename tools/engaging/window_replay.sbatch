@@ -18,4 +18,4 @@ export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
 args=(--causal "${causal[0]}" --adjudication "${adjud[0]}" --out "$state/runs/$SLURM_JOB_ID/window-${SLURM_RESTART_COUNT:-0}" --replica "$state/q276-rebuild/qwen3_8b-replica-nvfp4-a16-q276-rebuilt")
 apptainer exec --cleanenv --nv -B "$state" "$state/images/serve.sif" python -m tools.engaging.window_replay native "${args[@]}"
-"$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.window_replay hf "${args[@]}"
+"${TINYML_PYTHON:-python}" -m tools.engaging.window_replay hf "${args[@]}"

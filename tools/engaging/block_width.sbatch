@@ -15,7 +15,7 @@ if [[ "$2" == grade ]]; then
   python3 -c 'import json,sys; assert all(v["selected"]==16 for v in json.load(open(sys.argv[1])).values())' "${decisions[0]}"
   exit 0
  fi
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.scheduler_control --precision w8 --phase confirmation --out "$run" --grade "$state/images/grade-python.sif"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.scheduler_control --precision w8 --phase confirmation --out "$run" --grade "$state/images/grade-python.sif"
 fi
 body=("$state/runs/$2"/body-*/selection.json)
 scheduler=("$state/runs/$3"/scheduler-*/selection.json)

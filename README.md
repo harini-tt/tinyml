@@ -1,6 +1,6 @@
 # Hierarchical speculative decoding experiments
 
-The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) links the per-task results and raw evidence.
+The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) documents the detailed measurements and links the [validation metadata](experiments/engaging/validation.json).
 
 Basic code for [the proposal](tinyml_proposal.pdf). Python 3.12, managed by uv; run
 scripts directly from this directory.

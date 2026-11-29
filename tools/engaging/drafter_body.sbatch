@@ -10,7 +10,7 @@ shopt -s nullglob
 if [[ "$2" == grade ]]; then
  completed=("$state/runs/$3"/body-*/selection.json)
  test "${#completed[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.drafter_body --out "$(dirname "${completed[0]}")" --grade "$state/images/grade-python.sif"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.drafter_body --out "$(dirname "${completed[0]}")" --grade "$state/images/grade-python.sif"
 fi
 completed=("$state/draft-body"/pack-"$3"-*/body-packed.json)
 test "${#completed[@]}" -eq 1

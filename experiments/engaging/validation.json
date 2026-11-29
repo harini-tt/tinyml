@@ -1,7 +1,6 @@
 {
   "base": "767ec7026af68ab4486ce3e667c89aab17864dd4",
   "local_revision": "57526c6dd2e825ac88c59df1d153b4af42edbd7f",
-  "patch_sha256": "f4a5c340247c57dd8209f3e57ea67d8dfc7050a81bacd0abadfdb37e18ead41c",
   "unit_tests_passed": 447,
   "synthetic_smoke": {
     "ok": 368,
@@ -141,9 +140,8 @@
     },
     "job": "30786825",
     "gpu": "NVIDIA RTX A6000",
-    "uuid": "GPU-29599986-8ea2-ab52-267d-54362c3512a6"
+    "uuid": "<redacted>"
   },
-  "patch_tree_verified": true,
-  "tested_clean_patched_checkout": true,
+  "tested_clean_checkout": true,
   "regenerated_panels_from_pinned_sources": 5
 }

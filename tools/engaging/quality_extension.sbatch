@@ -8,7 +8,7 @@ cd "${TINYML_STUDY_SOURCE:-$state/quality-repo}"
 stage=$2
 module load apptainer/1.4.2
 export HF_HOME="$state/hf" HF_HUB_OFFLINE=1
-python_bin="$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python"
+python_bin="${TINYML_PYTHON:-python}"
 image="$state/images/grade-python.sif"
 if [[ "$stage" == lock ]]; then
  exec "$python_bin" -m tools.engaging.quality_extension lock --image "$image" --out "$state/runs/$SLURM_JOB_ID/extension-lock-${SLURM_RESTART_COUNT:-0}"

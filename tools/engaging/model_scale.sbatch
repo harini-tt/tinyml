@@ -11,7 +11,7 @@ target="$state/model-scale/qwen3_4b"
 mkdir -p "$target"
 if [[ "$stage" == assets ]]; then
  export HF_HOME="$state/hf" HF_HUB_DISABLE_TELEMETRY=1 HF_XET_CHUNK_CACHE_SIZE_BYTES=0
- "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" - "$target" <<'PY'
+ "${TINYML_PYTHON:-python}" - "$target" <<'PY'
 import json,sys
 from pathlib import Path
 from huggingface_hub import snapshot_download

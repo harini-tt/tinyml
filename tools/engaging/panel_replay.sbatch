@@ -9,4 +9,4 @@ cd "$state/repo"
 src="$state/runs/$source_job"
 test -s "$src/evaluation-0/paired.json"
 export HF_HOME="$state/hf" HF_HUB_OFFLINE=1
-"$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.fidelity --control-records "$src/smoke/bf16/records.jsonl" --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}" --run "$src/evaluation-0" --panel evaluation
+"${TINYML_PYTHON:-python}" -m tools.engaging.fidelity --control-records "$src/smoke/bf16/records.jsonl" --out "$state/fidelity/$SLURM_JOB_ID/attempt-${SLURM_RESTART_COUNT:-0}" --run "$src/evaluation-0" --panel evaluation

@@ -14,7 +14,7 @@ if [[ $stage == grade ]];then
     found=("$state/runs/$4"/activation-*/development.json)
     test "${#found[@]}" -eq 1
     folder=$(dirname "${found[0]}")
-    py="$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python"
+    py="${TINYML_PYTHON:-python}"
     if "$py" -c 'import sys,json;sys.exit(0 if json.load(open(sys.argv[1]))["advance"] else 1)' "${found[0]}"; then
         export TINYML_GRADER_PYTHON="$py" PYTHONPATH="$PWD:$PWD/sglang_plugin"
         for label in base variant; do

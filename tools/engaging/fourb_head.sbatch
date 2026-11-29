@@ -10,7 +10,7 @@ export TINYML_BENCH_MODEL=qwen3_4b APPTAINERENV_TINYML_BENCH_MODEL=qwen3_4b
 loc="$state/model-scale/qwen3_4b"
 base="$loc/qwen3_4b-replica-nvfp4-a16-q276-rebuilt"
 w8="$loc/q276-lmhead-w8"
-py="$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python"
+py="${TINYML_PYTHON:-python}"
 if [[ "$mode" == pack ]]; then
  test -s "$loc/packed-layout.json"
  exec "$py" -m tools.engaging.head_variant "$base" "$w8"

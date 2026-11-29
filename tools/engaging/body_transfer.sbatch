@@ -9,10 +9,10 @@ shopt -s nullglob
 study=${4:-body-transfer}
 extra=()
 case "$study" in
- body-transfer) scheduler_job=30808958 ;;
+ body-transfer) scheduler_job=${TINYML_SCHEDULER_JOB:?set TINYML_SCHEDULER_JOB} ;;
  joint-prefill)
-  scheduler_job=30809117
-  original=("$state/runs/30823555"/short-prefill-*/graded/paired.json)
+  scheduler_job=${TINYML_SCHEDULER_JOB:?set TINYML_SCHEDULER_JOB}
+  original=("$state/runs/${TINYML_SHORT_PREFILL_JOB:?set TINYML_SHORT_PREFILL_JOB}"/short-prefill-*/graded/paired.json)
   test "${#original[@]}" -eq 1
   extra+=(--short-prefill "$(dirname "$(dirname "${original[0]}")")")
   ;;
@@ -20,15 +20,15 @@ case "$study" in
 esac
 cd "$state/$study-repo"
 sch=("$state/runs/$scheduler_job"/scheduler-*/paired.json)
-prior=("$state/runs/30803097"/body-*/paired.json)
-pack=("$state/draft-body"/pack-30802852-*/body-packed.json)
+prior=("$state/runs/${TINYML_BODY_JOB:?set TINYML_BODY_JOB}"/body-*/paired.json)
+pack=("$state/draft-body"/pack-"${TINYML_DRAFT_PACK_JOB:?set TINYML_DRAFT_PACK_JOB}"-*/body-packed.json)
 test "${#sch[@]}-${#prior[@]}-${#pack[@]}" = "1-1-1"
 common=(--replica "$state/variants/q276-lmhead-w8" --scheduler "$(dirname "${sch[0]}")" --body "$(dirname "${prior[0]}")" --packed "$(dirname "${pack[0]}")")
 module load apptainer/1.4.2
 if [[ "$mode" == grade ]];then
  donefiles=("$state/runs/$3"/"$study"-*/selection.json)
  test "${#donefiles[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.body_transfer "${common[@]}" "${extra[@]}" --out "$(dirname "${donefiles[0]}")" --grade "$state/images/grade-python.sif"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.body_transfer "${common[@]}" "${extra[@]}" --out "$(dirname "${donefiles[0]}")" --grade "$state/images/grade-python.sif"
 fi
 test "$mode" == pilot
 export APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"

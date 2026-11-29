@@ -1,16 +1,16 @@
 # Handoff: hierarchical speculative decoding
 
-The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) links the per-task results and raw evidence.
+The [Engaging experiment handoff](experiments/engaging/handoff.md) summarizes the replicated GPU benchmarks, correctness fixes, and remaining experiments. The [technical report](experiments/engaging/technical-report.md) documents the detailed measurements and links the [validation metadata](experiments/engaging/validation.json) (the raw evidence tarball and full per-task `engaging-results.json` dump were excluded from git due to size and privacy).
 
 ## 0. Two lines of work, merged on 2026-11-28
 
 This branch holds two sets of experiments on the same idea. **This file** covers the
-runs on Modal (Videet and Harini): L40S, A10G, L4, A100, H100, H200 and B200, Qwen3-4B,
-8B and 32B, and the trace studies. **The Engaging handoff** linked above covers Ani's
-runs on the MIT Engaging cluster: RTX A6000, L40S, A100, H200, B200 and L4, with a
-patched worker, quantized DFlash layers and a shared prompt pass. Numbers quoted here
-from the Engaging work are copied from its handoff and report; they were not re-run on
-Modal.
+runs on Modal (the Modal hillclimb branch): L40S, A10G, L4, A100, H100, H200 and B200,
+Qwen3-4B, 8B and 32B, and the trace studies. **The Engaging handoff** linked above
+covers the cluster experiments branch on the MIT Engaging cluster: RTX A6000, L40S,
+A100, H200, B200 and L4, with a patched worker, quantized DFlash layers and a shared
+prompt pass. Numbers quoted here from the Engaging work are copied from its handoff and
+report; they were not re-run on Modal.
 
 **Where both measured the same thing, they agree.**
 

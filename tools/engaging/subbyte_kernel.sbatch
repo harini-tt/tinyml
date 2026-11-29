@@ -6,9 +6,9 @@ set -euo pipefail
 state=$1
 cd "$state/subbyte-repo"
 shopt -s nullglob
-meta=("$state"/draft-body/pack-30802852-*/body-packed.json)
+meta=("$state"/draft-body/pack-"${TINYML_DRAFT_PACK_JOB:?set TINYML_DRAFT_PACK_JOB}"-*/body-packed.json)
 test "${#meta[@]}" -eq 1
-py="$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python"
+py="${TINYML_PYTHON:-python}"
 source=$("$py" -c 'import json,sys;from pathlib import Path;p=json.load(open(sys.argv[1]));print(Path(sys.argv[2])/"hf"/"hub"/("models--"+p["source"].replace("/","--"))/"snapshots"/p["revision"]/"model.safetensors")' "${meta[0]}" "$state")
 test -f "$source"
 module load apptainer/1.4.2

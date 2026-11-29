@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --partition=mit_normal
+# Set Slurm partition at submission time, e.g. sbatch --partition=<cpu-partition>
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=6G
 #SBATCH --time=05:00:00

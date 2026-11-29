@@ -21,7 +21,7 @@ PY
  if [[ -e "$w4" ]]; then
   test -s "$w4/head_variant.json"
  else
-  "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.head_variant --precision nvfp4 "$parent" "$w4"
+  "${TINYML_PYTHON:-python}" -m tools.engaging.head_variant --precision nvfp4 "$parent" "$w4"
  fi
  cp "$w4/head_variant.json" "$state/fp4-head-export-$SLURM_JOB_ID.json"
  exit 0

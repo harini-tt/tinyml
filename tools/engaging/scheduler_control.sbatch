@@ -20,7 +20,7 @@ if [[ -n "${3:-}" ]]; then
  shopt -s nullglob
  complete=("$state/runs/$3"/scheduler-*/paired.json)
  test "${#complete[@]}" -eq 1
- exec "$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python" -m tools.engaging.scheduler_control --precision "$mode" --phase "$phase" --grade "$state/images/grade-python.sif" --out "$(dirname "${complete[0]}")"
+ exec "${TINYML_PYTHON:-python}" -m tools.engaging.scheduler_control --precision "$mode" --phase "$phase" --grade "$state/images/grade-python.sif" --out "$(dirname "${complete[0]}")"
 fi
 export APPTAINERENV_HF_HOME="$state/hf" APPTAINERENV_HF_HUB_OFFLINE=1 APPTAINERENV_PYTHONPATH="$PWD:$PWD/sglang_plugin"
 export APPTAINERENV_CC=/usr/bin/gcc APPTAINERENV_CXX=/usr/bin/g++ APPTAINERENV_CUDA_HOME=/usr/local/cuda

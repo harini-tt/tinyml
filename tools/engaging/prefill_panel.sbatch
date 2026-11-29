@@ -7,7 +7,7 @@ state=$1
 mode=$2
 cd "$state/prefill-panel-repo"
 shopt -s nullglob
-py="$HOME/orcd/scratch/nlp-boolq-rlcr-nov21/env/bin/python"
+py="${TINYML_PYTHON:-python}"
 if [[ "$mode" == replay || "$mode" == grade ]];then
  panels=("$state/runs/$3"/short-prefill-*/paired.json)
  test "${#panels[@]}" -eq 1
