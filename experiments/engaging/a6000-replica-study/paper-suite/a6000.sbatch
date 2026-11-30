@@ -57,6 +57,10 @@ export APPTAINERENV_CUDA_HOME=/usr/local/cuda APPTAINERENV_CUDA_VISIBLE_DEVICES=
 export APPTAINERENV_XDG_CACHE_HOME="$state/runtime-cache/$SLURM_JOB_ID"
 mkdir -p "$APPTAINERENV_XDG_CACHE_HOME"
 run=(apptainer exec --nv --cleanenv -B "$state" "$state/images/serve.sif")
+cp "$(dirname "$archive")/offline_hub.py" "$attempt/"
+sha256sum "$attempt/offline_hub.py" >> "$attempt/inputs.sha256"
+"${run[@]}" python "$attempt/offline_hub.py" "$study" "$state/hf/hub" "$attempt/offline-hub"
+export APPTAINERENV_HF_HUB_CACHE="$attempt/offline-hub"
 "${run[@]}" python - "$attempt" <<'PY'
 import json, sys
 from pathlib import Path
