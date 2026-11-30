@@ -1,0 +1,37 @@
+seed = 42
+hardware = "NVIDIA L40S"
+batch_size = 1
+thinking = false
+max_seq_len = 1024
+max_new_tokens = 1024
+timed_repetitions = 1
+warmup_repetitions = 1
+cache_dtype = "bfloat16"
+datasets = ["gsm8k", "humaneval", "mbpp", "chat"]
+bf16_reference = false
+calibration_per_dataset = 16
+evaluation_per_dataset = { gsm8k = 128, humaneval = 128, mbpp = 128, chat = 80 }
+
+[matrix]
+head_precisions = ["int8", "int4"]
+replica_precisions = ["nvfp4"]
+deltas = [0.0, 1.0]
+
+[sglang]
+nvfp4_activations = "bf16"
+max_block_size = 10
+mem_fraction_static = 0.9
+max_total_tokens = 16384
+live_servers_per_role = 1
+
+[sglang.checkpoints]
+"llama31_8b/replica/nvfp4" = "/storage/checkpoints/sglang/llama31_8b-replica-tuned-transfer-w8"
+"llama31_8b/drafter/int4" = "/storage/checkpoints/sglang/tuned-transfer-v1/llama31_8b-drafter-int4"
+"llama31_8b/drafter/int8" = "/storage/checkpoints/sglang/tuned-transfer-v1/llama31_8b-drafter-int8"
+
+[models.llama31_8b]
+target = "meta-llama/Llama-3.1-8B-Instruct"
+revision = "0e9e39f249a16976918f6564b8830bc894c89659"
+head = "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat"
+head_revision = "d3af30def9601abdd10810aba220d692f0e803f0"
+model_class = "LlamaForCausalLM"

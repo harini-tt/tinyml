@@ -1,0 +1,25 @@
+# Four-model L40S experiments
+
+The [technical report](../engaging/technical-report.md#four-model-evaluation-on-l40s) covers the original 1,563-prompt exact comparison and the tuned 464-prompt Standard comparison. The [grouped paper table](experiment-1-tuned-table.tex), the [rendered table](experiment-1-tuned-table.png), the [figures](plots/), and the source JSON summaries are in this directory.
+
+## Llama batch-size follow-up
+
+This study reuses the tuned Llama 3.1 8B checkpoints and the 256-prompt batch subset selected by the team’s Standard-panel runner. It compares tuned DFlash with the fixed-round hierarchy at batch sizes 1, 2, 4, and 8, under exact verification and one-nat relaxation. Batch size 1 runs through the same batch runner. The study retains Llama’s trained 10-token draft block.
+
+The short guard checks actual eight-request concurrency and verifies each hierarchy policy before timing. Every timed arm and its trace run on the same physical L40S. The final report records completion-time and throughput ratios with paired bootstrap intervals over matched groups and acceptance length excluding bonus and correction tokens.
+
+Prepare a checkout of the exact runner used on `main`. From the repository root, with the Modal CLI installed and access to the team workspace, run the following commands.
+
+```sh
+assets="$PWD/experiments/four-model-l40s"
+stage=$(mktemp -d)
+git archive 2c6db57 | tar -xf - -C "$stage"
+git -C "$stage" apply "$assets/llama-batch-runner.patch"
+cp "$assets/modal_llama_batch.py" "$assets/study.llama-batch-l40s.toml" "$stage/"
+cd "$stage"
+TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_llama_batch.py::sweep
+```
+
+Use `--smoke-only` to run just the guard. The runner logs its attempt directory below `runs/llama-l40s-batch-v1/` on the `tinyml-experiments` volume. A finished attempt writes `paired-summary.json` next to the raw timing groups and trace-validation report.
+
+[Llama batch sweep on Modal](https://modal.com/apps/amogus/main/ap-NsA9oJFkMqG6xjzBriSGq7)
