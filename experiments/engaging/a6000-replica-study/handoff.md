@@ -11,7 +11,7 @@ The team asked whether the hierarchy transfers from L40S to RTX A6000, and how e
 | L40S, Qwen3-8B | 1.11× [1.07, 1.15] | 1.47× [1.43, 1.51] |
 | L40S, Qwen3-4B | 0.98× [0.94, 1.02] | 1.22× [1.17, 1.26] |
 
-The primary item 8 precision sweep ran on **L40S**. Across 128 GSM8K questions its relaxed INT4, NVFP4 and INT8 hierarchies achieved 1.65×, 1.63× and 1.34× stock DFlash completion speed. On RTX A6000 the matching ratios were 1.52×, 1.48× and 1.24×. Each comparison uses stock DFlash from the same allocation. Later tables also compare with directly relaxing DFlash to isolate what the middle model adds. [L40S precision data](measurements/l40s-8b-middle.json) · [A6000 precision data](measurements/a6000-8b-middle.json)
+The primary item 8 precision sweep ran on **L40S**. Across 128 GSM8K questions its relaxed INT4, NVFP4, INT8 and FP8 hierarchies achieved 1.65×, 1.63×, 1.34× and 1.34× stock DFlash completion speed. On RTX A6000 the corresponding INT4, NVFP4 and INT8 ratios were 1.52×, 1.48× and 1.24×. Each comparison uses stock DFlash from the same allocation. Later tables also compare with directly relaxing DFlash to isolate what the middle model adds. [L40S precision data](measurements/l40s-8b-middle-fp8.json) · [A6000 precision data](measurements/a6000-8b-middle.json)
 
 ### Matched-threshold DFlash control
 
@@ -33,7 +33,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 | Team task | Verified results | Remaining work |
 |---|---|---|
 | 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B and 4B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B direct DFlash gap-0.25 arm failed independent BF16 replay. The newer paper item 6 calls for the tuned 12-arm table and batch sweep on RTX A6000. The team now names Llama-3.1-8B-Instruct and Gemma-4-12B-IT for its four-model study. Only the Qwen models have reported A6000 results here. |
-| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. All three packed weights also completed on RTX A6000. | The RTX A6000 dense BF16 middle and the paper roadmap’s full-model L40S FP8 middle remain unmeasured. |
+| 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8, FP8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. INT4, NVFP4 and INT8 also completed on RTX A6000. | The A6000 dense BF16 cross-check is queued. |
 
 ### November 29 run status
 
@@ -47,7 +47,7 @@ Final Slurm accounting and the retrieved outputs confirm two completed follow-up
 
 The last GPU job in the daytime window finished before the 4:14 p.m. cutoff. The cutoff job (`30936568`) exited successfully at 4:15 p.m. The final check of the daytime queue found zero active or pending study jobs.
 
-The evening run uses separate one-GPU queues for A6000 and L40S. On A6000, the paper smoke test precedes the dense control, the 464-prompt Standard table, the 256-prompt batch sweep and the calibration control. The batch sweep includes a stock BF16 DFlash reference at each occupancy. On L40S, the FP8 export gates native verification and the timed precision panel. The OOD input still needs its published digest.
+The A6000 paper smoke retry (`31009170`) passed at 7:31 p.m. Four serial configurations processed six prompts each. Three batch configurations processed 16 prompts each and both traced hierarchies reached eight concurrent requests. The L40S FP8 study (`31002730`) finished at 8:03 p.m. after 11 timed configurations and eight instrumented replays. With the L40S released, the A6000 dense control and 464-prompt Standard suite can run concurrently within the two-slot limit. The 256-prompt batch sweep follows Standard and includes stock DFlash at each occupancy. Calibration follows the batch sweep. The OOD replication awaits the original manifest matching the published digest. [Native A6000 smoke summary](measurements/a6000-paper-smoke.json)
 
 ## Starting evidence
 
@@ -65,18 +65,19 @@ The first dense control exposed a worker-selection bug. When both checkpoints ha
 
 ## L40S precision results on GSM8K
 
-Each arm used the same 128 Qwen3-8B questions. Exact and relaxed hierarchy share a primary reference, stock DFlash on the BF16 target. The relaxed-DFlash column measures the additional benefit of hierarchy when both methods use the same one-nat relaxation. Brackets give paired 95% intervals, and scores use strict lm-eval. [Packed timings](measurements/l40s-8b-middle.json) · [Dense control](measurements/l40s-8b-dense.json) · [Packed grades](measurements/l40s-8b-middle.quality.json)
+Each arm used the same 128 Qwen3-8B questions. Exact and relaxed hierarchy share a primary reference, stock DFlash on the BF16 target. The relaxed-DFlash column measures the additional benefit of hierarchy when both methods use the same one-nat relaxation. Brackets give paired 95% intervals, and scores use strict lm-eval. [Four-format timings](measurements/l40s-8b-middle-fp8.json) · [Dense control](measurements/l40s-8b-dense.json) · [Four-format grades](measurements/l40s-8b-middle-fp8.quality.json) · [Figure](middle-precision-l40s-fp8.png)
 
 | Middle weights | Exact vs stock DFlash | Relaxed vs stock DFlash | Relaxed vs relaxed DFlash | Strict correct, exact | Strict correct, relaxed |
 |---|---:|---:|---:|---:|---:|
 | INT4 | 1.16× [1.09, 1.22] | 1.65× [1.60, 1.71] | 1.51× [1.45, 1.58] | 114/128 | 114/128 |
-| NVFP4 | 1.18× [1.13, 1.23] | 1.63× [1.58, 1.68] | 1.49× [1.44, 1.55] | 114/128 | 116/128 |
+| NVFP4 | 1.18× [1.13, 1.23] | 1.63× [1.58, 1.69] | 1.49× [1.44, 1.56] | 114/128 | 116/128 |
 | INT8 | 1.18× [1.15, 1.21] | 1.34× [1.30, 1.37] | 1.22× [1.18, 1.27] | 114/128 | 114/128 |
+| FP8 | 1.14× [1.10, 1.18] | 1.34× [1.30, 1.40] | 1.23× [1.18, 1.28] | 114/128 | 114/128 |
 | BF16 (separate allocation) | 0.82× [0.79, 0.84] | 0.91× [0.90, 0.91] | 0.83× [0.80, 0.87] | 114/128 | 114/128 |
 
 On the packed allocation, stock DFlash scored 114/128 and relaxed direct DFlash scored 113/128. The dense allocation used its own direct controls.
 
-All three middle formats produced identical token sequences on all 128 exact runs. INT4 needed 1,013 final checks and INT8 needed 797. INT4/INT8 completion speed was 0.98× [0.93, 1.02]. Under relaxed verification the check counts converged to 584 and 565. INT4 then completed the panel 1.24× faster than INT8 [1.20, 1.27], and generated 0.12% more tokens. This combination is consistent with the cheaper 4-bit model paying off once fewer of its proposals trigger costly final corrections. The speed and accuracy results apply to this prompt panel.
+All four packed middle formats produced identical token sequences on all 128 exact runs. INT4 needed 1,013 final checks and INT8 needed 797. INT4/INT8 completion speed was 0.98× [0.93, 1.02]. Under relaxed verification the check counts converged to 584 and 565. INT4 then completed the panel 1.24× faster than INT8 [1.20, 1.27], and generated 0.12% more tokens. This combination is consistent with the cheaper 4-bit model paying off once fewer of its proposals trigger costly final corrections. The speed and accuracy results apply to this prompt panel.
 
 Dividing total request time by final check count gives 134 ms per check for exact INT4 and 168 ms for exact INT8. INT4 saved 20% per check but required 27% more checks. At gap 1, INT4 used 163 ms per check against 208 ms for INT8 and required only 3.4% more checks. These averages include drafting, prefill, verification and the rest of the serving loop.
 
@@ -113,7 +114,9 @@ A second L40S allocation crossed the two buffer sizes with both verification pol
 | 48 tokens | 0.980× [0.934, 1.022] | 1.232× [1.196, 1.269] | 1.257× [1.199, 1.320] |
 | 64 tokens | 0.914× [0.859, 0.967] | 1.235× [1.195, 1.275] | 1.351× [1.265, 1.437] |
 
-The newer paper roadmap also asks for FP8. The new exporter ran GPTQ on a real two-layer BF16 Qwen fixture. It produced 14 E4M3 matrices with one scale per output channel and preserved the embedding and vocabulary projection bit for bit. On L40S, the full Qwen3-8B export then completed on all 276 locked calibration sequences. Its 36 layers contain 252 physically verified FP8 projection matrices. Full-model inference timing and quality remain pending. [CPU fixture](measurements/fp8-export-fixture.json) · [Full L40S export](measurements/l40s-8b-fp8-export.json)
+The FP8 exporter ran GPTQ on a two-layer BF16 Qwen fixture. It produced 14 E4M3 matrices with one scale per output channel and preserved the embedding and vocabulary projection bit for bit. On L40S, the full Qwen3-8B export then completed on all 276 locked calibration sequences. Its 36 layers contain 252 physically verified FP8 projection matrices. The serving logs confirmed weight-only FP8 Marlin in both timed policies on L40S. The released learned drafter, activations and final verifier used BF16. [CPU fixture](measurements/fp8-export-fixture.json) · [Full L40S export](measurements/l40s-8b-fp8-export.json)
+
+On the L40S FP8 run, all 1,024 traced hierarchy outputs reproduced the timed tokens. Under relaxed verification, FP8 took 117.0 seconds for the panel, INT8 took 117.5 seconds, and INT4 took 95.0 seconds. The trace measured 18.58 ms per inner round for FP8, 18.74 ms for INT8 and 13.92 ms for INT4. FP8 needed 562 final checks and INT4 needed 584. The shorter INT4 rounds outweighed its extra checks on this workload. FP8 and stock DFlash each scored 114/128 under strict grading, with two gains and two losses for relaxed FP8. [Timed measurements and trace profiles](measurements/l40s-8b-middle-fp8.json) · [Paired grades](measurements/l40s-8b-middle-fp8.quality.json)
 
 The four settings repeated from the first allocation reproduced all 512 original token sequences on a different physical L40S. Their aggregate request times differed by at most 0.31%. Within each precision and policy, every answer also had identical tokens at K=48 and K=64. Widening the buffer reduced exact INT4 speed by 5.4% and raised exact INT8 speed by 1.4%. Under relaxed verification it raised speed by about 4.3% for each format. Both integer formats scored 114/128 at every setting. Under relaxed verification they disagreed on which answer was correct on six questions, with three gains and three losses for INT4. [Official grades](measurements/l40s-8b-middle-factorial.quality.json)
 

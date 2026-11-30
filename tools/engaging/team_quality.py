@@ -176,7 +176,7 @@ def score(task, manifest, files):
             elif k.startswith(("int4-", "int8-", "fp8-", "nvfp4-", "bf16-")):
                 precision, policy = k.split("-", 1)
                 gap = policy.split("-", 1)[0].removeprefix("d")
-                references.extend(("direct-" + gap, "int8-" + policy))
+                references.extend(("direct-0", "direct-" + gap, "int8-" + policy))
                 if precision in {"int4", "bf16"}:
                     references.append("nvfp4-" + policy)
             # The fixed-width comparison isolates the outer gap within hierarchy.

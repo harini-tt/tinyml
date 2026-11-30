@@ -1,0 +1,219 @@
+{
+  "job": 31009170,
+  "gpu": "NVIDIA RTX A6000",
+  "source_revision": "33f1b5582c176e47d38a50320111cd06d63aa4b5",
+  "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+  "native_summary_sha256": "f071af56ec2ef2702591a7c0c173aabdc929e47870ae9273cc0c693400f43f83",
+  "summary": {
+    "table1": {
+      "smoke": {
+        "direct_stock_d0": {
+          "records": 6,
+          "tokens": 299
+        },
+        "quantspec_g8": {
+          "records": 6,
+          "tokens": 299
+        },
+        "direct_d1": {
+          "records": 6,
+          "tokens": 299
+        },
+        "hier_d1": {
+          "records": 6,
+          "tokens": 299,
+          "trace": {
+            "all": {
+              "checks": 8,
+              "inner_rounds": 89,
+              "drafted": 306,
+              "accepted": 292,
+              "committed": 293,
+              "discarded": 13,
+              "tau_inner": 3.438202247191011,
+              "tau_outer": 36.625,
+              "accepted_per_check": 36.5,
+              "keep_rate_pct": 95.42483660130719,
+              "discarded_per_cycle": 1.625
+            },
+            "continued_rejections": 1,
+            "chat": {
+              "checks": 2,
+              "inner_rounds": 50,
+              "drafted": 108,
+              "accepted": 94,
+              "committed": 95,
+              "discarded": 13,
+              "tau_inner": 2.16,
+              "tau_outer": 47.5,
+              "accepted_per_check": 47.0,
+              "keep_rate_pct": 87.03703703703704,
+              "discarded_per_cycle": 6.5
+            },
+            "gsm8k": {
+              "checks": 2,
+              "inner_rounds": 22,
+              "drafted": 95,
+              "accepted": 95,
+              "committed": 95,
+              "discarded": 0,
+              "tau_inner": 4.318181818181818,
+              "tau_outer": 47.5,
+              "accepted_per_check": 47.5,
+              "keep_rate_pct": 100.0,
+              "discarded_per_cycle": 0.0
+            },
+            "humaneval": {
+              "checks": 3,
+              "inner_rounds": 14,
+              "drafted": 77,
+              "accepted": 77,
+              "committed": 77,
+              "discarded": 0,
+              "tau_inner": 5.5,
+              "tau_outer": 25.666666666666668,
+              "accepted_per_check": 25.666666666666668,
+              "keep_rate_pct": 100.0,
+              "discarded_per_cycle": 0.0
+            },
+            "mbpp": {
+              "checks": 1,
+              "inner_rounds": 3,
+              "drafted": 26,
+              "accepted": 26,
+              "committed": 26,
+              "discarded": 0,
+              "tau_inner": 8.666666666666666,
+              "tau_outer": 26.0,
+              "accepted_per_check": 26.0,
+              "keep_rate_pct": 100.0,
+              "discarded_per_cycle": 0.0
+            }
+          }
+        }
+      }
+    },
+    "batch8": {
+      "guard": {
+        "r3_hier_w8_int4_d0_b8": {
+          "records": 16,
+          "tokens": 742,
+          "trace": {
+            "all": {
+              "checks": 64,
+              "verify_steps": 13.0,
+              "mean_active_lanes": 4.923076923076923,
+              "peak_lanes": 8,
+              "inner_rounds": 192,
+              "drafted": 811,
+              "accepted": 716,
+              "committed": 726,
+              "discarded": 85,
+              "tau_inner": 4.223958333333333,
+              "tau_outer": 11.34375,
+              "accepted_per_check": 11.1875,
+              "keep_rate_pct": 88.28606658446363,
+              "discarded_per_cycle": 1.328125
+            },
+            "continued_rejections": 10,
+            "peak_lanes": 8,
+            "multi_lane_cycles": 61,
+            "gsm8k": {
+              "checks": 44,
+              "verify_steps": 8.0,
+              "mean_active_lanes": 5.5,
+              "peak_lanes": 8,
+              "inner_rounds": 132,
+              "drafted": 555,
+              "accepted": 471,
+              "committed": 480,
+              "discarded": 75,
+              "tau_inner": 4.204545454545454,
+              "tau_outer": 10.909090909090908,
+              "accepted_per_check": 10.704545454545455,
+              "keep_rate_pct": 84.86486486486487,
+              "discarded_per_cycle": 1.7045454545454546
+            },
+            "humaneval": {
+              "checks": 20,
+              "verify_steps": 5.0,
+              "mean_active_lanes": 4.0,
+              "peak_lanes": 7,
+              "inner_rounds": 60,
+              "drafted": 256,
+              "accepted": 245,
+              "committed": 246,
+              "discarded": 10,
+              "tau_inner": 4.266666666666667,
+              "tau_outer": 12.3,
+              "accepted_per_check": 12.25,
+              "keep_rate_pct": 95.703125,
+              "discarded_per_cycle": 0.5
+            }
+          }
+        },
+        "direct_w8_int8_d1_b8": {
+          "records": 16,
+          "tokens": 742
+        },
+        "r4_hier_w8_int4_d1_b8": {
+          "records": 16,
+          "tokens": 742,
+          "trace": {
+            "all": {
+              "checks": 47,
+              "verify_steps": 9.0,
+              "mean_active_lanes": 5.222222222222222,
+              "peak_lanes": 8,
+              "inner_rounds": 186,
+              "drafted": 746,
+              "accepted": 724,
+              "committed": 726,
+              "discarded": 20,
+              "tau_inner": 4.010752688172043,
+              "tau_outer": 15.446808510638299,
+              "accepted_per_check": 15.404255319148936,
+              "keep_rate_pct": 97.05093833780161,
+              "discarded_per_cycle": 0.425531914893617
+            },
+            "continued_rejections": 2,
+            "peak_lanes": 8,
+            "multi_lane_cycles": 46,
+            "gsm8k": {
+              "checks": 31,
+              "verify_steps": 5.0,
+              "mean_active_lanes": 6.2,
+              "peak_lanes": 8,
+              "inner_rounds": 122,
+              "drafted": 500,
+              "accepted": 478,
+              "committed": 480,
+              "discarded": 20,
+              "tau_inner": 4.098360655737705,
+              "tau_outer": 15.483870967741936,
+              "accepted_per_check": 15.419354838709678,
+              "keep_rate_pct": 95.6,
+              "discarded_per_cycle": 0.6451612903225806
+            },
+            "humaneval": {
+              "checks": 16,
+              "verify_steps": 4.0,
+              "mean_active_lanes": 4.0,
+              "peak_lanes": 7,
+              "inner_rounds": 64,
+              "drafted": 246,
+              "accepted": 246,
+              "committed": 246,
+              "discarded": 0,
+              "tau_inner": 3.84375,
+              "tau_outer": 15.375,
+              "accepted_per_check": 15.375,
+              "keep_rate_pct": 100.0,
+              "discarded_per_cycle": 0.0
+            }
+          }
+        }
+      }
+    }
+  }
+}
