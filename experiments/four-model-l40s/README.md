@@ -26,6 +26,8 @@ Use `--smoke-only` to run just the guard. The runner logs its attempt directory 
 
 [Llama batch sweep on Modal](https://modal.com/apps/amogus/main/ap-NsA9oJFkMqG6xjzBriSGq7)
 
+The sweep is complete. See the [report section](../engaging/technical-report.md#llama-with-concurrent-requests), [verified batch results](llama-l40s-batch-v1-summary.json), and [batch-scaling figure](plots/fig_llama_batch_scaling.pdf). Run `python plot_llama_batch.py` with Matplotlib to reproduce the figure.
+
 ## Llama output quality
 
 The quality follow-up uses the original batch-size-1 Standard timing outputs for all five Llama configurations. It runs the repository’s numeric GSM8K grader and executes the pinned HumanEval and MBPP tests in Modal CPU containers without network access, checkpoints, or secrets. The report gives pass counts and paired differences per benchmark. Chat contributes to the timing study and has no task grade in this evaluation.
@@ -40,3 +42,5 @@ TINYML_GPU=L40S modal run --detach --profile amogus --env main \
 ```
 
 Grading starts after the batch report is saved and writes `results/llama-l40s-standard-quality-v1.json` on the shared volume. Its source hashes identify the exact timed completions used for scoring. [Dependent grading job on Modal](https://modal.com/apps/amogus/main/ap-tDovz1NaucatycjQET5zHS)
+
+All five arms were graded. The [quality results](llama-l40s-standard-quality-v1.json) and [report table](../engaging/technical-report.md#llama-answer-quality-on-the-standard-panel) are available here.

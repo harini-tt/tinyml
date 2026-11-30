@@ -74,6 +74,37 @@ The clearest overall gains were on Qwen3-8B and Llama. Exact hierarchy reached 1
 
 *Per-benchmark completion-time speedup relative to the DFlash baseline in each panel, with paired 95% intervals.* [Vector figures and plotting data](../four-model-l40s/plots/) · [Qwen3-4B](../four-model-l40s/fourmodel-tuned-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-tuned-v1-qwen3-8b-main-summary.json) · [Llama](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-tuned-v1-gemma4-12b-summary.json)
 
+### Llama with concurrent requests
+
+We ran Llama 3.1 8B at batch sizes 1, 2, 4 and 8 on one L40S using the 256-prompt Standard batch subset, with 64 prompts each from GSM8K, HumanEval, MBPP and first-turn MT-Bench. Each hierarchy was paired with tuned DFlash at the same batch size and verification threshold. The fixed-round batch runner was used at all four sizes. It uses three inner rounds with a 48-token buffer in exact mode and four rounds with a 64-token buffer at one nat of slack. All eight traced hierarchy settings reached the intended concurrency and reproduced all 256 timed token sequences. [Paired batch report](../four-model-l40s/llama-l40s-batch-v1-summary.json)
+
+| Batch size | Exact speedup (paired 95% CI) | Relaxed speedup (paired 95% CI) | Exact accepted tokens/check, DFlash → hierarchy | Relaxed accepted tokens/check, DFlash → hierarchy |
+|---:|---:|---:|---:|---:|
+| 1 | 1.02× (0.99–1.05) | 1.29× (1.22–1.35) | 2.87 → 9.03 | 3.46 → 14.45 |
+| 2 | 1.06× (1.02–1.10) | 1.29× (1.23–1.37) | 2.81 → 9.01 | 3.40 → 14.47 |
+| 4 | 0.99× (0.94–1.04) | 1.31× (1.21–1.41) | 2.85 → 9.01 | 3.40 → 14.39 |
+| 8 | 0.89× (0.83–0.93) | 1.06× (0.99–1.14) | 2.82 → 9.12 | 3.40 → 14.49 |
+
+Speedup is the ratio of total batch completion times. Relaxed hierarchy reduced completion time and increased token throughput through batch size 4. At batch size 8, the relaxed interval included parity and exact hierarchy was slower. Acceptance length stayed nearly constant across batch sizes for each policy.
+
+![Llama batch-size scaling on L40S](../four-model-l40s/plots/fig_llama_batch_scaling.png)
+
+*Llama batch completion-time speedup and accepted draft tokens per BF16 check. Error bars are 95% intervals from paired resampling of matched prompt batches within each dataset.* [Vector figure](../four-model-l40s/plots/fig_llama_batch_scaling.pdf)
+
+### Llama answer quality on the Standard panel
+
+We scored the saved outputs from the five original batch-size-1 configurations. GSM8K uses numeric exact match, and HumanEval and MBPP use the manifest’s execution tests. The code ran in isolated CPU containers. Each benchmark has 128 prompts. [Paired quality report](../four-model-l40s/llama-l40s-standard-quality-v1.json)
+
+| Method | GSM8K correct | HumanEval passed | MBPP passed |
+|---|---:|---:|---:|
+| Stock DFlash, exact | 107 | 64 | 75 |
+| Tuned DFlash, exact | 107 | 64 | 75 |
+| Hierarchy, exact | 108 | 61 | 74 |
+| Tuned DFlash, relaxed | 113 | 63 | 72 |
+| Hierarchy, relaxed | 111 | 67 | 75 |
+
+Relative to tuned relaxed DFlash, relaxed hierarchy solved two fewer GSM8K problems and passed four more HumanEval and three more MBPP tasks. All three paired 95% intervals included zero. These grades describe the serial Standard run. The batched sweep above measures timing and acceptance on its 256-prompt subset.
+
 ## Implementation and experimental status · November 28
 
 The L40S SGLang BF16 server, an independent L40S Transformers run, and a real RTX A6000 Transformers run produced identical token IDs on all six smoke prompts (266 tokens). Each L40S SGLang token also matched the independent BF16 scorer at its own history. Slurm jobs `30778371`, `30778052` and `30779322` identify those runs. The rebuilt q276 checkpoint passed the six-method L40S gate in job `30784929`. All 266 exact-hierarchy tokens, including those after two rejections, had zero measured BF16 gap. One prompt chose a different tied token. The largest relaxed-hierarchy gap across 268 tokens was 0.25 nats. The traced and uninstrumented paths passed separately. The sections below audit upstream `767ec70`; the decoder and replay corrections are integrated directly in this repository (the standalone patch file was excluded from git). [Machine-readable validation](validation.json)
