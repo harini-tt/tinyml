@@ -1,0 +1,28 @@
+{
+  "job": "31002727",
+  "gpu": "NVIDIA L40S",
+  "model": "Qwen/Qwen3-8B",
+  "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "elapsed_slurm": "00:03:38",
+  "precision": "FP8_CHANNEL_W8A16",
+  "algorithm": "gptq",
+  "calibration_sequences": 276,
+  "calibration_tokens_sha256": "0350ee95298cd9b3f7118f1923e9a2cf52ba0729dd8f2fbe36e3dec5c463a170",
+  "physical_layout": {
+    "bits": 8,
+    "projections": 252,
+    "layers": 36,
+    "format": "naive-quantized",
+    "dtype": "E4M3FN",
+    "scale": "per output channel"
+  },
+  "safetensors_sha256": {
+    "model.safetensors": "55ef693461e79a51eb2e16920da99c125d41cceec8d664dda796174c781db788"
+  },
+  "source_receipt_sha256": {
+    "middle-precision-layout.json": "17998e07ab1f0e35509b23d2ed13a8f612a643c9ca8e06efacd2a45efba5a5ab",
+    "sglang_engine_prepare.json": "d74a71e5f0c93e1e34e2dc072b2ef4dfd7dc68e5d09de4eb345d10d335ef5c40",
+    "config.json": "dc4718ddde6244323389b5692de69e5f2031ba11f9f1a2df0f0d422a6620894a"
+  },
+  "scope": "Full FP8 weight export and physical layout validation. Generation speed is measured in a separate allocation."
+}
