@@ -31,6 +31,8 @@ The follow-up used the paper suite’s 464-prompt Standard panel, with 128 promp
 
 Each table cell gives **completion-time speedup / acceptance length**. Speedup divides total baseline time by total method time. Acceptance length counts accepted draft tokens per BF16 verifier call and excludes correction and bonus tokens. Overall acceptance length pools counts across benchmarks. Exact uses stock DFlash with a BF16 target, and relaxed uses tuned DFlash with the same one-nat slack. [Grouped LaTeX table](../four-model-l40s/experiment-1-tuned-table.tex)
 
+![Four-model L40S speedup and acceptance length under exact and relaxed verification](../four-model-l40s/experiment-1-tuned-table.png)
+
 **Exact verification**
 
 | Model | Method | GSM8K | HumanEval | MBPP | MT-Bench | Overall |
