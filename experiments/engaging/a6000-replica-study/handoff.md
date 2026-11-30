@@ -65,15 +65,16 @@ The first dense control exposed a worker-selection bug. When both checkpoints ha
 
 ## L40S precision results on GSM8K
 
-Each entry compares all 128 questions with direct DFlash under the same outer verification threshold. Larger time ratios mean faster completion. Both the DFlash drafter and final verifier use BF16. Brackets give paired 95% intervals. The two accuracy columns use lm-eval’s strict answer metric. [Paired measurements](measurements/l40s-8b-middle.json) · [Official GSM8K scoring](measurements/l40s-8b-middle.quality.json)
+Each arm used the same 128 Qwen3-8B questions. Exact and relaxed hierarchy share a primary reference, stock DFlash on the BF16 target. The relaxed-DFlash column measures the additional benefit of hierarchy when both methods use the same one-nat relaxation. Brackets give paired 95% intervals, and scores use strict lm-eval. [Packed timings](measurements/l40s-8b-middle.json) · [Dense control](measurements/l40s-8b-dense.json) · [Packed grades](measurements/l40s-8b-middle.quality.json)
 
-| Middle weights | Exact speedup, K=48 | Relaxed speedup, K=64 and gap=1 | Strict correct, exact | Strict correct, relaxed |
-|---|---:|---:|---:|---:|
-| INT4 | 1.16× [1.09, 1.22] | 1.51× [1.45, 1.58] | 114/128 | 114/128 |
-| NVFP4 | 1.18× [1.13, 1.23] | 1.49× [1.44, 1.55] | 114/128 | 116/128 |
-| INT8 | 1.18× [1.15, 1.21] | 1.22× [1.18, 1.27] | 114/128 | 114/128 |
-| BF16 (separate allocation) | 0.82× [0.79, 0.84] | 0.83× [0.80, 0.87] | 114/128 | 114/128 |
-| Direct DFlash | 1.00× | 1.00× | 114/128 | 113/128 |
+| Middle weights | Exact vs stock DFlash | Relaxed vs stock DFlash | Relaxed vs relaxed DFlash | Strict correct, exact | Strict correct, relaxed |
+|---|---:|---:|---:|---:|---:|
+| INT4 | 1.16× [1.09, 1.22] | 1.65× [1.60, 1.71] | 1.51× [1.45, 1.58] | 114/128 | 114/128 |
+| NVFP4 | 1.18× [1.13, 1.23] | 1.63× [1.58, 1.68] | 1.49× [1.44, 1.55] | 114/128 | 116/128 |
+| INT8 | 1.18× [1.15, 1.21] | 1.34× [1.30, 1.37] | 1.22× [1.18, 1.27] | 114/128 | 114/128 |
+| BF16 (separate allocation) | 0.82× [0.79, 0.84] | 0.91× [0.90, 0.91] | 0.83× [0.80, 0.87] | 114/128 | 114/128 |
+
+On the packed allocation, stock DFlash scored 114/128 and relaxed direct DFlash scored 113/128. The dense allocation used its own direct controls.
 
 All three middle formats produced identical token sequences on all 128 exact runs. INT4 needed 1,013 final checks and INT8 needed 797. INT4/INT8 completion speed was 0.98× [0.93, 1.02]. Under relaxed verification the check counts converged to 584 and 565. INT4 then completed the panel 1.24× faster than INT8 [1.20, 1.27], and generated 0.12% more tokens. This combination is consistent with the cheaper 4-bit model paying off once fewer of its proposals trigger costly final corrections. The speed and accuracy results apply to this prompt panel.
 
