@@ -44,3 +44,28 @@ TINYML_GPU=L40S modal run --detach --profile amogus --env main \
 Grading starts after the batch report is saved and writes `results/llama-l40s-standard-quality-v1.json` on the shared volume. Its source hashes identify the exact timed completions used for scoring. [Dependent grading job on Modal](https://modal.com/apps/amogus/main/ap-tDovz1NaucatycjQET5zHS)
 
 All five arms were graded. The [quality results](llama-l40s-standard-quality-v1.json) and [report table](../engaging/technical-report.md#llama-answer-quality-on-the-standard-panel) are available here.
+
+## Gemma math and chat phase profile
+
+The profile selects 16 GSM8K and 16 first-turn MT-Bench prompts from the pinned Standard manifest with seed 42. On one L40S, it first times stock DFlash and the exact tuned hierarchy without instrumentation, then replays both arms with synchronized phase timing. It records DFlash draft-model forward time, the hierarchy’s 4-bit middle verifier, both methods’ final BF16 verification, and the remaining decode work. Each phase is reported per generated token. The report retains any token differences between timed and profiled outputs so the synchronized replay can be interpreted alongside clean timings.
+
+From the repository root, prepare the pinned source and apply the Gemma serving and instrumentation changes.
+
+```sh
+assets="$PWD/experiments/four-model-l40s"
+stage=$(mktemp -d)
+git archive 2c6db57 | tar -xf - -C "$stage"
+git -C "$stage" apply \
+  --include=sglang_engine/gemma_replica.py \
+  --include=sglang_engine/runtime.py \
+  --include=sglang_plugin/tinyml_sglang/worker.py \
+  --include=sglang_plugin/tinyml_sglang/kv_diagnostics.py "$assets/retest.patch"
+git -C "$stage" apply "$assets/tuned-transfer.patch"
+git -C "$stage" apply "$assets/gemma-phase-profile.patch"
+cp "$assets/gemma_phase_profile.py" "$stage/sglang_plugin/tinyml_sglang/"
+cp "$assets/modal_gemma_profile.py" "$assets/study.gemma-profile-l40s.toml" "$stage/"
+cd "$stage"
+TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_gemma_profile.py::run_profile
+```
+
+The workflow saves `profile-summary.json` under its attempt directory in `runs/gemma-l40s-phase-profile-v1/` on the team volume. [Gemma profile run on Modal](https://modal.com/apps/amogus/main/ap-vjENCKv2Y3LemnBqOv2Wpg)
