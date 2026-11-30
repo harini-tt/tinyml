@@ -1,6 +1,6 @@
 # TinyML handoff
 
-The November 29 study adds the matched Qwen3-4B and Qwen3-8B A6000 threshold sweeps and middle-weight comparisons on both cards. Relaxed INT4 finished the 128-question GSM8K panel 1.22× faster than INT8 on A6000 and 1.24× faster on L40S. [Results, figures, and reproduction commands](a6000-replica-study/handoff.md)
+On RTX A6000, the Qwen3-8B hierarchy completed 128 math and 128 code prompts 1.14× faster than stock DFlash under exact verification and 1.42× faster under relaxed verification. Stock DFlash used its BF16 drafter and BF16 target in both comparisons. Giving direct DFlash the same relaxation reduced the relaxed speedup to 1.32×. The separate Qwen3-8B precision study ran on L40S with an RTX A6000 replication. [Results, figures, and reproduction commands](a6000-replica-study/handoff.md)
 
 **The RTX A6000 prediction held at batch one.** On 128 GSM8K and 128 HumanEval questions, the hierarchy delivered **1.11× exact and 1.34× relaxed token throughput** over direct DFlash. Math accounted for most of the gain. Exact HumanEval alone reached 0.99×. Across repeated allocations, the measured times put 1.10× exact at 33–35% math requests and 1.30× relaxed at 40–44%, with HumanEval making up the rest.
 

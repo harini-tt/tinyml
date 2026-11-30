@@ -126,7 +126,7 @@ def middle(docs, out, suite="middle"):
     for delta, style, off in [(0, "exact", -0.10), (1, "relaxed", 0.10)]:
         x = np.arange(len(entries)) + off
         estimates = [
-            doc["paired"][f"{key}-{delta}_vs_direct-{delta}"]["gsm8k"][
+            doc["paired"][f"{key}-{delta}_vs_direct-0"]["gsm8k"][
                 "completion_time_speedup"
             ]
             for _, doc, key in entries
@@ -170,7 +170,7 @@ def middle(docs, out, suite="middle"):
         )
         ax.set_xlabel("Middle-model weight format")
     axes[0].axhline(1, color="#59636b", ls="--", lw=0.85)
-    axes[0].set_ylabel("Completion speedup vs matched DFlash (×)")
+    axes[0].set_ylabel("Completion speedup vs stock BF16 DFlash (×)")
     axes[1].set_ylabel("Accepted replica tokens per BF16 check")
     axes[0].legend(frameon=False)
     if not axes[1].lines:

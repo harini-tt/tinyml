@@ -102,6 +102,8 @@ sbatch -p mit_preemptable --time=06:00:00 a6000.sbatch "$STATE" "$ARCHIVE" "$MAN
 sbatch -p mit_preemptable --time=06:00:00 a6000.sbatch "$STATE" "$ARCHIVE" "$MANIFESTS/standard_v1.jsonl" batch --batches 1,2,4,8 --deltas 0,0.5,1
 ```
 
+For a fixed stock DFlash baseline at every batch size, place `batch_with_stock.py` beside the archive when using the Engaging wrapper. It adds four controls to the team's 35 original batch configurations. Each added arm uses the released BF16 DFlash drafter and the same BF16 Qwen3-8B target, prompt batches, occupancy and token capacity as the corresponding tuned direct arm. The native runner performs the B=8 stock guard before timing. The original matched-threshold comparisons remain available. [Batch setup](paper-suite/batch_with_stock.py)
+
 The OOD run uses the paper's `untouched_v1.jsonl` (320 prompts, published SHA-256 prefix `99fc0dd0f8a72045`). Two independent local CPU builds produced different digests from the published one. Both used the merged canonical grader in a network-isolated Python 3.12 container. A fresh Standard or calibration run can use the matching inputs immediately. Obtain the original OOD bytes or a hash-matched build before starting that comparison.
 
 ### FP8 middle requested in the paper roadmap

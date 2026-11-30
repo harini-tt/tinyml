@@ -2,6 +2,19 @@
 
 The team asked whether the hierarchy transfers from L40S to RTX A6000, and how end-to-end speed changes when the middle model uses fewer bits. The measurements below use the merged implementation at `575f88a`. While the runs were in progress, the team merged its MLSys paper suite at `33f1b55`. It changes the decoder, evaluation panels and batch schedule. [Experiment protocol](protocol.md) · [Updated team specification](https://github.com/harini-tt/tinyml/blob/33f1b5582c176e47d38a50320111cd06d63aa4b5/HANDOFF.md)
 
+**Primary baseline.** Stock DFlash uses its released BF16 learned drafter to propose tokens directly to the BF16 Qwen target under exact verification. Hierarchy keeps the same BF16 target and adds the middle model. The table compares the time stock DFlash took to finish the same prompts with the time hierarchy took. A speedup above 1 favors hierarchy. Relaxed hierarchy uses a one-nat acceptance threshold and can change the answer.
+
+| Production NVFP4 middle · math and code, 256 | Exact hierarchy / stock DFlash | Relaxed hierarchy / stock DFlash |
+|---|---:|---:|
+| RTX A6000, Qwen3-8B | 1.14× [1.10, 1.17] | 1.42× [1.38, 1.46] |
+| RTX A6000, Qwen3-4B | 0.87× [0.84, 0.90] | 1.12× [1.08, 1.16] |
+| L40S, Qwen3-8B | 1.11× [1.07, 1.15] | 1.47× [1.43, 1.51] |
+| L40S, Qwen3-4B | 0.98× [0.94, 1.02] | 1.22× [1.17, 1.26] |
+
+The primary item 8 precision sweep ran on **L40S**. Across 128 GSM8K questions its relaxed INT4, NVFP4 and INT8 hierarchies achieved 1.65×, 1.63× and 1.34× stock DFlash completion speed. On RTX A6000 the matching ratios were 1.52×, 1.48× and 1.24×. Each comparison uses stock DFlash from the same allocation. Later tables also compare with directly relaxing DFlash to isolate what the middle model adds. [L40S precision data](measurements/l40s-8b-middle.json) · [A6000 precision data](measurements/a6000-8b-middle.json)
+
+### Matched-threshold DFlash control
+
 On RTX A6000, math benefited most from the extra verifier. For Qwen3-8B, relaxed hierarchy also improved chat completion speed. For Qwen3-4B, direct DFlash was competitive on chat and faster on code. Each number below is direct DFlash completion time divided by hierarchy completion time at the same verification threshold. Exact uses K=48, relaxed uses K=64 and gap 1.
 
 | RTX A6000 workload | 8B exact | 8B relaxed | 4B exact | 4B relaxed |
@@ -32,7 +45,9 @@ Final Slurm accounting and the retrieved outputs confirm two completed follow-up
 | RTX A6000, dense BF16 middle and NVFP4 reference | `30952429` | Slurm recorded `DEADLINE` at 2:14 p.m. The allocation never started and consumed zero GPU time. |
 | L40S, Qwen3-4B chat reference | `30931253` | Completed at 4:01 p.m. Ten configurations finished 40 prompts each. All 200 instrumented hierarchy responses matched their timed tokens. Direct gap 0.25 failed its correctness check and was excluded. |
 
-The last GPU job finished before the 4:14 p.m. cutoff. The cutoff job (`30936568`) exited successfully at 4:15 p.m. The final queue check found zero active or pending study jobs. The newer 12-arm A6000 paper replication, its batch sweep and the full-model L40S FP8 measurement still require GPU time.
+The last GPU job in the daytime window finished before the 4:14 p.m. cutoff. The cutoff job (`30936568`) exited successfully at 4:15 p.m. The final check of the daytime queue found zero active or pending study jobs.
+
+The evening run uses separate one-GPU queues for A6000 and L40S. On A6000, the paper smoke test precedes the dense control, the 464-prompt Standard table, the 256-prompt batch sweep and the calibration control. The batch sweep includes a stock BF16 DFlash reference at each occupancy. On L40S, the FP8 export gates native verification and the timed precision panel. The OOD input still needs its published digest.
 
 ## Starting evidence
 
@@ -105,14 +120,15 @@ All 1,024 traced responses matched their timed outputs. At K=64, exact verificat
 
 ## RTX A6000 middle-weight precision on GSM8K
 
-The nine configurations ran in one allocation on the same 128 Qwen3-8B questions. Speedups compare total completion time with direct DFlash at the same verification threshold. Brackets give paired 95% intervals across prompts. Exact uses a 48-token buffer, and relaxed uses a 64-token buffer with a one-nat gap. The DFlash drafter and final verifier use BF16 in every hierarchy configuration. [Timings and traces](measurements/a6000-8b-middle.json) · [Strict lm-eval scores](measurements/a6000-8b-middle.quality.json) · [Speed and acceptance figure](middle-precision-rtx-a6000.png)
+Stock DFlash and each hierarchy use the same BF16 Qwen3-8B final target. Exact and relaxed hierarchy below share one baseline, stock DFlash with its usual exact check. The last column changes only the baseline to DFlash with a one-nat relaxation. [Native paired comparisons](measurements/a6000-8b-middle.json)
 
-| Middle weights | Exact speedup | Relaxed speedup | Strict correct, exact | Strict correct, relaxed |
-|---|---:|---:|---:|---:|
-| INT4 | 1.06× [1.03, 1.10] | 1.42× [1.34, 1.51] | 113/128 | 116/128 |
-| NVFP4 | 1.14× [1.10, 1.18] | 1.38× [1.31, 1.46] | 113/128 | 113/128 |
-| INT8 | 1.11× [1.09, 1.13] | 1.16× [1.11, 1.22] | 113/128 | 115/128 |
-| Direct DFlash | 1.00× | 1.00× | 113/128 | 113/128 |
+| A6000 middle weights | Exact vs stock DFlash | Relaxed vs stock DFlash | Relaxed vs relaxed DFlash |
+|---|---:|---:|---:|
+| INT4 | 1.06× [1.03, 1.10] | 1.52× [1.46, 1.58] | 1.42× [1.34, 1.51] |
+| NVFP4 | 1.14× [1.10, 1.18] | 1.48× [1.43, 1.52] | 1.38× [1.31, 1.46] |
+| INT8 | 1.11× [1.09, 1.13] | 1.24× [1.22, 1.26] | 1.16× [1.11, 1.22] |
+
+The nine configurations ran on the same 128 questions. Brackets give paired 95% intervals across prompts. Exact uses a 48-token buffer and relaxed uses a 64-token buffer. All three exact hierarchies and stock DFlash scored 113/128 on strict lm-eval. Relaxed INT4 scored 116, NVFP4 scored 113 and INT8 scored 115, versus 113 for relaxed direct DFlash. [Strict lm-eval scores](measurements/a6000-8b-middle.quality.json) · [Speed and acceptance figure](middle-precision-rtx-a6000.png)
 
 **Relaxation changed which precision paid off.** In exact mode the three packed middles generated identical tokens on all 128 questions. INT4 needed 1,035 final checks versus 804 for INT8 and achieved 0.957× its completion speed [0.918, 0.995]. In relaxed mode INT4 needed 586 checks versus 561 for INT8. INT4 then reached **1.224× INT8’s completion speed** [1.176, 1.271] and 1.237× its token throughput while generating 1.1% more tokens. Three questions were correct only with relaxed INT4 and two only with relaxed INT8. The paired accuracy difference was +0.78 percentage points [−2.34, +3.93].
 

@@ -67,5 +67,11 @@ p = torch.cuda.get_device_properties(0)
 identity = dict(gpu=p.name, uuid=str(p.uuid), vram=p.total_memory, torch=str(torch.__version__), cuda=torch.version.cuda)
 (Path(sys.argv[1])/"gpu.json").write_text(json.dumps(identity, indent=2)+"\n")
 PY
-exec "${run[@]}" python -m sglang_engine.exp2_runner "$command" --study "$study" \
+launcher=(-m sglang_engine.exp2_runner)
+if [[ "$command" == batch ]]; then
+    cp "$(dirname "$archive")/batch_with_stock.py" "$attempt/"
+    sha256sum "$attempt/batch_with_stock.py" >> "$attempt/inputs.sha256"
+    launcher=("$attempt/batch_with_stock.py")
+fi
+exec "${run[@]}" python "${launcher[@]}" "$command" --study "$study" \
     --manifest "$attempt/input.jsonl" --output "$attempt/$command" "$@"
