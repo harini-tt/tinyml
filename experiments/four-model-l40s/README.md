@@ -23,3 +23,18 @@ TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_llama_batch
 Use `--smoke-only` to run just the guard. The runner logs its attempt directory below `runs/llama-l40s-batch-v1/` on the `tinyml-experiments` volume. A finished attempt writes `paired-summary.json` next to the raw timing groups and trace-validation report.
 
 [Llama batch sweep on Modal](https://modal.com/apps/amogus/main/ap-NsA9oJFkMqG6xjzBriSGq7)
+
+## Llama output quality
+
+The quality follow-up uses the original batch-size-1 Standard timing outputs for all five Llama configurations. It runs the repository’s numeric GSM8K grader and executes the pinned HumanEval and MBPP tests in Modal CPU containers without network access, checkpoints, or secrets. The report gives pass counts and paired differences per benchmark. Chat contributes to the timing study and has no task grade in this evaluation.
+
+Copy [the grading launcher](modal_llama_quality.py) into the checkout prepared above and launch it with the batch attempt printed by the sweep.
+
+```sh
+cp "$assets/modal_llama_quality.py" "$stage/"
+cd "$stage"
+TINYML_GPU=L40S modal run --detach --profile amogus --env main \
+  modal_llama_quality.py::grade --after-attempt attempt-8e2de6a249a2
+```
+
+Grading starts after the batch report is saved and writes `results/llama-l40s-standard-quality-v1.json` on the shared volume. Its source hashes identify the exact timed completions used for scoring. [Dependent grading job on Modal](https://modal.com/apps/amogus/main/ap-tDovz1NaucatycjQET5zHS)
