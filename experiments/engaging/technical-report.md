@@ -33,6 +33,11 @@ Each table cell gives **completion-time speedup / acceptance length**. Speedup d
 
 ![Four-model L40S speedup and acceptance length under exact and relaxed verification](../four-model-l40s/experiment-1-tuned-table.png)
 
+**How Overall is calculated.** Both values pool all 464 prompts.
+
+- **Speedup** divides the sum of DFlash completion times by the sum of hierarchy completion times for the same prompts. Exact Llama took 372.78 seconds in total, compared with 499.11 seconds for stock DFlash, giving 499.11 ÷ 372.78 = **1.34×**. Benchmarks that account for more of the elapsed time have more influence on the overall ratio.
+- **Acceptance length (τ)** divides the total number of accepted draft tokens by the total number of BF16 verifier checks for each method. Exact Llama accepted 65,931 draft tokens across 4,640 checks, giving 65,931 ÷ 4,640 = **14.21**. Benchmarks with more verifier checks have more influence on the overall acceptance length. [Llama run report](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json)
+
 **Exact verification**
 
 | Model | Method | GSM8K | HumanEval | MBPP | MT-Bench | Overall |
