@@ -32,7 +32,7 @@ For the L40S middle-weight experiment on GSM8K, INT4 and INT8 completed exact de
 
 | Team task | Verified results | Remaining work |
 |---|---|---|
-| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B and 4B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B direct DFlash gap-0.25 arm failed independent BF16 replay. The newer paper item 6 calls for the tuned 12-arm table and batch sweep on RTX A6000. The team now names Llama-3.1-8B-Instruct and Gemma-4-12B-IT for its four-model study. Only the Qwen models have reported A6000 results here. |
+| 6 · Replicate on RTX A6000 | 8B and 4B math, code and chat timings, GSM8K grades and original/expanded HumanEval grades. The 8B math/code threshold sweep used identical engine and benchmark sources on both cards. Both cards have 8B and 4B chat timing, and native A6000 acceptance traces cover math, code and chat for both models. The 8B buffer sweep covers five caps, the exact batch sweep covers occupancies 1, 2, 4 and 8, and all seven IFEval conditions have official grades. | The L40S 4B direct DFlash gap-0.25 arm failed independent BF16 replay. Standard, the 39-configuration batch sweep and the calibration control are complete. The separate OOD replication awaits the original manifest. The team now names Llama-3.1-8B-Instruct and Gemma-4-12B-IT for its four-model study. Only the Qwen models have reported A6000 results here. |
 | 8 · Vary middle-model precision on one benchmark | On L40S, all 128 GSM8K prompts completed with INT4, NVFP4, INT8, FP8 and dense BF16 middle weights under both exact and relaxed verification. A second L40S crossed INT4 and INT8 with both caps and thresholds. Relaxed INT4 completed the panel 1.23× faster than INT8 at each buffer size. INT4, NVFP4, INT8 and dense BF16 also completed on RTX A6000. | Complete for the requested single-benchmark precision comparison. |
 
 ### November 29 run status
@@ -47,7 +47,38 @@ Final Slurm accounting and the retrieved outputs confirm two completed follow-up
 
 The last GPU job in the daytime window finished before the 4:14 p.m. cutoff. The cutoff job (`30936568`) exited successfully at 4:15 p.m. The final check of the daytime queue found zero active or pending study jobs.
 
-The A6000 paper smoke retry (`31009170`) passed at 7:31 p.m. Four serial configurations processed six prompts each. Three batch configurations processed 16 prompts each and both traced hierarchies reached eight concurrent requests. The L40S FP8 study (`31002730`) finished at 8:03 p.m. after 11 timed configurations and eight instrumented replays. The A6000 dense control (`31002728`) finished at 10:13 p.m. All seven configurations completed the 128-question panel and all 512 instrumented hierarchy responses reproduced the timed tokens. The 464-prompt Standard suite began at 9:11 p.m. After the dense control finished, the independent 256-prompt batch sweep became eligible for the second slot. It includes stock DFlash at each occupancy. Calibration follows the batch sweep. The OOD replication awaits the original manifest matching the published digest. [Native A6000 smoke summary](measurements/a6000-paper-smoke.json)
+The A6000 paper smoke retry (`31009170`) passed at 7:31 p.m. Four serial configurations processed six prompts each. Three batch configurations processed 16 prompts each and both traced hierarchies reached eight concurrent requests. The L40S FP8 study (`31002730`) finished at 8:03 p.m. after 11 timed configurations and eight instrumented replays. The A6000 dense control (`31002728`) finished at 10:13 p.m. All seven configurations completed the 128-question panel and all 512 instrumented hierarchy responses reproduced the timed tokens. The 464-prompt Standard suite began at 9:11 p.m. After the dense control finished, the independent 256-prompt batch sweep became eligible for the second slot. It includes stock DFlash at each occupancy. Standard finished at 12:22 a.m. Central on November 30, the batch sweep at 5:28 a.m., and calibration at 6:19 a.m. Slurm recorded a successful exit for each job. The OOD replication awaits the original manifest matching the published digest. [Native A6000 smoke summary](measurements/a6000-paper-smoke.json)
+
+## A6000 paper replication on Standard
+
+All 12 configurations finished the same 464 requests at batch size one on an RTX A6000 with Qwen3-8B. The panel includes 128 GSM8K, 128 HumanEval, 128 MBPP and 80 chat prompts. Stock DFlash used its released BF16 drafter with the BF16 target. The paper hierarchy used an INT4 learned drafter and an NVFP4 middle with the same BF16 target. Speedup divides total stock DFlash request time by total hierarchy request time. Brackets give paired 95% intervals stratified by dataset. [Timings and per-dataset grades](measurements/a6000-paper-standard.json)
+
+| Verification | Total request time | Speedup vs stock DFlash | Speedup vs tuned DFlash at the same threshold | GSM8K /128 | HumanEval /128 | MBPP /128 |
+|---|---:|---:|---:|---:|---:|---:|
+| Stock DFlash, exact | 586.9 s | 1.00× | — | 117 | 97 | 91 |
+| Hierarchy, exact | 434.1 s | 1.35× [1.31, 1.40] | 1.26× | 120 | 96 | 92 |
+| Hierarchy, gap 0.0001 | 418.7 s | 1.40× [1.37, 1.45] | 1.31× | 119 | 96 | 94 |
+| Hierarchy, gap 0.5 | 395.3 s | 1.48× [1.40, 1.57] | 1.30× | 116 | 93 | 95 |
+| Hierarchy, gap 1 | 325.8 s | 1.80× [1.75, 1.85] | 1.57× | 116 | 93 | 97 |
+
+Gap 1 generated 78,692 tokens across the panel, versus 78,245 for stock DFlash. Its token-throughput ratio was 1.81×. Gap 1 passed four fewer HumanEval problems and six more MBPP problems than stock DFlash. GSM8K uses the paper’s numeric grader and the code tasks use executed tests. Chat contributes to timing only. All four instrumented hierarchy policies reproduced the corresponding timed tokens on every request (1,856/1,856). In an independent comparison with plain greedy BF16, the exact hierarchy matched all output tokens on 324/464 prompts. At the first difference on the other 140, its token fell within 0.25 nats of the independent scorer’s best on 135 prompts and farther below on five (maximum 0.75 nats). Stock DFlash had zero first differences above 0.25 nats in this run. Exact verification used the local verifier’s argmax; its acceptance checks alone do not establish token-for-token equivalence to plain BF16.
+
+On the same Standard panel, the team's L40S tables report 1.32× exact and 1.68× gap 1 completion speed versus tuned DFlash at the matching threshold. The A6000 estimates against that control were 1.26× and 1.57×, respectively. Each speedup uses the control from its own hardware. [Published L40S Standard table](https://github.com/harini-tt/tinyml/blob/33f1b5582c176e47d38a50320111cd06d63aa4b5/experiments/tables/exp2_mlsys/table_standard_12arms.csv)
+
+### Concurrent requests on Standard
+
+All 39 configurations completed on a fixed subset of 256 Standard prompts. Each row uses stock DFlash on the same RTX A6000 at the same batch size as its reference. The batched hierarchy used three inner rounds for exact verification and four for relaxed verification. Numbers give completion speed with paired 95% intervals over prompt groups. [Batch measurements](measurements/a6000-paper-batch.json) · [Batch-size figure](a6000-paper-batch.png)
+
+| Batch size | Exact | Gap 0.5 | Gap 1 |
+|---:|---:|---:|---:|
+| 1 | 1.15× [1.12, 1.20] | 1.39× [1.35, 1.45] | 1.39× [1.35, 1.43] |
+| 2 | 1.08× [1.05, 1.11] | 1.28× [1.24, 1.33] | 1.29× [1.21, 1.34] |
+| 4 | 1.00× [0.97, 1.02] | 1.14× [1.05, 1.20] | 1.21× [1.13, 1.27] |
+| 8 | 0.81× [0.77, 0.85] | 0.95× [0.91, 0.99] | 0.97× [0.92, 1.01] |
+
+At batch size 4 the relaxed hierarchy retained a speed advantage. At batch size 8 its gap-1 interval included parity, and exact hierarchy was slower. The full serial hierarchy also ran on these same 256 prompts and reached 1.80× at gap 1, compared with 1.39× for the fixed-round implementation at batch size 1. This measures the cost of switching implementations before adding concurrent requests. All 15 instrumented configurations reproduced the timed token sequences (3,840/3,840).
+
+The seven-configuration calibration control completed on 128 prompts drawn from the calibration set. Exact hierarchy reached 1.54× stock DFlash and gap 0.5 reached 1.92×. All 384 traced responses matched. These estimates describe in-calibration performance. The original OOD manifest is still required to measure held-out OOD performance. [Calibration control](measurements/a6000-paper-calibration.json)
 
 ## Starting evidence
 

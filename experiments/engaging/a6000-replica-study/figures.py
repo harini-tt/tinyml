@@ -31,6 +31,31 @@ def save(fig, destination):
     plt.close(fig)
 
 
+def paper_batch_speeds(doc, out):
+    sizes = [1, 2, 4, 8]
+    positions = np.arange(len(sizes))
+    figure, ax = plt.subplots(figsize=(7.2, 3.9))
+    series = (
+        ("r3_hier_w8_int4_d0", "Exact · 3 rounds", COLORS["exact"], "o", -0.06),
+        ("r4_hier_w8_int4_d05", "Gap 0.5 · 4 rounds", "#58734a", "s", 0),
+        ("r4_hier_w8_int4_d1", "Gap 1 · 4 rounds", COLORS["relaxed"], "D", 0.06),
+    )
+    for arm, label, color, marker, offset in series:
+        bars = []
+        for size in sizes:
+            pair = doc["arms"][f"{arm}_b{size}"]["vs_stock_dflash"]["all"]
+            bars.append({"estimate": pair["wall_speedup"], "paired_95pct": pair["wall_ci95"]})
+        errorbar(ax, positions + offset, bars, color=color, marker=marker, label=label)
+    ax.axhline(1, color="#555555", linewidth=1, linestyle="--")
+    ax.set_xticks(positions, sizes)
+    ax.set_xlabel("Concurrent requests per batch")
+    ax.set_ylabel("Completion speed vs stock DFlash (×)")
+    ax.set_title("Fixed-round hierarchy on RTX A6000 · 256 Standard prompts")
+    ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    figure.tight_layout()
+    save(figure, out / "a6000-paper-batch.png")
+
+
 def matched_frontier(documents, out, suite):
     documents = [r for r in documents if r["suite"] == suite]
     if not documents:
@@ -401,6 +426,8 @@ if __name__ == "__main__":
         middle([doc for doc in docs if doc["gpu"] == gpu], args.out)
     for doc in docs:
         buffer_or_threshold(doc, args.out)
+        if doc["suite"] == "batch" and doc.get("manifest") == "standard":
+            paper_batch_speeds(doc, args.out)
         if doc["suite"] == "middle-fp8":
             middle([doc], args.out, suite="middle-fp8")
         if doc["suite"] == "middle-factorial":
