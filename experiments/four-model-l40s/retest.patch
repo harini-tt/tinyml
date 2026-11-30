@@ -1,0 +1,2974 @@
+diff --git a/modal_one_server_llama_retest.py b/modal_one_server_llama_retest.py
+new file mode 100644
+--- /dev/null
++++ b/modal_one_server_llama_retest.py
+@@ -0,0 +1,306 @@
++"""Run the existing scripts on one Modal B200; see README for commands."""
++
++import os
++import shlex
++import subprocess
++import sys
++import threading
++from pathlib import Path
++
++import modal
++
++# One GPU of this type per job. Read on the launching machine, so another Modal GPU type
++# is `TINYML_GPU=L40S modal run ...`; the default stays the B200 the study targets.
++GPU = os.environ.get("TINYML_GPU", "B200")
++LOCAL = Path(__file__).resolve().parent
++REMOTE = Path("/root/tinyml")
++STORAGE = Path("/storage")
++volume = modal.Volume.from_name("tinyml-experiments", create_if_missing=True)
++model_access_secrets = [modal.Secret.from_name("tinyml-llama-hf", required_keys=["HF_TOKEN"])]
++
++# Separate Apps let the hardware check run without building either ML image.
++check_app = modal.App("tinyml-b200-check")
++grade_app = modal.App("tinyml-humaneval")
++app = modal.App("tinyml-l40s-one-server-retest")
++serve_app = quant_app = app
++
++
++def with_source(image):
++    # Upload code/config only. Environments, credentials, datasets and weights stay out.
++    files = (
++        "analysis.py", "config.py", "data.py", "decoding.py", "models.py", "onpolicy.py",
++        "quant.py", "run.py", "torch_backend.py",
++        *sorted(path.name for path in LOCAL.glob("study*.toml")),
++        *sorted(path.name for path in LOCAL.glob("pilot-*.jsonl")),
++    )
++    for name in files:
++        image = image.add_local_file(LOCAL / name, str(REMOTE / name))
++    for name in ("sglang_engine", "sglang_plugin"):
++        image = image.add_local_dir(
++            LOCAL / name, str(REMOTE / name),
++            # Also below the top level: a test run rewrites nested __pycache__ files,
++            # and Modal aborts a launch when an uploaded file changes under it.
++            ignore=["__pycache__", "*.pyc", ".DS_Store", "*.egg-info",
++                    "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/*.egg-info"],
++        )
++    return image
++
++
++# Modal reimports this module in every worker, including the bare hardware-check
++# image. Only the local launcher needs repository files to define the ML images;
++# remote workers use the image definitions already registered by Modal.
++serve_image = quant_image = None
++if modal.is_local():
++    from sglang_engine import SOURCES
++
++    base = (
++        modal.Image.from_registry("nvidia/cuda:13.0.2-devel-ubuntu24.04", add_python="3.12")
++        .entrypoint([])
++        .apt_install("git", "build-essential", "ninja-build", "libnuma1")
++        .env({"HF_HOME": str(STORAGE / "huggingface"), "PYTHONPATH": str(REMOTE)})
++    )
++    serve_image = with_source(
++        # Match rust/rust-toolchain.toml at the pinned SGLang revision. Its
++        # source build discovers and compiles native extensions with Cargo.
++        base.apt_install("curl", "cmake", "nasm", "pkg-config", "libssl-dev", "protobuf-compiler")
++        .dockerfile_commands("ENV PATH=/root/.cargo/bin:${PATH}")
++        .run_commands(
++            "curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh",
++            "sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain 1.92",
++            "cargo --version && rustc --version",
++        )
++        .add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
++        .add_local_file(LOCAL / "requirements-gpu.txt", "/tmp/requirements-gpu.txt", copy=True)
++        .pip_install("uv==0.8.8")
++        .run_commands(
++            # Native build failures can exceed Modal's log rate limit. Keep the
++            # compiler's final diagnostics visible instead of thousands of files.
++            "uv pip install --system -r /tmp/requirements-gpu.txt "
++            "> /tmp/sglang-install.log 2>&1 || "
++            "{ tail -n 160 /tmp/sglang-install.log; exit 1; }",
++        )
++    )
++    quant_image = with_source(
++        # Git dev builds of compressed-tensors are versioned 0.20.2.devN, which sorts
++        # below the >=0.20.2a2 that a dev build of llm-compressor requires. Nightly
++        # builds version it 0.20.2a<date>, so the pinned pair resolves.
++        base.env({"BUILD_TYPE": "nightly"}).uv_pip_install(
++            *(
++                f"{package} @ git+https://github.com/{SOURCES[source][0]}.git@{SOURCES[source][1]}"
++                for package, source in (
++                    ("llmcompressor", "llm-compressor"),
++                    ("compressed-tensors", "compressed-tensors"),
++                )
++            ),
++            "datasets", "huggingface_hub", "accelerate", "safetensors",
++            uv_version="0.8.8",
++        )
++    )
++
++
++def install_sglang_plugin():
++    """Make sglang_plugin/ discoverable by SGLang (entry points need an installed dist).
++
++    Editable, so the code is the copy uploaded with this job; inert unless a study sets
++    TINYML_HIER_MODE through [sglang.extra_env].
++    """
++    subprocess.run(
++        ["uv", "pip", "install", "--system", "--no-deps", "-e", str(REMOTE / "sglang_plugin")],
++        check=True,
++    )
++
++
++def set_aside_interrupted(arguments: list[str], root: Path) -> Path | None:
++    """Move an unfinished run directory out of the way so the run can start again.
++
++    Modal restarts a preempted container with the same input, and run.py refuses an
++    output directory that exists. A directory without summary.json is a run that never
++    finished; it is renamed to NAME.interrupted-N (kept, never deleted). A finished run
++    is left alone, so the usual refusal still protects it.
++    """
++    if not arguments or arguments[0] != "run.py" or "--output" not in arguments[:-1]:
++        return None
++    output = root / arguments[arguments.index("--output") + 1]
++    if not output.is_dir() or (output / "summary.json").exists():
++        return None
++    number = 1
++    while (aside := output.with_name(f"{output.name}.interrupted-{number}")).exists():
++        number += 1
++    output.rename(aside)
++    return aside
++
++
++def run_logged(arguments: list[str], cwd: Path, log: Path) -> None:
++    """Run a Python command and copy its console output to `log` as well as to ours.
++
++    The local `modal run` loses the console when this machine sleeps or disconnects,
++    while the job carries on; the copy on the Volume is the complete record. A thread
++    does the copying so that a server left running by a crashed command, which would
++    keep the pipe open, cannot hold the job up after the command itself has exited.
++    """
++    log.parent.mkdir(parents=True, exist_ok=True)
++    with log.open("ab") as record:
++        process = subprocess.Popen(
++            [sys.executable, "-u", *arguments], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
++        )
++
++        def copy():
++            for line in process.stdout:
++                sys.stdout.buffer.write(line)
++                sys.stdout.buffer.flush()
++                record.write(line)
++                record.flush()
++
++        copier = threading.Thread(target=copy, daemon=True)
++        copier.start()
++        code = process.wait()
++        copier.join(timeout=10)
++    if code:
++        raise subprocess.CalledProcessError(code, process.args)
++
++
++def console_log(arguments: list[str], root: Path) -> Path | None:
++    """Where the console of a command with `--output runs/NAME` is kept: logs/NAME.log."""
++    if "--output" not in arguments[:-1]:
++        return None
++    return root / "logs" / f"{Path(arguments[arguments.index('--output') + 1]).stem}.log"
++
++
++def execute(command: str):
++    """Run a Python script/module, preserving artifacts even if the command fails."""
++    arguments = shlex.split(command)
++    if not arguments or not (
++        arguments[0] == "run.py"
++        or (arguments[0] == "-m" and len(arguments) > 1
++            and arguments[1] in {"sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
++                                  "sglang_engine.divergence", "sglang_engine.gemm_bench"})
++    ):
++        raise ValueError("Use 'run.py ...' or '-m sglang_engine.{prepare,profile,runtime,divergence,gemm_bench} ...'")
++    volume.reload()
++    for name in ("data", "checkpoints", "runs", "results"):
++        directory = STORAGE / name
++        directory.mkdir(parents=True, exist_ok=True)
++        link = REMOTE / name
++        if not link.is_symlink():
++            link.symlink_to(directory, target_is_directory=True)
++    aside = set_aside_interrupted(arguments, REMOTE)
++    if aside is not None:
++        print(f"An earlier attempt of this run was interrupted; its rows are kept in {aside.name}", flush=True)
++    log = console_log(arguments, STORAGE)
++    try:
++        if log is None:
++            subprocess.run([sys.executable, "-u", *arguments], cwd=REMOTE, check=True)
++        else:
++            run_logged(arguments, REMOTE, log)
++    finally:
++        volume.commit()
++
++
++@check_app.function(image=modal.Image.debian_slim(python_version="3.12"), gpu=GPU, timeout=120)
++def check():
++    """Check GPU allocation and the driver; no models or experiment dependencies."""
++    subprocess.run(
++        ["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv"],
++        check=True,
++    )
++
++
++# Host RAM (MiB) sized for Qwen3-32B on the B200: 65.5 GB of BF16 weights pass through
++# host memory while loading, and llm-compressor keeps the model on the CPU, onloading one
++# layer at a time. GPUs under 80 GB only hold the 8B models and keep the original 64 GB.
++SERVE_MEMORY, QUANT_MEMORY = (
++    (131072, 262144) if GPU in {"B200", "H200", "H100", "A100-80GB"} else (65536, 65536)
++)
++
++
++@serve_app.function(
++    image=serve_image, gpu=GPU, cpu=8, memory=SERVE_MEMORY,
++    secrets=model_access_secrets,
++    volumes={str(STORAGE): volume}, timeout=20 * 60, max_containers=1,
++)
++def serve(command: str):
++    """Run a benchmark/profile command in the pinned SGLang environment."""
++    install_sglang_plugin()
++    if any(arg.startswith("study.pilot-gemma4-12b-one-server") for arg in shlex.split(command)):
++        from sglang_engine.gemma_replica import SERVING, stage_replica
++        volume.reload()
++        if not SERVING.is_dir():
++            stage_replica(SERVING)
++    execute(command)
++
++
++@quant_app.function(
++    image=quant_image, gpu=GPU, cpu=8, memory=QUANT_MEMORY,
++    secrets=model_access_secrets,
++    volumes={str(STORAGE): volume}, timeout=20 * 60, max_containers=1,
++)
++def quantize(command: str):
++    """Prepare checkpoints in the separate llm-compressor environment."""
++    execute(command)
++
++
++def humaneval_program(problem: dict, completion: str) -> str:
++    """The file that is executed: the prompt, the model's continuation, then the tests.
++
++    Strict by design: the prompt asks for the continuation only (data.format_prompt), so
++    a completion that repeats the signature or wraps itself in Markdown fails here.
++    """
++    return (
++        problem["prompt"] + completion + "\n\n" + problem["test"]
++        + f"\n\ncheck({problem['entry_point']})\n"
++    )
++
++
++@grade_app.function(
++    image=modal.Image.debian_slim(python_version="3.12"),
++    cpu=2, timeout=30 * 60, block_network=True,
++)
++def execute_humaneval(samples: list[dict], problems: list[dict], limit_s: float = 10.0):
++    """Run generated code against its tests. Nothing else in this project executes it.
++
++    Isolation: its own CPU container with no GPU, no Volume, no secrets and no network,
++    so generated code can reach nothing but this throwaway container. Inputs and
++    results travel as plain arguments and return values.
++    """
++    import tempfile
++
++    by_task = {problem["task_id"]: problem for problem in problems}
++    graded = []
++    for sample in samples:
++        program = humaneval_program(by_task[sample["task_id"]], sample["completion"])
++        with tempfile.TemporaryDirectory() as directory:
++            path = Path(directory) / "program.py"
++            path.write_text(program)
++            try:
++                done = subprocess.run(
++                    [sys.executable, "-I", str(path)], cwd=directory,
++                    capture_output=True, timeout=limit_s,
++                )
++                passed = done.returncode == 0
++                detail = done.stderr.decode(errors="replace")[-300:]
++            except subprocess.TimeoutExpired:
++                passed, detail = False, "timeout"
++        graded.append({**sample, "passed": passed, "detail": detail})
++    return graded
++
++
++@grade_app.local_entrypoint()
++def grade_humaneval(export: str, output: str):
++    """Grade `run.py export-humaneval` directories: --export DIR[,DIR...] --output FILE."""
++    import json
++
++    samples, problems = [], {}
++    for directory in filter(None, export.split(",")):
++        for name, sink in (("samples.jsonl", samples), ("problems.jsonl", None)):
++            for line in (Path(directory) / name).read_text().splitlines():
++                row = json.loads(line)
++                if sink is None:
++                    problems[row["task_id"]] = row
++                else:
++                    sink.append(row)
++    graded = execute_humaneval.remote(samples, list(problems.values()))
++    with Path(output).open("x") as stream:
++        for row in graded:
++            stream.write(json.dumps(row) + "\n")
++    passed = sum(row["passed"] for row in graded)
++    print(f"Graded {len(graded)} completions, {passed} passed -> {output}")
+diff --git a/modal_one_server_retest.py b/modal_one_server_retest.py
+new file mode 100644
+--- /dev/null
++++ b/modal_one_server_retest.py
+@@ -0,0 +1,352 @@
++"""Run the existing scripts on one Modal B200; see README for commands."""
++
++import os
++import shlex
++import subprocess
++import sys
++import threading
++from pathlib import Path
++
++import modal
++
++# One GPU of this type per job. Read on the launching machine, so another Modal GPU type
++# is `TINYML_GPU=L40S modal run ...`; the default stays the B200 the study targets.
++GPU = os.environ.get("TINYML_GPU", "B200")
++LOCAL = Path(__file__).resolve().parent
++REMOTE = Path("/root/tinyml")
++STORAGE = Path("/storage")
++volume = modal.Volume.from_name("tinyml-experiments", create_if_missing=True)
++access_secret_name = os.environ.get("TINYML_MODEL_ACCESS_SECRET")
++model_access_secrets = (
++    [modal.Secret.from_name(access_secret_name, required_keys=["HF_TOKEN"])]
++    if access_secret_name else []
++)
++
++# Separate Apps let the hardware check run without building either ML image.
++check_app = modal.App("tinyml-b200-check")
++grade_app = modal.App("tinyml-humaneval")
++app = modal.App("tinyml-l40s-one-server-retest")
++serve_app = quant_app = app
++
++
++def with_source(image):
++    # Upload code/config only. Environments, credentials, datasets and weights stay out.
++    files = (
++        "analysis.py", "config.py", "data.py", "decoding.py", "models.py", "onpolicy.py",
++        "quant.py", "run.py", "torch_backend.py",
++        *sorted(path.name for path in LOCAL.glob("study*.toml")),
++        *sorted(path.name for path in LOCAL.glob("pilot-*.jsonl")),
++    )
++    for name in files:
++        image = image.add_local_file(LOCAL / name, str(REMOTE / name))
++    for name in ("sglang_engine", "sglang_plugin"):
++        image = image.add_local_dir(
++            LOCAL / name, str(REMOTE / name),
++            # Also below the top level: a test run rewrites nested __pycache__ files,
++            # and Modal aborts a launch when an uploaded file changes under it.
++            ignore=["__pycache__", "*.pyc", ".DS_Store", "*.egg-info",
++                    "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/*.egg-info"],
++        )
++    return image
++
++
++# Modal reimports this module in every worker, including the bare hardware-check
++# image. Only the local launcher needs repository files to define the ML images;
++# remote workers use the image definitions already registered by Modal.
++serve_image = quant_image = None
++if modal.is_local():
++    from sglang_engine import SOURCES
++
++    base = (
++        modal.Image.from_registry("nvidia/cuda:13.0.2-devel-ubuntu24.04", add_python="3.12")
++        .entrypoint([])
++        .apt_install("git", "build-essential", "ninja-build", "libnuma1")
++        .env({"HF_HOME": str(STORAGE / "huggingface"), "PYTHONPATH": str(REMOTE)})
++    )
++    serve_image = with_source(
++        # Match rust/rust-toolchain.toml at the pinned SGLang revision. Its
++        # source build discovers and compiles native extensions with Cargo.
++        base.apt_install("curl", "cmake", "nasm", "pkg-config", "libssl-dev", "protobuf-compiler")
++        .dockerfile_commands("ENV PATH=/root/.cargo/bin:${PATH}")
++        .run_commands(
++            "curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh",
++            "sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain 1.92",
++            "cargo --version && rustc --version",
++        )
++        .add_local_file(LOCAL / "requirements.txt", "/tmp/requirements.txt", copy=True)
++        .add_local_file(LOCAL / "requirements-gpu.txt", "/tmp/requirements-gpu.txt", copy=True)
++        .pip_install("uv==0.8.8")
++        .run_commands(
++            # Native build failures can exceed Modal's log rate limit. Keep the
++            # compiler's final diagnostics visible instead of thousands of files.
++            "uv pip install --system -r /tmp/requirements-gpu.txt "
++            "> /tmp/sglang-install.log 2>&1 || "
++            "{ tail -n 160 /tmp/sglang-install.log; exit 1; }",
++        )
++    )
++    quant_image = with_source(
++        # Git dev builds of compressed-tensors are versioned 0.20.2.devN, which sorts
++        # below the >=0.20.2a2 that a dev build of llm-compressor requires. Nightly
++        # builds version it 0.20.2a<date>, so the pinned pair resolves.
++        base.env({"BUILD_TYPE": "nightly"}).uv_pip_install(
++            *(
++                f"{package} @ git+https://github.com/{SOURCES[source][0]}.git@{SOURCES[source][1]}"
++                for package, source in (
++                    ("llmcompressor", "llm-compressor"),
++                    ("compressed-tensors", "compressed-tensors"),
++                )
++            ),
++            "datasets", "huggingface_hub", "accelerate", "safetensors",
++            uv_version="0.8.8",
++        )
++    )
++
++
++def install_sglang_plugin():
++    """Make sglang_plugin/ discoverable by SGLang (entry points need an installed dist).
++
++    Editable, so the code is the copy uploaded with this job; inert unless a study sets
++    TINYML_HIER_MODE through [sglang.extra_env].
++    """
++    subprocess.run(
++        ["uv", "pip", "install", "--system", "--no-deps", "-e", str(REMOTE / "sglang_plugin")],
++        check=True,
++    )
++
++
++def set_aside_interrupted(arguments: list[str], root: Path) -> Path | None:
++    """Move an unfinished run directory out of the way so the run can start again.
++
++    Modal restarts a preempted container with the same input, and run.py refuses an
++    output directory that exists. A directory without summary.json is a run that never
++    finished; it is renamed to NAME.interrupted-N (kept, never deleted). A finished run
++    is left alone, so the usual refusal still protects it.
++    """
++    if not arguments or arguments[0] != "run.py" or "--output" not in arguments[:-1]:
++        return None
++    output = root / arguments[arguments.index("--output") + 1]
++    if not output.is_dir() or (output / "summary.json").exists():
++        return None
++    number = 1
++    while (aside := output.with_name(f"{output.name}.interrupted-{number}")).exists():
++        number += 1
++    output.rename(aside)
++    return aside
++
++
++def run_logged(arguments: list[str], cwd: Path, log: Path) -> None:
++    """Run a Python command and copy its console output to `log` as well as to ours.
++
++    The local `modal run` loses the console when this machine sleeps or disconnects,
++    while the job carries on; the copy on the Volume is the complete record. A thread
++    does the copying so that a server left running by a crashed command, which would
++    keep the pipe open, cannot hold the job up after the command itself has exited.
++    """
++    log.parent.mkdir(parents=True, exist_ok=True)
++    with log.open("ab") as record:
++        process = subprocess.Popen(
++            [sys.executable, "-u", *arguments], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
++        )
++
++        def copy():
++            for line in process.stdout:
++                sys.stdout.buffer.write(line)
++                sys.stdout.buffer.flush()
++                record.write(line)
++                record.flush()
++
++        copier = threading.Thread(target=copy, daemon=True)
++        copier.start()
++        code = process.wait()
++        copier.join(timeout=10)
++    if code:
++        raise subprocess.CalledProcessError(code, process.args)
++
++
++def console_log(arguments: list[str], root: Path) -> Path | None:
++    """Where the console of a command with `--output runs/NAME` is kept: logs/NAME.log."""
++    if "--output" not in arguments[:-1]:
++        return None
++    return root / "logs" / f"{Path(arguments[arguments.index('--output') + 1]).stem}.log"
++
++
++def execute(command: str):
++    """Run a Python script/module, preserving artifacts even if the command fails."""
++    arguments = shlex.split(command)
++    if not arguments or not (
++        arguments[0] == "run.py"
++        or (arguments[0] == "-m" and len(arguments) > 1
++            and arguments[1] in {"sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
++                                  "sglang_engine.divergence", "sglang_engine.gemm_bench"})
++    ):
++        raise ValueError("Use 'run.py ...' or '-m sglang_engine.{prepare,profile,runtime,divergence,gemm_bench} ...'")
++    volume.reload()
++    for name in ("data", "checkpoints", "runs", "results"):
++        directory = STORAGE / name
++        directory.mkdir(parents=True, exist_ok=True)
++        link = REMOTE / name
++        if not link.is_symlink():
++            link.symlink_to(directory, target_is_directory=True)
++    aside = set_aside_interrupted(arguments, REMOTE)
++    if aside is not None:
++        print(f"An earlier attempt of this run was interrupted; its rows are kept in {aside.name}", flush=True)
++    log = console_log(arguments, STORAGE)
++    try:
++        if log is None:
++            subprocess.run([sys.executable, "-u", *arguments], cwd=REMOTE, check=True)
++        else:
++            run_logged(arguments, REMOTE, log)
++    finally:
++        volume.commit()
++
++
++@check_app.function(image=modal.Image.debian_slim(python_version="3.12"), gpu=GPU, timeout=120)
++def check():
++    """Check GPU allocation and the driver; no models or experiment dependencies."""
++    subprocess.run(
++        ["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv"],
++        check=True,
++    )
++
++
++# Host RAM (MiB) sized for Qwen3-32B on the B200: 65.5 GB of BF16 weights pass through
++# host memory while loading, and llm-compressor keeps the model on the CPU, onloading one
++# layer at a time. GPUs under 80 GB only hold the 8B models and keep the original 64 GB.
++SERVE_MEMORY, QUANT_MEMORY = (
++    (131072, 262144) if GPU in {"B200", "H200", "H100", "A100-80GB"} else (65536, 65536)
++)
++
++
++@serve_app.function(
++    image=serve_image, gpu=GPU, cpu=8, memory=SERVE_MEMORY,
++    secrets=model_access_secrets,
++    volumes={str(STORAGE): volume}, timeout=20 * 60, max_containers=1,
++)
++def serve(command: str):
++    """Run a benchmark/profile command in the pinned SGLang environment."""
++    install_sglang_plugin()
++    if any(arg.startswith("study.pilot-gemma4-12b-one-server") for arg in shlex.split(command)):
++        from sglang_engine.gemma_replica import SERVING, stage_replica
++        volume.reload()
++        if not SERVING.is_dir():
++            stage_replica(SERVING)
++    execute(command)
++
++
++@quant_app.function(
++    image=quant_image, gpu=GPU, cpu=8, memory=QUANT_MEMORY,
++    secrets=model_access_secrets,
++    volumes={str(STORAGE): volume}, timeout=20 * 60, max_containers=1,
++)
++def quantize(command: str):
++    """Prepare checkpoints in the separate llm-compressor environment."""
++    execute(command)
++
++
++def humaneval_program(problem: dict, completion: str) -> str:
++    """The file that is executed: the prompt, the model's continuation, then the tests.
++
++    Strict by design: the prompt asks for the continuation only (data.format_prompt), so
++    a completion that repeats the signature or wraps itself in Markdown fails here.
++    """
++    return (
++        problem["prompt"] + completion + "\n\n" + problem["test"]
++        + f"\n\ncheck({problem['entry_point']})\n"
++    )
++
++
++@grade_app.function(
++    image=modal.Image.debian_slim(python_version="3.12"),
++    cpu=2, timeout=30 * 60, block_network=True,
++)
++def execute_humaneval(samples: list[dict], problems: list[dict], limit_s: float = 10.0):
++    """Run generated code against its tests. Nothing else in this project executes it.
++
++    Isolation: its own CPU container with no GPU, no Volume, no secrets and no network,
++    so generated code can reach nothing but this throwaway container. Inputs and
++    results travel as plain arguments and return values.
++    """
++    import tempfile
++
++    by_task = {problem["task_id"]: problem for problem in problems}
++    graded = []
++    for sample in samples:
++        program = humaneval_program(by_task[sample["task_id"]], sample["completion"])
++        with tempfile.TemporaryDirectory() as directory:
++            path = Path(directory) / "program.py"
++            path.write_text(program)
++            try:
++                done = subprocess.run(
++                    [sys.executable, "-I", str(path)], cwd=directory,
++                    capture_output=True, timeout=limit_s,
++                )
++                passed = done.returncode == 0
++                detail = done.stderr.decode(errors="replace")[-300:]
++            except subprocess.TimeoutExpired:
++                passed, detail = False, "timeout"
++        graded.append({**sample, "passed": passed, "detail": detail})
++    return graded
++
++
++@grade_app.local_entrypoint()
++def grade_humaneval(export: str, output: str):
++    """Grade `run.py export-humaneval` directories: --export DIR[,DIR...] --output FILE."""
++    import json
++
++    samples, problems = [], {}
++    for directory in filter(None, export.split(",")):
++        for name, sink in (("samples.jsonl", samples), ("problems.jsonl", None)):
++            for line in (Path(directory) / name).read_text().splitlines():
++                row = json.loads(line)
++                if sink is None:
++                    problems[row["task_id"]] = row
++                else:
++                    sink.append(row)
++    graded = execute_humaneval.remote(samples, list(problems.values()))
++    with Path(output).open("x") as stream:
++        for row in graded:
++            stream.write(json.dumps(row) + "\n")
++    passed = sum(row["passed"] for row in graded)
++    print(f"Graded {len(graded)} completions, {passed} passed -> {output}")
++
++@serve_app.function(
++    image=serve_image, gpu=GPU, cpu=8, memory=SERVE_MEMORY,
++    volumes={str(STORAGE): volume}, timeout=40 * 60, max_containers=1,
++)
++def qwen4_eager_drafter():
++    """Continue to the paired pilot only after the isolated prompt passes."""
++    install_sglang_plugin()
++    execute(
++        "run.py --study study.pilot-qwen3-4b-single-prompt-eager-drafter.toml run "
++        "--plan pilot-qwen3-4b-single-prompt-plan.jsonl "
++        "--manifest pilot-qwen3-4b-single-prompt-manifest.jsonl --backend sglang "
++        "--output runs/fourmodel-retest-qwen3-4b-single-prompt-eager-drafter"
++    )
++    print("The Qwen3-4B isolated prompt passed. Starting the paired panel.", flush=True)
++    execute(
++        "run.py --study study.pilot-qwen3-4b-one-server-panel-eager-drafter.toml run "
++        "--plan pilot-qwen3-4b-one-server-panel.jsonl "
++        "--manifest pilot-one-server-panel.jsonl --backend sglang "
++        "--output runs/fourmodel-retest-qwen3-4b-panel-eager-drafter"
++    )
++
++@serve_app.function(
++    image=serve_image, gpu=GPU, cpu=8, memory=SERVE_MEMORY,
++    volumes={str(STORAGE): volume}, timeout=40 * 60, max_containers=1,
++)
++def qwen4_triton_drafter():
++    """Continue to the paired pilot only after the isolated prompt passes."""
++    install_sglang_plugin()
++    execute(
++        "run.py --study study.pilot-qwen3-4b-single-prompt-triton-drafter.toml run "
++        "--plan pilot-qwen3-4b-single-prompt-plan.jsonl "
++        "--manifest pilot-qwen3-4b-single-prompt-manifest.jsonl --backend sglang "
++        "--output runs/fourmodel-retest-qwen3-4b-single-prompt-triton-drafter"
++    )
++    print("The Qwen3-4B isolated prompt passed. Starting the paired panel.", flush=True)
++    execute(
++        "run.py --study study.pilot-qwen3-4b-one-server-panel-triton-drafter.toml run "
++        "--plan pilot-qwen3-4b-one-server-panel.jsonl "
++        "--manifest pilot-one-server-panel.jsonl --backend sglang "
++        "--output runs/fourmodel-retest-qwen3-4b-panel-triton-drafter"
++    )
+diff --git a/pilot-gemma4-12b-one-server-panel.jsonl b/pilot-gemma4-12b-one-server-panel.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-gemma4-12b-one-server-panel.jsonl
+@@ -0,0 +1,2 @@
++{"experiment": {"model": "gemma4_12b", "mode": "direct", "head_precision": "bf16", "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
++{"experiment": {"model": "gemma4_12b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
+diff --git a/pilot-gemma4-12b-one-server.jsonl b/pilot-gemma4-12b-one-server.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-gemma4-12b-one-server.jsonl
+@@ -0,0 +1 @@
++{"experiment": {"model": "gemma4_12b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "smoke", "index": 0, "verification_width": null}
+diff --git a/pilot-llama31-8b-one-server-panel.jsonl b/pilot-llama31-8b-one-server-panel.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-llama31-8b-one-server-panel.jsonl
+@@ -0,0 +1,2 @@
++{"experiment": {"model": "llama31_8b", "mode": "direct", "head_precision": "bf16", "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 10, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
++{"experiment": {"model": "llama31_8b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 10, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
+diff --git a/pilot-llama31-8b-one-server.jsonl b/pilot-llama31-8b-one-server.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-llama31-8b-one-server.jsonl
+@@ -0,0 +1,2 @@
++{"experiment": {"model": "llama31_8b", "mode": "direct", "head_precision": "bf16", "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 10, "buffer_cap": 48, "round_budget": null}, "phase": "smoke", "index": 0, "verification_width": null}
++{"experiment": {"model": "llama31_8b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 10, "buffer_cap": 48, "round_budget": null}, "phase": "smoke", "index": 0, "verification_width": null}
+diff --git a/pilot-prompts.jsonl b/pilot-prompts.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-prompts.jsonl
+@@ -0,0 +1,3 @@
++{"prompt_id": "synthetic/transfer-0", "dataset": "synthetic", "split": "smoke", "prompt": "A bakery had 48 muffins and sold three quarters of them. How many are left? Show your work."}
++{"prompt_id": "synthetic/transfer-1", "dataset": "synthetic", "split": "smoke", "prompt": "Write a Python function that returns the first repeated element of a list, or None."}
++{"prompt_id": "synthetic/transfer-2", "dataset": "synthetic", "split": "smoke", "prompt": "Explain in two sentences why the sky looks red near sunset."}
+diff --git a/pilot-qwen3-4b-one-server-panel.jsonl b/pilot-qwen3-4b-one-server-panel.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-qwen3-4b-one-server-panel.jsonl
+@@ -0,0 +1,2 @@
++{"experiment": {"model": "qwen3_4b", "mode": "direct", "head_precision": "bf16", "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
++{"experiment": {"model": "qwen3_4b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
+diff --git a/pilot-qwen3-4b-one-server.jsonl b/pilot-qwen3-4b-one-server.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-qwen3-4b-one-server.jsonl
+@@ -0,0 +1,2 @@
++{"experiment": {"model": "qwen3_4b", "mode": "direct", "head_precision": "bf16", "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "smoke", "index": 0, "verification_width": null}
++{"experiment": {"model": "qwen3_4b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "smoke", "index": 0, "verification_width": null}
+diff --git a/pilot-qwen3-4b-single-prompt-plan.jsonl b/pilot-qwen3-4b-single-prompt-plan.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-qwen3-4b-single-prompt-plan.jsonl
+@@ -0,0 +1 @@
++{"experiment": {"model": "qwen3_4b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
+diff --git a/pilot-qwen3-8b-one-server-panel.jsonl b/pilot-qwen3-8b-one-server-panel.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-qwen3-8b-one-server-panel.jsonl
+@@ -0,0 +1,2 @@
++{"experiment": {"model": "qwen3_8b", "mode": "direct", "head_precision": "bf16", "replica_precision": null, "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
++{"experiment": {"model": "qwen3_8b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}
+diff --git a/pilot-qwen3-8b-one-server.jsonl b/pilot-qwen3-8b-one-server.jsonl
+new file mode 100644
+--- /dev/null
++++ b/pilot-qwen3-8b-one-server.jsonl
+@@ -0,0 +1 @@
++{"experiment": {"model": "qwen3_8b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 48, "round_budget": null}, "phase": "smoke", "index": 0, "verification_width": null}
+diff --git a/sglang_engine/gemma_replica.py b/sglang_engine/gemma_replica.py
+new file mode 100644
+--- /dev/null
++++ b/sglang_engine/gemma_replica.py
+@@ -0,0 +1,34 @@
++"""Prepare a local serving view of the existing Gemma replica export."""
++
++import json
++from pathlib import Path
++
++REPO = "google/gemma-4-12B-it"
++REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
++EXPORT = Path("/storage/checkpoints/sglang/gemma4_12b-replica-nvfp4-a16-fourmodel-pilot")
++SERVING = Path("/tmp/tinyml-gemma-replica-repaired")
++
++
++def serving_config(exported: dict, source: dict) -> dict:
++    result = dict(exported)
++    for section in ("vision_config", "audio_config", "text_config"):
++        result[section] = {**source[section], **exported[section]}
++    return result
++
++
++def stage_replica(destination: Path) -> None:
++    from huggingface_hub import hf_hub_download
++
++    source_config = Path(hf_hub_download(REPO, "config.json", revision=REVISION))
++    processor = Path(hf_hub_download(REPO, "processor_config.json", revision=REVISION))
++    config = serving_config(
++        json.loads((EXPORT / "config.json").read_text()),
++        json.loads(source_config.read_text()),
++    )
++    destination.mkdir()
++    for file in EXPORT.iterdir():
++        if file.name not in {"config.json", "processor_config.json"}:
++            (destination / file.name).symlink_to(file)
++    (destination / "config.json").write_text(json.dumps(config, indent=2))
++    (destination / "processor_config.json").write_bytes(processor.read_bytes())
++    print("Staged Gemma processor and restored source configuration fields for this job.", flush=True)
+diff --git a/sglang_engine/runtime.py b/sglang_engine/runtime.py
+--- a/sglang_engine/runtime.py
++++ b/sglang_engine/runtime.py
+@@ -523,7 +523,7 @@
+     parser.add_argument("--mode", required=True, choices=sorted(MODE_ENGINES))
+     parser.add_argument("--head")
+     parser.add_argument("--replica")
+-    parser.add_argument("--block-size", type=int, default=16)
++    parser.add_argument("--block-size", type=int, help="Defaults to the study draft block size")
+     args = parser.parse_args(argv)
+     experiment = Experiment(
+         args.model,
+@@ -531,7 +531,9 @@
+         args.head if args.mode in HEAD_MODES else None,
+         args.replica if args.mode in REPLICA_MODES else None,
+     )
+-    plan = describe(experiment, load_study(args.study), args.block_size)
++    study = load_study(args.study)
++    block_size = study.get("sglang", {}).get("max_block_size", launch.DEFAULTS["max_block_size"])
++    plan = describe(experiment, study, args.block_size if args.block_size is not None else block_size)
+     print(json.dumps(plan, indent=2))
+     return plan
+
+diff --git a/sglang_plugin/tinyml_sglang/kv_diagnostics.py b/sglang_plugin/tinyml_sglang/kv_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/sglang_plugin/tinyml_sglang/kv_diagnostics.py
+@@ -0,0 +1,34 @@
++"""Opt-in bounds diagnostics for the single-GPU hierarchy."""
++
++from functools import wraps
++
++
++def check_write_slots(slots, size_limit: int, location: str) -> None:
++    if slots is None or slots.numel() == 0:
++        return
++    smallest, largest = slots.aminmax()
++    low, high = int(smallest.item()), int(largest.item())
++    if low < 0 or high >= size_limit:
++        raise RuntimeError(
++            f"KV cache slot out of bounds at {location}: min={low}, max={high}, "
++            f"valid=[0, {size_limit}), count={slots.numel()}"
++        )
++
++
++def install_eager_store_check() -> None:
++    import torch
++    from sglang.srt.mem_cache import memory_pool
++
++    store = memory_pool._set_kv_buffer_impl
++    if getattr(store, "_tinyml_checks_write_slots", False):
++        return
++
++    @wraps(store)
++    def checked_store(k, v, k_cache, v_cache, indices, *args, **kwargs):
++        if not indices.is_cuda or not torch.cuda.is_current_stream_capturing():
++            size_limit = kwargs["size_limit"] if "size_limit" in kwargs else args[3]
++            check_write_slots(indices, size_limit, "SGLang eager KV store")
++        return store(k, v, k_cache, v_cache, indices, *args, **kwargs)
++
++    checked_store._tinyml_checks_write_slots = True
++    memory_pool._set_kv_buffer_impl = checked_store
+diff --git a/sglang_plugin/tinyml_sglang/worker.py b/sglang_plugin/tinyml_sglang/worker.py
+--- a/sglang_plugin/tinyml_sglang/worker.py
++++ b/sglang_plugin/tinyml_sglang/worker.py
+@@ -438,6 +438,15 @@
+     def init_attention_backends(self):
+         with self._scope(width=True):
+             self.worker.init_attention_backends()
++
++        if os.environ.get("TINYML_HIER_TRITON_EXTEND_VERIFY") == "1":
++            # Gemma's wide global heads exceed the L40S shared-memory limit in
++            # the pinned split-KV kernel. Keep SGLang's regular extend path.
++            backend = self.runner.attn_backend
++            if not hasattr(backend, "use_verify_splitkv") or backend.use_verify_shared_kv:
++                raise RuntimeError("Expected the ungrouped Triton verify backend")
++            backend.use_verify_splitkv = False
++            self.log("using Triton extend attention for BF16 verification")
+
+     def init_cuda_graphs(self):
+         with self._scope(width=True):
+@@ -786,6 +795,14 @@
+             can_run_decode_cuda_graph=batch.can_run_decode_cuda_graph,
+         )
+         plan.bind(forward_batch, runner.runner_ids)
++        if os.environ.get("TINYML_HIER_KV_BOUNDS") == "1":
++            from .kv_diagnostics import check_write_slots
++
++            pool = runner.token_to_kv_pool
++            check_write_slots(
++                plan.write_ids(runner.runner_ids), pool.size + pool.page_size,
++                "BF16 verifier write plan",
++            )
+         with torch.inference_mode(), self._scope(width=False):
+             output = runner.forward(forward_batch)
+         self.graph_replays += int(bool(getattr(output, "can_run_graph", False)))
+@@ -837,6 +854,11 @@
+             arguments = dict(inspect.signature(base.__init__).bind(self, *args, **kwargs).arguments)
+             arguments.pop("self", None)
+             self._hier_verifier = Verifier.build(self, module, **arguments)
++            if os.environ.get("TINYML_HIER_KV_BOUNDS") == "1":
++                from .kv_diagnostics import install_eager_store_check
++
++                install_eager_store_check()
++                self._hier_verifier.log("KV write bounds diagnostics enabled")
+
+         def alloc_memory_pool(self, *args, **kwargs):
+             super().alloc_memory_pool(*args, **kwargs)
+@@ -849,7 +871,23 @@
+                 self._hier_verifier.init_attention_backends()
+
+         def init_cuda_graphs(self):
+-            super().init_cuda_graphs()
++            eager_drafter = (
++                self._hier_verifier is not None
++                and os.environ.get("TINYML_HIER_EAGER_DRAFTER") == "1"
++            )
++            if eager_drafter:
++                from sglang.srt.runtime_context import get_parallel
++
++                if get_parallel().attn_dp_enabled:
++                    raise RuntimeError("Eager DFlash drafter diagnostic requires single-GPU attention")
++                with module.draft_pp_context(), module.draft_tp_context(self.draft_parallel_layout):
++                    self._draft_worker.init_cuda_graphs(capture_decode_cuda_graph=False)
++                draft_runner = self.draft_model_runner
++                if draft_runner.decode_cuda_graph_runner is not draft_runner.eager_runner:
++                    raise RuntimeError("DFlash drafter did not select the eager runner")
++                self._hier_verifier.log("DFlash drafter decode graphs disabled for this run")
++            else:
++                super().init_cuda_graphs()
+             if self._hier_verifier is not None:
+                 self._hier_verifier.init_cuda_graphs()
+
+diff --git a/study.pilot-gemma4-12b-one-server-panel.toml b/study.pilot-gemma4-12b-one-server-panel.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-gemma4-12b-one-server-panel.toml
+@@ -0,0 +1,103 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Candidate for the L40S model transfer pilot. Verify serving and quantization on GPU.
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++max_block_size = 16
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++    "--disable-overlap-schedule",
++    "--context-length",
++    "1280",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_TRITON_EXTEND_VERIFY = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "google/gemma-4-12B-it"
++TINYML_HIER_TARGET_REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"gemma4_12b/replica/nvfp4" = "/tmp/tinyml-gemma-replica-repaired"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [16]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.gemma4_12b]
++target = "google/gemma-4-12B-it"
++revision = "43c9d014b231474fa7212dbb48a762566c2b255d"
++head = "z-lab/gemma4-12B-it-DFlash"
++head_revision = "541d351de6dc9cd698fc348612bd5cdf03c636d0"
++model_class = "Gemma4UnifiedForConditionalGeneration"
+diff --git a/study.pilot-gemma4-12b-one-server.toml b/study.pilot-gemma4-12b-one-server.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-gemma4-12b-one-server.toml
+@@ -0,0 +1,100 @@
++# Candidate for the L40S model transfer pilot. Verify serving and quantization on GPU.
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 96
++timed_repetitions = 1
++warmup_repetitions = 1
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 128
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++max_block_size = 16
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++    "--disable-overlap-schedule",
++    "--context-length",
++    "1280",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_TRITON_EXTEND_VERIFY = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "google/gemma-4-12B-it"
++TINYML_HIER_TARGET_REVISION = "43c9d014b231474fa7212dbb48a762566c2b255d"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"gemma4_12b/replica/nvfp4" = "/tmp/tinyml-gemma-replica-repaired"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [16]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.gemma4_12b]
++target = "google/gemma-4-12B-it"
++revision = "43c9d014b231474fa7212dbb48a762566c2b255d"
++head = "z-lab/gemma4-12B-it-DFlash"
++head_revision = "541d351de6dc9cd698fc348612bd5cdf03c636d0"
++model_class = "Gemma4UnifiedForConditionalGeneration"
+diff --git a/study.pilot-llama31-8b-one-server-panel.toml b/study.pilot-llama31-8b-one-server-panel.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-llama31-8b-one-server-panel.toml
+@@ -0,0 +1,102 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Candidate for the L40S model transfer pilot. Verify serving and quantization on GPU.
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++max_block_size = 10
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++    "--disable-overlap-schedule",
++    "--context-length",
++    "1280",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "meta-llama/Llama-3.1-8B-Instruct"
++TINYML_HIER_TARGET_REVISION = "0e9e39f249a16976918f6564b8830bc894c89659"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"llama31_8b/replica/nvfp4" = "checkpoints/sglang/llama31_8b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [10]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.llama31_8b]
++target = "meta-llama/Llama-3.1-8B-Instruct"
++revision = "0e9e39f249a16976918f6564b8830bc894c89659"
++head = "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat"
++head_revision = "d3af30def9601abdd10810aba220d692f0e803f0"
++model_class = "LlamaForCausalLM"
+diff --git a/study.pilot-llama31-8b-one-server.toml b/study.pilot-llama31-8b-one-server.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-llama31-8b-one-server.toml
+@@ -0,0 +1,99 @@
++# Candidate for the L40S model transfer pilot. Verify serving and quantization on GPU.
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 96
++timed_repetitions = 1
++warmup_repetitions = 1
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 128
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++max_block_size = 10
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++    "--disable-overlap-schedule",
++    "--context-length",
++    "1280",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "meta-llama/Llama-3.1-8B-Instruct"
++TINYML_HIER_TARGET_REVISION = "0e9e39f249a16976918f6564b8830bc894c89659"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"llama31_8b/replica/nvfp4" = "checkpoints/sglang/llama31_8b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [10]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.llama31_8b]
++target = "meta-llama/Llama-3.1-8B-Instruct"
++revision = "0e9e39f249a16976918f6564b8830bc894c89659"
++head = "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat"
++head_revision = "d3af30def9601abdd10810aba220d692f0e803f0"
++model_class = "LlamaForCausalLM"
+diff --git a/study.pilot-qwen3-4b-one-server-panel-eager-drafter.toml b/study.pilot-qwen3-4b-one-server-panel-eager-drafter.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-one-server-panel-eager-drafter.toml
+@@ -0,0 +1,105 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_EAGER_DRAFTER = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-one-server-panel-kv-bounds.toml b/study.pilot-qwen3-4b-one-server-panel-kv-bounds.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-one-server-panel-kv-bounds.toml
+@@ -0,0 +1,107 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--speculative-draft-attention-backend", "triton",
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_KV_BOUNDS = "1"
++TINYML_HIER_EAGER_DRAFTER = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-one-server-panel-no-overlap.toml b/study.pilot-qwen3-4b-one-server-panel-no-overlap.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-one-server-panel-no-overlap.toml
+@@ -0,0 +1,105 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--disable-overlap-schedule",
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-one-server-panel-triton-drafter.toml b/study.pilot-qwen3-4b-one-server-panel-triton-drafter.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-one-server-panel-triton-drafter.toml
+@@ -0,0 +1,106 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--speculative-draft-attention-backend", "triton",
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_EAGER_DRAFTER = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-one-server-panel.toml b/study.pilot-qwen3-4b-one-server-panel.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-one-server-panel.toml
+@@ -0,0 +1,104 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-one-server.toml b/study.pilot-qwen3-4b-one-server.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-one-server.toml
+@@ -0,0 +1,101 @@
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 96
++timed_repetitions = 1
++warmup_repetitions = 1
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 128
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-single-prompt-blocking.toml b/study.pilot-qwen3-4b-single-prompt-blocking.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-single-prompt-blocking.toml
+@@ -0,0 +1,106 @@
++datasets = ["gsm8k"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 1
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++CUDA_LAUNCH_BLOCKING = "1"
++TINYML_HIER_PIPELINE = "0"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-single-prompt-eager-blocking.toml b/study.pilot-qwen3-4b-single-prompt-eager-blocking.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-single-prompt-eager-blocking.toml
+@@ -0,0 +1,106 @@
++datasets = ["gsm8k"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 1
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++CUDA_LAUNCH_BLOCKING = "1"
++TINYML_HIER_EAGER_DRAFTER = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-single-prompt-eager-drafter.toml b/study.pilot-qwen3-4b-single-prompt-eager-drafter.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-single-prompt-eager-drafter.toml
+@@ -0,0 +1,105 @@
++datasets = ["gsm8k"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 1
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_EAGER_DRAFTER = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-single-prompt-no-pipeline.toml b/study.pilot-qwen3-4b-single-prompt-no-pipeline.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-single-prompt-no-pipeline.toml
+@@ -0,0 +1,105 @@
++datasets = ["gsm8k"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 1
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_PIPELINE = "0"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-single-prompt-triton-drafter.toml b/study.pilot-qwen3-4b-single-prompt-triton-drafter.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-single-prompt-triton-drafter.toml
+@@ -0,0 +1,106 @@
++datasets = ["gsm8k"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 1
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--speculative-draft-attention-backend", "triton",
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_EAGER_DRAFTER = "1"
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-4b-single-prompt.toml b/study.pilot-qwen3-4b-single-prompt.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-4b-single-prompt.toml
+@@ -0,0 +1,104 @@
++datasets = ["gsm8k"]
++# Variant of study.hc.l40s-8b.toml, generated by tools/hc.py.
++#   models = {"qwen3_4b": {"target": "Qwen/Qwen3-4B", "revision": "1cfa9a7208912126459214e8b04321603b3df60c", "head": "z-lab/Qwen3-4B-DFlash-b16", "head_revision": "b74e3a329c4d963783143b1e970d95b002be72bd"}}
++#   hardware = "NVIDIA L40S"
++#   sglang.max_total_tokens = 4096
++#   bf16_reference = false
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 1
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 4096
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-4B"
++TINYML_HIER_TARGET_REVISION = "1cfa9a7208912126459214e8b04321603b3df60c"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_4b/replica/nvfp4" = "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_4b]
++target = "Qwen/Qwen3-4B"
++revision = "1cfa9a7208912126459214e8b04321603b3df60c"
++head = "z-lab/Qwen3-4B-DFlash-b16"
++head_revision = "b74e3a329c4d963783143b1e970d95b002be72bd"
+diff --git a/study.pilot-qwen3-8b-one-server-panel.toml b/study.pilot-qwen3-8b-one-server-panel.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-8b-one-server-panel.toml
+@@ -0,0 +1,104 @@
++datasets = ["gsm8k", "humaneval", "chat"]
++# Variant of study.hc.l40s-hier-k32.toml, generated by tools/hc.py.
++#   extra_env.TINYML_HIER_BUFFER = 48
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 256
++timed_repetitions = 1
++warmup_repetitions = 1
++warmup_prompt = "List a few common fruits and describe their colors."
++warmup_max_new_tokens = 64
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 8
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 8192
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++    "--disable-overlap-schedule",
++    "--context-length",
++    "1280",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-8B"
++TINYML_HIER_TARGET_REVISION = "b968826d9c46dd6066d109eabc6255188de91218"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_8b/replica/nvfp4" = "checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276-rebuilt"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_8b]
++target = "Qwen/Qwen3-8B"
++head = "z-lab/Qwen3-8B-DFlash-b16"
++revision = "b968826d9c46dd6066d109eabc6255188de91218"
++head_revision = "9b41424b7109f9c5413454f481b09a82b85333f4"
+diff --git a/study.pilot-qwen3-8b-one-server.toml b/study.pilot-qwen3-8b-one-server.toml
+new file mode 100644
+--- /dev/null
++++ b/study.pilot-qwen3-8b-one-server.toml
+@@ -0,0 +1,101 @@
++# Variant of study.hc.l40s-hier-k32.toml, generated by tools/hc.py.
++#   extra_env.TINYML_HIER_BUFFER = 48
++seed = 42
++hardware = "NVIDIA L40S"
++batch_size = 1
++thinking = false
++max_seq_len = 1024
++max_new_tokens = 96
++timed_repetitions = 1
++warmup_repetitions = 1
++cache_dtype = "bfloat16"
++calibration_per_dataset = 16
++evaluation_per_dataset = 128
++bf16_reference = false
++stop_on_error = true
++
++[matrix]
++head_precisions = [
++    "bf16",
++    "nvfp4",
++]
++replica_precisions = [
++    "nvfp4",
++]
++deltas = [
++    0.0,
++    0.1,
++    0.25,
++    0.5,
++]
++
++[sglang]
++nvfp4_activations = "bf16"
++mem_fraction_static = 0.9
++max_total_tokens = 8192
++live_servers_per_role = 1
++
++[sglang.extra_args]
++replica = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++inner = [
++    "--fp4-gemm-backend",
++    "marlin",
++    "--disable-overlap-schedule",
++    "--context-length",
++    "1280",
++]
++target_drafted = [
++    "--fp4-gemm-backend",
++    "marlin",
++]
++
++[sglang.extra_env]
++TINYML_HIER_DELTA = "0"
++TINYML_HIER_MODE = "hier"
++TINYML_HIER_TARGET = "Qwen/Qwen3-8B"
++TINYML_HIER_TARGET_REVISION = "b968826d9c46dd6066d109eabc6255188de91218"
++TINYML_HIER_BUFFER = "48"
++
++[sglang.checkpoints]
++"qwen3_8b/replica/nvfp4" = "checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276-rebuilt"
++
++[pilot]
++verification_widths = [
++    4,
++    8,
++    16,
++    24,
++    32,
++    64,
++]
++block_sizes = [
++    8,
++    16,
++]
++buffer_caps = [
++    15,
++    16,
++    31,
++    32,
++    63,
++    64,
++]
++round_budgets = []
++round_budget_ceiling = 64
++trials_per_configuration = 12
++
++[analysis]
++bootstrap_samples = 2000
++accuracy_loss_budgets = [
++    0.01,
++    0.03,
++]
++
++[models.qwen3_8b]
++target = "Qwen/Qwen3-8B"
++head = "z-lab/Qwen3-8B-DFlash-b16"
++revision = "b968826d9c46dd6066d109eabc6255188de91218"
++head_revision = "9b41424b7109f9c5413454f481b09a82b85333f4"
+diff --git a/summarize_one_server_panel.py b/summarize_one_server_panel.py
+new file mode 100644
+--- /dev/null
++++ b/summarize_one_server_panel.py
+@@ -0,0 +1,61 @@
++"""Read completed paired rows without counting startup or warm-up as inference time."""
++
++import argparse
++import json
++from pathlib import Path
++
++
++def group_metrics(rows, dataset):
++    pairs = {}
++    for row in rows:
++        if row["dataset"] != dataset:
++            continue
++        mode = row["trial"]["experiment"]["mode"]
++        assert row["status"] == "ok" and mode in {"direct", "head_to_replica"}
++        key = (row["prompt_id"], row["repetition"])
++        methods = pairs.setdefault(key, {})
++        assert mode not in methods
++        methods[mode] = row
++    direct_rows, hierarchy_rows = [], []
++    for methods in pairs.values():
++        direct, hierarchy = methods["direct"], methods["head_to_replica"]
++        for field in ("manifest_sha256", "study_sha256", "generation_budget"):
++            assert direct[field] == hierarchy[field]
++        assert set(direct["backend"]["servers"]) == {"target_drafted"}
++        assert set(hierarchy["backend"]["servers"]) == {"inner"}
++        direct_rows.append(direct)
++        hierarchy_rows.append(hierarchy)
++
++    def summarize(selected, check_key):
++        latency = sum(row["latency_s"] for row in selected)
++        names = "completion_tokens", check_key
++        totals = [sum(row[name] if name == "completion_tokens" else row["counters"][name]
++                      for row in selected) for name in names]
++        tokens, checks = totals
++        assert latency > 0 and tokens > 0 and checks > 0
++        return {"seconds": latency, "tokens_per_second": tokens / latency,
++                "generated_tokens_per_bf16_check": tokens / checks,
++                "capped_prompts": sum(row["cap_hit"] for row in selected)}
++
++    direct = summarize(direct_rows, "bf16_verification_calls")
++    hierarchy = summarize(hierarchy_rows, "hierarchy_outer_checks")
++    return {
++        "prompts": len(pairs),
++        "dflash": direct, "hierarchical": hierarchy,
++        "tokens_per_second_speedup": hierarchy["tokens_per_second"] / direct["tokens_per_second"],
++        "elapsed_time_speedup": direct["seconds"] / hierarchy["seconds"],
++        "exact_output_matches": sum(a["token_ids"] == b["token_ids"]
++                                    for a, b in zip(direct_rows, hierarchy_rows, strict=True)),
++    }
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser()
++    parser.add_argument("records", type=Path)
++    args = parser.parse_args()
++    rows = [json.loads(line) for line in args.records.read_text().splitlines()]
++    expected = {"gsm8k": 8, "humaneval": 8, "chat": 8}
++    assert {row["dataset"] for row in rows} == set(expected)
++    result = {dataset: group_metrics(rows, dataset) for dataset in expected}
++    assert all(result[dataset]["prompts"] == count for dataset, count in expected.items())
++    print(json.dumps(result, indent=2))
+diff --git a/verify_one_server_smoke.py b/verify_one_server_smoke.py
+new file mode 100644
+--- /dev/null
++++ b/verify_one_server_smoke.py
+@@ -0,0 +1,36 @@
++import json
++import sys
++from pathlib import Path
++
++for name in sys.argv[1:]:
++    path = Path(name)
++    rows = [json.loads(line) for line in path.read_text().splitlines()]
++    for mode in ("direct", "head_to_replica"):
++        selected = [row for row in rows if row["trial"]["experiment"]["mode"] == mode]
++        if not selected:
++            continue
++        required_role = "inner" if mode == "head_to_replica" else "target_drafted"
++        check_key = "hierarchy_outer_checks" if mode == "head_to_replica" else "bf16_verification_calls"
++        assert len(selected) == len({row["prompt_id"] for row in selected}) == 3
++        assert all(
++            row["status"] == "ok" and row["completion_tokens"] > 0
++            and set(row["backend"]["servers"]) == {required_role}
++            and row["counters"].get(check_key, 0) > 0
++            for row in selected
++        ), (path, mode)
++        tokens = sum(row["completion_tokens"] for row in selected)
++        seconds = sum(row["latency_s"] for row in selected)
++        checks = sum(row["counters"][check_key] for row in selected)
++        print(f"{path.stem}, {mode}: {len(selected)}/3 prompts, {tokens / seconds:.2f} tok/s, {checks} BF16 checks")
++    methods = {
++        mode: {r["prompt_id"]: r for r in rows if r["trial"]["experiment"]["mode"] == mode}
++        for mode in ("direct", "head_to_replica")
++    }
++    direct, hierarchy = methods.values()
++    if direct and hierarchy:
++        assert direct.keys() == hierarchy.keys()
++        total = lambda rs, field: sum(r[field] for r in rs.values())
++        direct_tps = total(direct, "completion_tokens") / total(direct, "latency_s")
++        hierarchy_tps = total(hierarchy, "completion_tokens") / total(hierarchy, "latency_s")
++        matches = sum(direct[k]["token_ids"] == hierarchy[k]["token_ids"] for k in direct)
++        print(f"{path.stem}: {hierarchy_tps / direct_tps:.3f}x DFlash, exact matches {matches}/3")

@@ -2,6 +2,8 @@
 
 The [technical report](../engaging/technical-report.md#four-model-evaluation-on-l40s) covers the original 1,563-prompt exact comparison and the tuned 464-prompt Standard comparison. The [grouped paper table](experiment-1-tuned-table.tex), the [rendered table](experiment-1-tuned-table.png), the [figures](plots/), and the source JSON summaries are in this directory.
 
+[Experiment summary](experiment-1-summary.md) · [Pilot, full-split, and tuned reproduction steps](reproduction.md)
+
 ## Llama batch-size follow-up
 
 This study reuses the tuned Llama 3.1 8B checkpoints and the 256-prompt batch subset selected by the team’s Standard-panel runner. It compares tuned DFlash with the fixed-round hierarchy at batch sizes 1, 2, 4, and 8, under exact verification and one-nat relaxation. Batch size 1 runs through the same batch runner. The study retains Llama’s trained 10-token draft block.
