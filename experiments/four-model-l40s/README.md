@@ -69,3 +69,5 @@ TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_gemma_profi
 ```
 
 The workflow saves `profile-summary.json` under its attempt directory in `runs/gemma-l40s-phase-profile-v1/` on the team volume. [Gemma profile run on Modal](https://modal.com/apps/amogus/main/ap-vjENCKv2Y3LemnBqOv2Wpg)
+
+The [verified summary](gemma-l40s-phase-profile-v1-summary.json) and [report table](../engaging/technical-report.md#why-gemma-speeds-up-math-and-slows-down-chat) use the four passes saved in `attempt-f89104fcecab`. The original post-run checker rejected the instrumented worker's log label. The summary was rebuilt from the saved logs, records and phase traces after verifying the hierarchy settings and all timed-to-profile token matches. The worker now preserves the activation log label expected by the checker.

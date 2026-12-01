@@ -74,6 +74,21 @@ The clearest overall gains were on Qwen3-8B and Llama. Exact hierarchy reached 1
 
 *Per-benchmark completion-time speedup relative to the DFlash baseline in each panel, with paired 95% intervals.* [Vector figures and plotting data](../four-model-l40s/plots/) · [Qwen3-4B](../four-model-l40s/fourmodel-tuned-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-tuned-v1-qwen3-8b-main-summary.json) · [Llama](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-tuned-v1-gemma4-12b-summary.json)
 
+### Why Gemma speeds up math and slows down chat
+
+We profiled 16 GSM8K and 16 first-turn MT-Bench prompts sampled from the Standard panel at batch size 1 on one L40S. With exact verification, the tuned hierarchy achieved 1.34× completion-time speedup on GSM8K (paired 95% CI 1.24–1.49) and 0.80× on MT-Bench (0.73–0.95), relative to stock DFlash. These timings came from uninstrumented runs. Each instrumented pass reproduced all 32 token sequences from its own timing pass. [Phase profile and raw artifact locations](../four-model-l40s/gemma-l40s-phase-profile-v1-summary.json)
+
+| Benchmark | Method | Draft forward | Middle verify | BF16 verify | Other decode | Total decode |
+|---|---|---:|---:|---:|---:|---:|
+| GSM8K | Stock DFlash | 1.04 | — | 7.87 | 0.31 | 9.22 |
+| GSM8K | Tuned hierarchy | 0.35 | 4.01 | 1.77 | 0.67 | 6.80 |
+| MT-Bench | Stock DFlash | 1.71 | — | 13.04 | 0.51 | 15.25 |
+| MT-Bench | Tuned hierarchy | 1.03 | 12.09 | 3.64 | 1.91 | 18.67 |
+
+*Decode time in milliseconds per generated token from synchronized diagnostic replays. The phases exclude prompt prefill and include synchronization overhead. All phase values are pooled across prompts within each benchmark.*
+
+The hierarchy spent less time per token in final BF16 verification on both tasks. On GSM8K, the 4-bit middle verifier cost 4.01 ms per token, leaving room for a net gain. On MT-Bench, the middle verifier cost 12.09 ms per token, exceeding the 9.40 ms per token saved in final verification. The middle verifier ran about 2.9× as often per generated token on chat as on math, while its time per call was similar (19.4 vs. 18.6 ms). The hierarchy generated 2.1% more tokens on chat, and its token rate was still 0.82× stock DFlash. These measurements describe the sampled exact-verification setup.
+
 ### Llama with concurrent requests
 
 We ran Llama 3.1 8B at batch sizes 1, 2, 4 and 8 on one L40S using the 256-prompt Standard batch subset, with 64 prompts each from GSM8K, HumanEval, MBPP and first-turn MT-Bench. Each hierarchy was paired with tuned DFlash at the same batch size and verification threshold. The fixed-round batch runner was used at all four sizes. It uses three inner rounds with a 48-token buffer in exact mode and four rounds with a 64-token buffer at one nat of slack. All eight traced hierarchy settings reached the intended concurrency and reproduced all 256 timed token sequences. [Paired batch report](../four-model-l40s/llama-l40s-batch-v1-summary.json)

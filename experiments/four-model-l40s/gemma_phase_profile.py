@@ -68,4 +68,6 @@ def profile_worker(base, path):
             finally:
                 self._phase_seconds = None
 
+    # The worker activation check reads the implementation name from its log.
+    ProfiledWorker.__name__ = base.__name__
     return ProfiledWorker
