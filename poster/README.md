@@ -103,3 +103,4 @@ Then check:
 | Folder | Owner | Figures | Status |
 |---|---|---|---|
 | [exp34_sweeps](exp34_sweeps/) | Videet | δ sweep, output length, buffer K sweep (Qwen3-8B, L40S) | draft |
+| [exp1_four_models](exp1_four_models/) | Ben | Four-model speedup and acceptance, speedup by benchmark, and Gemma decode profile (L40S) | draft |
