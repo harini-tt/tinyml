@@ -62,6 +62,6 @@ All 464 traced hierarchy outputs matched the timed outputs under each policy for
 
 ### Presentation figures
 
-- [Four-model speedup and acceptance length](plots/fig_l40s_four_model.pdf) shows aggregate completion-time ratios with paired 95% intervals and measured accepted candidate tokens per BF16 check. The exact series uses stock DFlash. The relaxed series uses tuned relaxed DFlash at a one-nat threshold.
-- [Speedup by benchmark](plots/fig_l40s_speedup_by_benchmark.pdf) breaks the same comparisons down by dataset. The MT-Bench panel covers first turns only.
+- [Four-model speedup and acceptance length](../../poster/exp1_four_models/fig_l40s_four_model.pdf) shows aggregate completion-time ratios with paired 95% intervals and measured accepted candidate tokens per BF16 check. The exact series uses stock DFlash. The relaxed series uses tuned relaxed DFlash at a one-nat threshold.
+- [Speedup by benchmark](../../poster/exp1_four_models/fig_l40s_speedup_by_benchmark.pdf) breaks the same comparisons down by dataset. The MT-Bench panel covers first turns only.
 - [Figure data](plots/l40s_four_model_data.csv) records each estimate, interval, comparison baseline, and source report. Rebuild the figures with `python plot_tuned_transfer.py` from the experiment folder in an environment with Matplotlib.

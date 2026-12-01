@@ -46,7 +46,7 @@ def main():
             color="#0072B2", marker="s", linestyle=style, label=f"DFlash, {policy}",
         )
 
-    speed.set_ylabel(r"Speedup over matched DFlash ($\times$)")
+    speed.set_ylabel(r"Speedup vs. DFlash ($\times$)")
     speed.axhline(1, color="0.55", linewidth=0.7, zorder=0)
     accepted.set_ylabel("Accepted tokens per BF16 check")
     accepted.set_ylim(0, 17)

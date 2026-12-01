@@ -15,10 +15,9 @@ HIERARCHY = "#D55E00"
 REFERENCE = "0.55"
 MODELS = ("Qwen3-4B", "Qwen3-8B", "Llama 3.1 8B", "Gemma 4 12B")
 BENCHMARKS = {"gsm8k": "GSM8K", "humaneval": "HumanEval", "mbpp": "MBPP", "chat": "MT-Bench"}
-SETUP = "NVIDIA L40S · batch size 1 · Standard panel (464 prompts per model)"
 POLICIES = {
-    "Exact": ("direct_stock_d0", "Exact hierarchy vs. stock exact DFlash"),
-    "Relaxed": ("direct_d1", r"Relaxed hierarchy vs. tuned DFlash (both $\delta=1$)"),
+    "Exact": ("direct_stock_d0", "Exact vs. stock DFlash"),
+    "Relaxed": ("direct_d1", r"Relaxed vs. tuned DFlash ($\delta=1$)"),
 }
 GEMMA_PHASES = {
     "draft_forward": ("DFlash forward", "#56B4E9"),
@@ -56,7 +55,7 @@ def save(fig, out, name):
 
 def plot_overall(rows, out):
     fig, (speed, acceptance) = plt.subplots(1, 2, figsize=SIZE, layout="constrained")
-    fig.suptitle(SETUP)
+    fig.suptitle("Four-model comparison on L40S")
     for offset, (policy, (_, label)) in zip((-0.12, 0.12), POLICIES.items()):
         points = [rows[model, policy, "all"] for model in MODELS]
         positions = [i + offset for i in range(len(MODELS))]
@@ -80,7 +79,7 @@ def plot_overall(rows, out):
 
 def plot_by_benchmark(rows, out):
     fig, axes = plt.subplots(1, 2, figsize=SIZE, layout="constrained", sharey=True)
-    fig.suptitle(SETUP)
+    fig.suptitle("Speedup by benchmark")
     for axis, (policy, (_, label)) in zip(axes, POLICIES.items()):
         for offset, model, marker in zip((-0.27, -0.09, 0.09, 0.27), MODELS, ("o", "s", "^", "D")):
             points = [rows[model, policy, dataset] for dataset in BENCHMARKS]
@@ -90,7 +89,7 @@ def plot_by_benchmark(rows, out):
             )
         axis.axhline(1, color=REFERENCE, linewidth=0.7, zorder=0)
         axis.set_xticks(range(len(BENCHMARKS)), BENCHMARKS.values())
-        axis.set_xlabel(label)
+        axis.set_title(label)
     axes[0].set_ylabel(r"Completion-time speedup ($\times$)")
     handles, labels = axes[1].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=4, frameon=False)
@@ -99,7 +98,7 @@ def plot_by_benchmark(rows, out):
 
 def plot_gemma(rows, out):
     fig, axes = plt.subplots(1, 2, figsize=SIZE, layout="constrained", sharex=True)
-    fig.suptitle("Gemma 4 12B · L40S · batch size 1 · 16 prompts per benchmark")
+    fig.suptitle("Gemma 4 12B decode time")
     for axis, dataset in zip(axes, ("gsm8k", "chat")):
         axis.set_title(BENCHMARKS[dataset])
         subset = [row for row in rows if row["dataset"] == dataset]
@@ -113,7 +112,7 @@ def plot_gemma(rows, out):
         axis.set_yticks(range(len(subset)), [row["method"] for row in subset])
         axis.invert_yaxis()
         axis.set_xlim(0, 22)
-        axis.set_xlabel("Decode time (ms per generated token)")
+        axis.set_xlabel("Decode time (ms/token)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", frameon=False, ncol=4)
     return save(fig, out, "fig_gemma_decode_phases")
