@@ -20,6 +20,12 @@ POLICIES = {
     "Exact": ("direct_stock_d0", "Exact hierarchy vs. stock exact DFlash"),
     "Relaxed": ("direct_d1", r"Relaxed hierarchy vs. tuned DFlash (both $\delta=1$)"),
 }
+GEMMA_PHASES = {
+    "draft_forward": ("DFlash forward", "#56B4E9"),
+    "middle_verify": ("4-bit middle verify", "#D55E00"),
+    "bf16_verify": ("Final BF16 verify", "#0072B2"),
+    "other_decode": ("Other decode", "#949494"),
+}
 STYLE = {
     "font.family": "STIXGeneral", "mathtext.fontset": "stix", "font.size": 8,
     "xtick.labelsize": 7, "ytick.labelsize": 7, "legend.fontsize": 7,
@@ -91,6 +97,28 @@ def plot_by_benchmark(rows, out):
     return save(fig, out, "fig_l40s_speedup_by_benchmark")
 
 
+def plot_gemma(rows, out):
+    fig, axes = plt.subplots(1, 2, figsize=SIZE, layout="constrained", sharex=True)
+    fig.suptitle("Gemma 4 12B · L40S · batch size 1 · 16 prompts per benchmark")
+    for axis, dataset in zip(axes, ("gsm8k", "chat")):
+        axis.set_title(BENCHMARKS[dataset])
+        subset = [row for row in rows if row["dataset"] == dataset]
+        for position, row in enumerate(subset):
+            start = 0.0
+            for phase, (label, color) in GEMMA_PHASES.items():
+                width = float(row[phase])
+                axis.barh(position, width, left=start, height=0.55, color=color, label=label if position == 0 else None)
+                start += width
+            axis.text(start + 0.2, position, f"{float(row['decode']):.2f}", va="center")
+        axis.set_yticks(range(len(subset)), [row["method"] for row in subset])
+        axis.invert_yaxis()
+        axis.set_xlim(0, 22)
+        axis.set_xlabel("Decode time (ms per generated token)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", frameon=False, ncol=4)
+    return save(fig, out, "fig_gemma_decode_phases")
+
+
 def draw(data=HERE / "data", out=HERE):
     plt.rcParams.update(STYLE)
     rows = {}
@@ -102,7 +130,9 @@ def draw(data=HERE / "data", out=HERE):
                 raise ValueError(f"Unexpected {policy} baseline: {row['baseline']}")
             rows[row["model"], policy, row["dataset"]] = row
     out.mkdir(parents=True, exist_ok=True)
-    return plot_overall(rows, out) + plot_by_benchmark(rows, out)
+    with (data / "gemma_decode_phases.csv").open(newline="") as file:
+        gemma_rows = list(csv.DictReader(file))
+    return plot_overall(rows, out) + plot_by_benchmark(rows, out) + plot_gemma(gemma_rows, out)
 
 
 def main():

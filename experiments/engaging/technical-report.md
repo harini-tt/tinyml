@@ -85,6 +85,8 @@ We profiled 16 GSM8K and 16 first-turn MT-Bench prompts sampled from the Standar
 | MT-Bench | Stock DFlash | 1.71 | — | 13.04 | 0.51 | 15.25 |
 | MT-Bench | Tuned hierarchy | 1.03 | 12.09 | 3.64 | 1.91 | 18.67 |
 
+![Gemma decode phase timing on GSM8K and MT-Bench](../../poster/exp1_four_models/fig_gemma_decode_phases.png)
+
 *Decode time in milliseconds per generated token from synchronized diagnostic replays. The phases exclude prompt prefill and include synchronization overhead. All phase values are pooled across prompts within each benchmark.*
 
 The hierarchy spent less time per token in final BF16 verification on both tasks. On GSM8K, the 4-bit middle verifier cost 4.01 ms per token, leaving room for a net gain. On MT-Bench, the middle verifier cost 12.09 ms per token, exceeding the 9.40 ms per token saved in final verification. The middle verifier ran about 2.9× as often per generated token on chat as on math, while its time per call was similar (19.4 vs. 18.6 ms). The hierarchy generated 2.1% more tokens on chat, and its token rate was still 0.82× stock DFlash. These measurements describe the sampled exact-verification setup.
