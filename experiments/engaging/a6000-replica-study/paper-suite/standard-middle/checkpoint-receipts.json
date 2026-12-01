@@ -1,0 +1,38 @@
+{
+  "int4": {
+    "precision": "int4",
+    "source_sha256": "33008c1c6e2475caf48f6f3255cf4d0d1fb8f3c42943bf89133b64391b81d85f",
+    "head_tensors": {
+      "lm_head.weight_packed": "1bcb9e2ce550a613edb3eb43b6cfa709304c645f7948c22e6da1be72d58ca0ce",
+      "lm_head.weight_scale": "166fcbac391e64ed47a2040c92f19489c84d8efb11599f3e48ad88da560a491f",
+      "lm_head.weight_shape": "5eb206666c297bfa3fcf14cc10ae009857b337650227049080c8321ab4cfce4a"
+    },
+    "unchanged_decoder_tensors": 902,
+    "sha256": "d662a7b584e5386792f0672e6bedfdc557a789becb94ba43caa71bdd56e2256f",
+    "config_sha256": "a80af6f7cf4149c4024b99b43728e70dc13a2792b43c7b0ac8a9f51338887a24"
+  },
+  "int8": {
+    "precision": "int8",
+    "source_sha256": "00f449753d01573c14809d82f53e2ba5f24cbfac1451c34ba6f001cab95eb475",
+    "head_tensors": {
+      "lm_head.weight_packed": "1bcb9e2ce550a613edb3eb43b6cfa709304c645f7948c22e6da1be72d58ca0ce",
+      "lm_head.weight_scale": "166fcbac391e64ed47a2040c92f19489c84d8efb11599f3e48ad88da560a491f",
+      "lm_head.weight_shape": "5eb206666c297bfa3fcf14cc10ae009857b337650227049080c8321ab4cfce4a"
+    },
+    "unchanged_decoder_tensors": 902,
+    "sha256": "1eb43cf0019fe801a14b56c3d604c25042d37078aceaf6119ae6ccc1d2b9f1ec",
+    "config_sha256": "7ef324e990997a04ab8b7cbbf6d26df7480b180e63eec65a92d743c8dc82d9a9"
+  },
+  "fp8": {
+    "precision": "fp8",
+    "source_sha256": "55ef693461e79a51eb2e16920da99c125d41cceec8d664dda796174c781db788",
+    "head_tensors": {
+      "lm_head.weight_packed": "1bcb9e2ce550a613edb3eb43b6cfa709304c645f7948c22e6da1be72d58ca0ce",
+      "lm_head.weight_scale": "166fcbac391e64ed47a2040c92f19489c84d8efb11599f3e48ad88da560a491f",
+      "lm_head.weight_shape": "5eb206666c297bfa3fcf14cc10ae009857b337650227049080c8321ab4cfce4a"
+    },
+    "unchanged_decoder_tensors": 650,
+    "sha256": "2ab71a64ebdef4deffbc6fb3f26bb15c6c8942e8ed55f013b8eb86447505d4f1",
+    "config_sha256": "f14083098b79985c35264c8531d0893b7cb347a9f144c6191103d58e4c222d23"
+  }
+}

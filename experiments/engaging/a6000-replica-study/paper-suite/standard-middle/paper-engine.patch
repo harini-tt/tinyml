@@ -1,0 +1,48 @@
+diff --git a/config.py b/config.py
+index 94d03037e968f5f07076674c29162af98f498353..fa420b83185c400250c78c52a173b1603dff800b 100644
+--- a/config.py
++++ b/config.py
+@@ -13 +13 @@ HEAD_PRECISIONS = {"bf16", "nvfp4", "int8", "int4", "int2", "int1"}
+-REPLICA_PRECISIONS = HEAD_PRECISIONS - {"bf16"}
++REPLICA_PRECISIONS = (HEAD_PRECISIONS - {"bf16"}) | {"fp8"}
+diff --git a/sglang_engine/exp2_runner.py b/sglang_engine/exp2_runner.py
+index 9f519919c3fc9abebd21dbc431b79be8a5f478c0..7337a32266f97a8bc909b8d99bfbca48195bd653 100644
+--- a/sglang_engine/exp2_runner.py
++++ b/sglang_engine/exp2_runner.py
+@@ -111,0 +112 @@ class ArmConfig:
++    time_traced_rounds: bool = False
+@@ -457,0 +459,2 @@ def build_arm_study(
++            if arm.time_traced_rounds:
++                extra_env["TINYML_HIER_TIMING"] = "1"
+diff --git a/sglang_engine/support.py b/sglang_engine/support.py
+index a038f2652a00dfff734cea4019cabc0a16a2ae74..60c368c9ab3bb28d29758abf594856d5728643cb 100644
+--- a/sglang_engine/support.py
++++ b/sglang_engine/support.py
+@@ -101,0 +102,10 @@ def kernel(precision: str, nvfp4_activations: str = "fp4") -> Kernel:
++    if precision == "fp8":
++        return Kernel(
++            "fp8",
++            "compressed-tensors, per-channel E4M3 weight-only",
++            "compressed-tensors",
++            "FP8 E4M3FN, one scale per output channel",
++            "BF16 (weight-only quantization)",
++            "FP8 Marlin W8A16 GEMM on CUDA SM80+",
++            "CompressedTensorsW8A16Fp8.process_weights_after_loading and apply_weights",
++        )
+@@ -120,0 +131,2 @@ def head_kernel(precision: str) -> Kernel:
++    if precision == "fp8":
++        raise NotImplementedError("The FP8 study export covers the middle replica only")
+diff --git a/sglang_plugin/tinyml_sglang/worker.py b/sglang_plugin/tinyml_sglang/worker.py
+index 845ce73ddac25b50c1b4faa83571248eeb2e62b0..542f7880879acc16555213bd6dedb3428add02b9 100644
+--- a/sglang_plugin/tinyml_sglang/worker.py
++++ b/sglang_plugin/tinyml_sglang/worker.py
+@@ -1194 +1194 @@ def build_worker_class(base: type, mode: str) -> type:
+-                verifier.trace(trace_row(
++                row = trace_row(
+@@ -1203 +1203,5 @@ def build_worker_class(base: type, mode: str) -> type:
+-                ))
++                )
++                if verifier.watch.enabled:
++                    row["replica_round_ms"] = [1000 * t for t in verifier.watch.samples["replica round"][-rounds:]]
++                    row["bf16_verify_ms"] = 1000 * verifier.watch.samples["BF16 verify"][-1]
++                verifier.trace(row)
