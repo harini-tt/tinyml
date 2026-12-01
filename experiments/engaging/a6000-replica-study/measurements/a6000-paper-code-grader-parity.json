@@ -1,0 +1,309 @@
+{
+  "paper_revision": "33f1b5582c176e47d38a50320111cd06d63aa4b5",
+  "grader": "modal_b200.py::grade_humaneval",
+  "grade_driver": "tools.plot_exp2_mlsys.grade_run_code_tasks",
+  "grader_sha256": "32037366c4bcb70c4a4899cbf8283d1ca4db5cdb44c580c3d99ef5d076a6cf2c",
+  "comparison": "Compare the correctness flag on each original timed code completion between the local Python 3.12 execution grade and the paper Modal CPU grade.",
+  "panels": {
+    "calibration": {
+      "job": "31009186",
+      "manifest_sha256": "62e926ac7bdda8d4989533578802dfc8b19d6e99b8fcf8e760c693a478703a28",
+      "arms": {
+        "bf16": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 17,
+              "accuracy": 0.85
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "9812a1975dcaf4f5cc0bfeb394ec59e770cfbb41ae28a35ab9fddc88eafae001",
+          "timed_records_sha256": "f757e8ee9a4ef9279982aba168876b597374cd2e514f86935e04bbcbf6050896"
+        },
+        "direct_stock_d0": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 17,
+              "accuracy": 0.85
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "876e5107d1c9065e14f01df4188fa6f25403fcb46d79101b07760f1572b4b68e",
+          "timed_records_sha256": "343e1dea40abd5f0241d5b8c40554980d73b7e22daf87966fa15734d77bceabb"
+        },
+        "direct_d0": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 17,
+              "accuracy": 0.85
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "a3c53e880b9c5f7443efe1b46922716cfce129b0f01ee1de16cc7adf59452054",
+          "timed_records_sha256": "d31c57da0b33fae48a26c8a083f51275155ab0b5a8058d41b20686dc30abb661"
+        },
+        "direct_d05": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 17,
+              "accuracy": 0.85
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "39923de81b9fdb03c52773306cd5d9c42f3a588129ea7435b70392c1d18b072c",
+          "timed_records_sha256": "fb033748744eb84465a321fa718e47872a7ce81cd684b27a626262f11b294323"
+        },
+        "hier_d0": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 16,
+              "accuracy": 0.8
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "95759b059daa8ce8a23efa989a784f8f301cdbdcd0770365924a0249b7f54a96",
+          "timed_records_sha256": "521d09368643ca1ad0655a9901361786258551477e3fa1e79c53f01fb9ed6d49"
+        },
+        "hier_ties": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 16,
+              "accuracy": 0.8
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "8eb4d0ffa4eb6a7e897542730c89d154dd195f5074b6a9a9375012f0da402682",
+          "timed_records_sha256": "5702099df9f22be41d0869f29cfa5c5ca2f52b6634a3c846ef2b008567066690"
+        },
+        "hier_d05": {
+          "grades": {
+            "humaneval": {
+              "n": 20,
+              "passed": 17,
+              "accuracy": 0.85
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "9137e296d76d853d7b8e6def287f284b7f42f3fc9c16c0426c987a484776fb5f",
+          "timed_records_sha256": "5b91c5bdd59e74c9a4546c650c4b7d4f9a06e578271cccedf870b006c5c04457"
+        }
+      }
+    },
+    "standard": {
+      "job": "31009181",
+      "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+      "arms": {
+        "bf16": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 97,
+              "accuracy": 0.7578125
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 89,
+              "accuracy": 0.6953125
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "cae8a711c4ed42e5cf1601854012130ef624a8070d761e36893165ea49defcbc",
+          "timed_records_sha256": "cc6357ccd5120358eeeb9917643ba92c7c04f992d92eeab2c6f6f4b6fca44361"
+        },
+        "direct_stock_d0": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 97,
+              "accuracy": 0.7578125
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 91,
+              "accuracy": 0.7109375
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "4ed02547a7cc8e107946c324bc328bb993162f2bab162a2f98810dbf31f36407",
+          "timed_records_sha256": "701590ba5bcb64065a89c7f2accaf2287630649a43854d955560dc68eb2c73db"
+        },
+        "direct_d0": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 97,
+              "accuracy": 0.7578125
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 91,
+              "accuracy": 0.7109375
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "5d7050b0046ebf88c4c129ec6c771eb3cc8a97f9d77e363a111734a6e89f56ea",
+          "timed_records_sha256": "25598a2ecf24c031dc9dd7c5df90285ab9319bed43c1f8f049e1294df5a9ced7"
+        },
+        "direct_ties": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 96,
+              "accuracy": 0.75
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 92,
+              "accuracy": 0.71875
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "b3cc19d91ad5b415488bf7feb9ff18b77315e877957ba1085feb0fb3a21db22b",
+          "timed_records_sha256": "240519ef7093f9ccdd89cbc722dbbdf4cb71b59e5f90e5d1dc69be02129aa332"
+        },
+        "direct_d05": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 97,
+              "accuracy": 0.7578125
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 94,
+              "accuracy": 0.734375
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "5d7248477dbaec7b63f317e36d27fe417baef7c7f17ef086d73bc4cbf47c7290",
+          "timed_records_sha256": "bf9be1ac82b3e278fb9128ea6a9d0d7338cb86a8310472105aeb9992408bfc51"
+        },
+        "direct_d1": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 94,
+              "accuracy": 0.734375
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 94,
+              "accuracy": 0.734375
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "a380fd9a070ad5e7a7df61fc11b0a03026ccefa360aefe1975a630cfb866f5e7",
+          "timed_records_sha256": "863e76db552e90e2470b1e2b315ae8371c631226f1604e0c8db57cbe446bd86e"
+        },
+        "quantspec_g8": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 97,
+              "accuracy": 0.7578125
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 91,
+              "accuracy": 0.7109375
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "553a26d903312a0e04236ae82a97887c1256bf95ca3d514041456b9ec5d50872",
+          "timed_records_sha256": "022583690ad1d88e8981b00d95bbbceb318a6ffac38fbca51fa43ab4c81223e8"
+        },
+        "replica_dflash": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 95,
+              "accuracy": 0.7421875
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 92,
+              "accuracy": 0.71875
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "05b4448c7b3650cd2b4793c967ee5c5fe7248c4dbb6193b5014d8331160a414d",
+          "timed_records_sha256": "6e15316594ed727fb56c2d7187720555c1776f370fd77c86902a193d098131d0"
+        },
+        "hier_d0": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 96,
+              "accuracy": 0.75
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 92,
+              "accuracy": 0.71875
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "eede1aa6c1197a7610d2765e361ae1ab39be0f43a52161cb8ff8f6ef2fa1ff5a",
+          "timed_records_sha256": "da5e78fcb593235becad8920e582636b03671cf4c65c23671eea25f189c79ae8"
+        },
+        "hier_ties": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 96,
+              "accuracy": 0.75
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 94,
+              "accuracy": 0.734375
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "2bc1736386e47a9387c2616469117af35766bbb398bbd4e8c48b365dc6305f13",
+          "timed_records_sha256": "ac8391bb175bd7bd8c805033b320754ead30a810b0d952507a8ba245b86c8315"
+        },
+        "hier_d05": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 93,
+              "accuracy": 0.7265625
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 95,
+              "accuracy": 0.7421875
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "7d8d145c3562cca49d2508ed7174e756aa3c2416bb97b55b24beaabf50190522",
+          "timed_records_sha256": "6fdbb0e7a171bc74b1984b3910cc12f4f68f00b7558581c7547a1204977ced7d"
+        },
+        "hier_d1": {
+          "grades": {
+            "humaneval": {
+              "n": 128,
+              "passed": 93,
+              "accuracy": 0.7265625
+            },
+            "mbpp": {
+              "n": 128,
+              "passed": 97,
+              "accuracy": 0.7578125
+            }
+          },
+          "changed": [],
+          "modal_grades_sha256": "df69f6b33422e229df286dcf8af1bb5463b2baf99abddc1b582d97d32bc34cfa",
+          "timed_records_sha256": "38df3a277471b4ca050fa0be07fd50b9d9525a46d2e2d1d240bc4f0859f2ff6d"
+        }
+      }
+    }
+  }
+}
