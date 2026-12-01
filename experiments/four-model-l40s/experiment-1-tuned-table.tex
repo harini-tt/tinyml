@@ -4,7 +4,7 @@
 \expandafter\ifx\csname @classoptionslist\endcsname\relax
   \TinyMLTunedTableStandalonetrue
   \documentclass[twocolumn]{article}
-  \usepackage[letterpaper,textwidth=6.75in]{geometry}
+  \usepackage[letterpaper,textwidth=5.5in]{geometry}
   \usepackage{booktabs}
   \begin{document}
 \fi
@@ -12,8 +12,8 @@
 \begin{table*}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.4pt}
-\caption{Completion-time speedup and accepted draft tokens per BF16 check
+\setlength{\tabcolsep}{2.3pt}
+\caption{Completion-time speedup ($\times$) and accepted draft tokens per BF16 check
 ($\tau$) on the 464-prompt Standard panel (L40S, batch size 1).
 The exact baseline is stock DFlash. The relaxed baseline is tuned DFlash at
 the same threshold ($\delta=1$ nat). Overall pools times and counts across prompts.}
@@ -26,8 +26,8 @@ the same threshold ($\delta=1$ nat). Overall pools times and counts across promp
 \cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(lr){9-10}\cmidrule(l){11-12}
 & & \multicolumn{2}{c}{GSM8K} & \multicolumn{2}{c}{HumanEval} &
 \multicolumn{2}{c}{MBPP} & \multicolumn{2}{c}{MT-Bench} & & \\
-Model & Method & Speedup & $\tau$ & Speedup & $\tau$ & Speedup & $\tau$ &
-Speedup & $\tau$ & Speedup & $\tau$ \\
+Model & Method & $\times$ & $\tau$ & $\times$ & $\tau$ & $\times$ & $\tau$ &
+$\times$ & $\tau$ & $\times$ & $\tau$ \\
 \midrule
 \multicolumn{12}{l}{\textit{Exact verification}} \\
 \addlinespace[1pt]
@@ -45,16 +45,16 @@ Gemma 4 12B & Stock DFlash & \(1.00\times\) & 4.99 & \(1.00\times\) & 5.54 & \(1
 \midrule
 \multicolumn{12}{l}{\textit{Relaxed verification ($\delta=1$)}} \\
 \addlinespace[1pt]
-Qwen3-4B & Relaxed DFlash & \(1.00\times\) & 4.91 & \(1.00\times\) & 5.34 & \(1.00\times\) & 4.60 & \(1.00\times\) & 2.54 & \(1.00\times\) & 3.46 \\
+Qwen3-4B & Tuned DFlash & \(1.00\times\) & 4.91 & \(1.00\times\) & 5.34 & \(1.00\times\) & 4.60 & \(1.00\times\) & 2.54 & \(1.00\times\) & 3.46 \\
  & Hierarchy & \(1.38\times\) & 48.56 & \(1.16\times\) & 33.34 & \(1.08\times\) & 26.71 & \(0.90\times\) & 29.66 & \(1.03\times\) & 34.46 \\
 \addlinespace[2pt]
-Qwen3-8B & Relaxed DFlash & \(1.00\times\) & 5.48 & \(1.00\times\) & 6.08 & \(1.00\times\) & 5.26 & \(1.00\times\) & 2.58 & \(1.00\times\) & 3.80 \\
+Qwen3-8B & Tuned DFlash & \(1.00\times\) & 5.48 & \(1.00\times\) & 6.08 & \(1.00\times\) & 5.26 & \(1.00\times\) & 2.58 & \(1.00\times\) & 3.80 \\
  & Hierarchy & \(1.74\times\) & 52.43 & \(1.54\times\) & 37.22 & \(1.59\times\) & 31.39 & \(1.68\times\) & 46.64 & \(\mathbf{1.68\times}\) & 45.74 \\
 \addlinespace[2pt]
-Llama 3.1 8B & Relaxed DFlash & \(1.00\times\) & 3.80 & \(1.00\times\) & 3.23 & \(1.00\times\) & 3.01 & \(1.00\times\) & 3.33 & \(1.00\times\) & 3.45 \\
+Llama 3.1 8B & Tuned DFlash & \(1.00\times\) & 3.80 & \(1.00\times\) & 3.23 & \(1.00\times\) & 3.01 & \(1.00\times\) & 3.33 & \(1.00\times\) & 3.45 \\
  & Hierarchy & \(1.96\times\) & 49.53 & \(1.85\times\) & 35.53 & \(1.87\times\) & 28.70 & \(1.66\times\) & 47.44 & \(\mathbf{1.80\times}\) & 44.33 \\
 \addlinespace[2pt]
-Gemma 4 12B & Relaxed DFlash & \(1.00\times\) & 5.41 & \(1.00\times\) & 5.80 & \(1.00\times\) & 5.20 & \(1.00\times\) & 2.30 & \(1.00\times\) & 3.55 \\
+Gemma 4 12B & Tuned DFlash & \(1.00\times\) & 5.41 & \(1.00\times\) & 5.80 & \(1.00\times\) & 5.20 & \(1.00\times\) & 2.30 & \(1.00\times\) & 3.55 \\
  & Hierarchy & \(1.47\times\) & 52.85 & \(1.27\times\) & 37.82 & \(1.41\times\) & 33.71 & \(0.76\times\) & 25.95 & \(0.94\times\) & 34.91 \\
 \bottomrule
 \end{tabular}

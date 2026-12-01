@@ -55,13 +55,13 @@ Each table cell gives **completion-time speedup / acceptance length**. Speedup d
 
 | Model | Method | GSM8K | HumanEval | MBPP | MT-Bench | Overall |
 |---|---|---:|---:|---:|---:|---:|
-| Qwen3-4B | Relaxed DFlash | 1.00× / 4.91 | 1.00× / 5.34 | 1.00× / 4.60 | 1.00× / 2.54 | 1.00× / 3.46 |
+| Qwen3-4B | Tuned DFlash | 1.00× / 4.91 | 1.00× / 5.34 | 1.00× / 4.60 | 1.00× / 2.54 | 1.00× / 3.46 |
 |  | Hierarchy | 1.38× / 48.56 | 1.16× / 33.34 | 1.08× / 26.71 | 0.90× / 29.66 | 1.03× / 34.46 |
-| Qwen3-8B | Relaxed DFlash | 1.00× / 5.48 | 1.00× / 6.08 | 1.00× / 5.26 | 1.00× / 2.58 | 1.00× / 3.80 |
+| Qwen3-8B | Tuned DFlash | 1.00× / 5.48 | 1.00× / 6.08 | 1.00× / 5.26 | 1.00× / 2.58 | 1.00× / 3.80 |
 |  | Hierarchy | 1.74× / 52.43 | 1.54× / 37.22 | 1.59× / 31.39 | 1.68× / 46.64 | **1.68×** / 45.74 |
-| Llama 3.1 8B | Relaxed DFlash | 1.00× / 3.80 | 1.00× / 3.23 | 1.00× / 3.01 | 1.00× / 3.33 | 1.00× / 3.45 |
+| Llama 3.1 8B | Tuned DFlash | 1.00× / 3.80 | 1.00× / 3.23 | 1.00× / 3.01 | 1.00× / 3.33 | 1.00× / 3.45 |
 |  | Hierarchy | 1.96× / 49.53 | 1.85× / 35.53 | 1.87× / 28.70 | 1.66× / 47.44 | **1.80×** / 44.33 |
-| Gemma 4 12B | Relaxed DFlash | 1.00× / 5.41 | 1.00× / 5.80 | 1.00× / 5.20 | 1.00× / 2.30 | 1.00× / 3.55 |
+| Gemma 4 12B | Tuned DFlash | 1.00× / 5.41 | 1.00× / 5.80 | 1.00× / 5.20 | 1.00× / 2.30 | 1.00× / 3.55 |
 |  | Hierarchy | 1.47× / 52.85 | 1.27× / 37.82 | 1.41× / 33.71 | 0.76× / 25.95 | 0.94× / 34.91 |
 
 The clearest overall gains were on Qwen3-8B and Llama. Exact hierarchy reached 1.42× (paired 95% CI 1.38–1.46) and 1.34× (1.29–1.39) versus stock DFlash, respectively. Against tuned exact DFlash those ratios were 1.32× and 1.24×. Relaxed hierarchy reached 1.68× (1.62–1.73) and 1.80× (1.71–1.89) versus tuned relaxed DFlash. Llama improved exact chat to 1.19× stock DFlash. Qwen3-4B and Gemma improved exact GSM8K to 1.24× and 1.38× respectively, while both remained near or below parity overall. Every timed hierarchy output was reproduced by its corresponding trace pass on all 464 prompts for all four models and both policies.
