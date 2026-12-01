@@ -82,8 +82,9 @@ We measured the original 32-sequence GPTQ middle replica and an NVFP4A16 GPTQ re
 |---|---:|---:|---:|
 | Qwen3-4B | 0.99× → 1.07× | 0.92× → 1.00× | 1.02× → 1.15× |
 | Llama 3.1 8B | 1.33× → 1.40× | 1.24× → 1.30× | 1.79× → 1.85× |
+| Gemma 4 12B | 0.97× → 1.03× | 0.93× → 0.98× | 0.95× → 1.02× |
 
-Each cell shows the 32-sequence result followed by the 276-sequence result. All four trace passes per model reproduced the corresponding timed outputs on 464 of 464 requests. The team’s original Qwen3-8B reference already used q276. The Gemma comparison is in progress. [Qwen3-4B](../four-model-l40s/matched-calibration-qwen3-4b-summary.json) · [Llama](../four-model-l40s/matched-calibration-llama31-8b-summary.json)
+Each cell shows the 32-sequence result followed by the 276-sequence result. All four trace passes per model reproduced the corresponding timed outputs on 464 of 464 requests. The team’s original Qwen3-8B reference already used q276. All three models finished faster with q276 under both policies in the point estimates. Gemma improved by 5.8% in exact completion-time speed and 7.0% under relaxed verification versus its 32-sequence replica. Against DFlash its overall intervals still included parity, and chat remained slower at 0.87× exact and 0.84× relaxed. [Qwen3-4B](../four-model-l40s/matched-calibration-qwen3-4b-summary.json) · [Llama](../four-model-l40s/matched-calibration-llama31-8b-summary.json) · [Gemma](../four-model-l40s/matched-calibration-gemma4-12b-summary.json)
 
 ### Why Gemma speeds up math and slows down chat
 
