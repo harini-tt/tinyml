@@ -71,3 +71,28 @@ TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_gemma_profi
 The workflow saves `profile-summary.json` under its attempt directory in `runs/gemma-l40s-phase-profile-v1/` on the team volume. [Gemma profile run on Modal](https://modal.com/apps/amogus/main/ap-vjENCKv2Y3LemnBqOv2Wpg)
 
 The [verified summary](gemma-l40s-phase-profile-v1-summary.json) and [report table](../engaging/technical-report.md#why-gemma-speeds-up-math-and-slows-down-chat) use the four passes saved in `attempt-f89104fcecab`. The original post-run checker rejected the instrumented worker's log label. The summary was rebuilt from the saved logs, records and phase traces after verifying the hierarchy settings and all timed-to-profile token matches. The worker now preserves the activation log label expected by the checker.
+
+## Matched-calibration rerun
+
+This follow-up compares the original 32-sequence middle replicas with new 276-sequence replicas for Qwen3-4B, Llama 3.1 8B and Gemma 4 12B. Each new replica uses the team's q276 prompt file, independently generated BF16 rollouts from its own target, NVFP4A16 GPTQ and the same W8 output-projection conversion as the original stack. The launcher verifies prompt IDs and file hashes, and checks that none of the q276 prompts appear in the Standard evaluation panel. The team's original Qwen3-8B q276 result remains the reference.
+
+For each model, one L40S times both replicas and all three DFlash controls on the 464-prompt Standard panel at batch size 1. Exact keeps the original 48-token buffer and early verification. Relaxed keeps the 64-token buffer and one-nat threshold. The summary includes direct q276-versus-q32 comparisons, speedups and output lengths against DFlash, and acceptance from verified trace replays. The original 32-sequence calibration differs in both size and prompt mix from q276. This comparison tests their combined effect.
+
+From the repository root, prepare the pinned serving source and apply the transfer changes.
+
+```sh
+assets="$PWD/experiments/four-model-l40s"
+stage=$(mktemp -d)
+git archive 2c6db57 | tar -xf - -C "$stage"
+git -C "$stage" apply \
+  --include=sglang_engine/gemma_replica.py \
+  --include=sglang_engine/runtime.py \
+  --include=sglang_plugin/tinyml_sglang/worker.py \
+  --include=sglang_plugin/tinyml_sglang/kv_diagnostics.py "$assets/retest.patch"
+git -C "$stage" apply "$assets/tuned-transfer.patch"
+cp "$assets/modal_matched_calibration.py" "$assets/study.matched-calibration-l40s.toml" "$stage/"
+cd "$stage"
+TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_matched_calibration.py::run_suite
+```
+
+The controller prints the attempt directory under `runs/matched-calibration-l40s-v1/`. Each model's `timing-*/summary.json` is written after the matched comparisons and trace checks finish. To retry a failed model, pass `--model` with its key (`qwen3_4b`, `llama31_8b` or `gemma4_12b`) and the original `--attempt` ID. Verified sequences and checkpoints are reused. The timed comparisons start together on a fresh allocation. [First run on Modal](https://modal.com/apps/amogus/main/ap-MwlMwrpBeRhJOcHtDV5jWB)
