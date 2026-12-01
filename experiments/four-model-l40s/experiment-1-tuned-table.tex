@@ -13,14 +13,10 @@
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.4pt}
-\caption{Completion-time speedup and acceptance length ($\tau$) for four models
-on L40S at batch size 1. The shared 464-prompt Standard panel includes 128 prompts
-each from GSM8K, HumanEval, and MBPP, and 80 first-turn MT-Bench prompts.
-Exact hierarchy is compared with stock exact DFlash. Relaxed hierarchy is compared
-with tuned relaxed DFlash at the same threshold of one nat ($\delta=1$).
-Overall speedup divides total baseline time by total method time.
-Overall $\tau$ divides total accepted draft tokens by total BF16 verifier calls
-and excludes correction and bonus tokens.}
+\caption{Completion-time speedup and accepted draft tokens per BF16 check
+($\tau$) on the 464-prompt Standard panel (L40S, batch size 1).
+The exact baseline is stock DFlash. The relaxed baseline is tuned DFlash at
+the same threshold ($\delta=1$ nat). Overall pools times and counts across prompts.}
 \label{tab:l40s-four-model-tuned}
 \vspace{0.4em}
 \begin{tabular}{@{}ll*{10}{r}@{}}
