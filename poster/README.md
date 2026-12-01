@@ -104,3 +104,4 @@ Then check:
 |---|---|---|---|
 | [exp34_sweeps](exp34_sweeps/) | Videet | δ sweep, output length, buffer K sweep (Qwen3-8B, L40S) | draft |
 | [a6000_replica](a6000_replica/) | Ani | A6000 speedup by benchmark, hardware transfer and batch scaling (Qwen3-8B) | draft |
+| [middle_precision](middle_precision/) | Ani | Four middle formats on GSM8K, throughput, speedup, round latency and BF16 agreement (Qwen3-8B, L40S) | final for GSM8K ablation |
