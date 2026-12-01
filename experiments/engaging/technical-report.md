@@ -134,6 +134,21 @@ We scored the saved outputs from the five original batch-size-1 configurations. 
 
 Relative to tuned relaxed DFlash, relaxed hierarchy solved two fewer GSM8K problems and passed four more HumanEval and three more MBPP tasks. All three paired 95% intervals included zero. These grades describe the serial Standard run. The batched sweep above measures timing and acceptance on its 256-prompt subset.
 
+### Answer quality with matched q276 calibration
+
+We graded 128 prompts each from GSM8K, HumanEval and MBPP for Qwen3-4B, Llama 3.1 8B and Gemma 4 12B. Each q276 hierarchy and its tuned DFlash control use the same verification threshold and the saved batch-size-1 outputs from the Standard timing runs. The table shows the paired accuracy difference in percentage points (hierarchy minus tuned DFlash). [Qwen3-4B](../four-model-l40s/q276-standard-quality-qwen3-4b.json) · [Llama](../four-model-l40s/q276-standard-quality-llama31-8b.json) · [Gemma](../four-model-l40s/q276-standard-quality-gemma4-12b.json)
+
+| Model | Verification | GSM8K | HumanEval | MBPP |
+|---|---|---:|---:|---:|
+| Qwen3-4B | Exact | 0.0 | 0.0 | 0.0 |
+| Qwen3-4B | Relaxed | −1.6 | +0.8 | −0.8 |
+| Llama 3.1 8B | Exact | +0.8 | −2.3 | −0.8 |
+| Llama 3.1 8B | Relaxed | −2.3 | +0.8 | −1.6 |
+| Gemma 4 12B | Exact | 0.0 | 0.0 | 0.0 |
+| Gemma 4 12B | Relaxed | 0.0 | −0.8 | 0.0 |
+
+The largest observed drops were three answers out of 128, on Llama HumanEval in exact mode and Llama GSM8K in relaxed mode. The paired 95% bootstrap intervals include zero in all 18 comparisons. The sample leaves room for losses greater than one percentage point.
+
 ## Implementation and experimental status · November 28
 
 The L40S SGLang BF16 server, an independent L40S Transformers run, and a real RTX A6000 Transformers run produced identical token IDs on all six smoke prompts (266 tokens). Each L40S SGLang token also matched the independent BF16 scorer at its own history. Slurm jobs `30778371`, `30778052` and `30779322` identify those runs. The rebuilt q276 checkpoint passed the six-method L40S gate in job `30784929`. All 266 exact-hierarchy tokens, including those after two rejections, had zero measured BF16 gap. One prompt chose a different tied token. The largest relaxed-hierarchy gap across 268 tokens was 0.25 nats. The traced and uninstrumented paths passed separately. The sections below audit upstream `767ec70`; the decoder and replay corrections are integrated directly in this repository (the standalone patch file was excluded from git). [Machine-readable validation](validation.json)

@@ -1,0 +1,146 @@
+{
+  "run": "timing-da7c038b8e60",
+  "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+  "record_sha256": {
+    "direct_d0": "c6827f6382d1b62b28a05c5f97478949335ff3f9ffab85f4afc86e676923f311",
+    "hier_d0_q276": "c2223cd6c0c656ac9217483977d2e1df5c8397fe0cb2f068cb98e4878db2bf92",
+    "direct_d1": "56f1214e6d3ab98425bf132dab750890ad496ff78f92932dd2b88fc3c235ddc0",
+    "hier_d1_q276": "c05dc9b3c9d733832a83546cf967a49a807593c08145287fe45e9c614e6b64e3"
+  },
+  "graders": {
+    "gsm8k": "repository numeric exact match",
+    "code": "isolated manifest tests"
+  },
+  "scores": {
+    "direct_d0": {
+      "gsm8k": {
+        "passed": 121,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 117,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 107,
+        "total": 128
+      }
+    },
+    "hier_d0_q276": {
+      "gsm8k": {
+        "passed": 121,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 117,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 107,
+        "total": 128
+      }
+    },
+    "direct_d1": {
+      "gsm8k": {
+        "passed": 122,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 118,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 108,
+        "total": 128
+      }
+    },
+    "hier_d1_q276": {
+      "gsm8k": {
+        "passed": 122,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 117,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 108,
+        "total": 128
+      }
+    }
+  },
+  "paired": {
+    "hier_d0_q276_vs_direct_d0": {
+      "gsm8k": {
+        "accuracy_difference": {
+          "estimate": 0.0,
+          "paired_95pct": [
+            0.0,
+            0.0
+          ]
+        },
+        "wins": 0,
+        "losses": 0
+      },
+      "humaneval": {
+        "accuracy_difference": {
+          "estimate": 0.0,
+          "paired_95pct": [
+            0.0,
+            0.0
+          ]
+        },
+        "wins": 0,
+        "losses": 0
+      },
+      "mbpp": {
+        "accuracy_difference": {
+          "estimate": 0.0,
+          "paired_95pct": [
+            0.0,
+            0.0
+          ]
+        },
+        "wins": 0,
+        "losses": 0
+      }
+    },
+    "hier_d1_q276_vs_direct_d1": {
+      "gsm8k": {
+        "accuracy_difference": {
+          "estimate": 0.0,
+          "paired_95pct": [
+            -0.0234375,
+            0.0234375
+          ]
+        },
+        "wins": 1,
+        "losses": 1
+      },
+      "humaneval": {
+        "accuracy_difference": {
+          "estimate": -0.0078125,
+          "paired_95pct": [
+            -0.03144531249999999,
+            0.015625
+          ]
+        },
+        "wins": 1,
+        "losses": 2
+      },
+      "mbpp": {
+        "accuracy_difference": {
+          "estimate": 0.0,
+          "paired_95pct": [
+            0.0,
+            0.0
+          ]
+        },
+        "wins": 0,
+        "losses": 0
+      }
+    }
+  },
+  "model": "gemma4_12b",
+  "source_run": "runs/matched-calibration-l40s-v1/attempt-nov30q276v1/gemma4_12b/timing-da7c038b8e60"
+}

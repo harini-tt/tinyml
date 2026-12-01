@@ -96,3 +96,18 @@ TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_matched_cal
 ```
 
 The controller prints the attempt directory under `runs/matched-calibration-l40s-v1/`. Each model's `timing-*/summary.json` is written after the matched comparisons and trace checks finish. To retry a failed model, pass `--model` with its key (`qwen3_4b`, `llama31_8b` or `gemma4_12b`) and the original `--attempt` ID. Verified sequences and checkpoints are reused. The timed comparisons start together on a fresh allocation. [First run on Modal](https://modal.com/apps/amogus/main/ap-MwlMwrpBeRhJOcHtDV5jWB)
+
+## Matched-calibration quality and Llama transfer
+
+The CPU grader scores the saved batch-size-1 q276 and tuned DFlash outputs from the matched-calibration runs on GSM8K, HumanEval and MBPP. It reports exact and relaxed quality differences separately, using matched prompts and the same grading tests. It commits one result per model under `results/q276-standard-quality-v1/` on the team volume. [Modal run](https://modal.com/apps/amogus/main/ap-unbmAduO0iCYnsc0TmbA13)
+
+The Llama benchmark reuses the matched-calibration q276 checkpoint on one L40S. It times stock DFlash, tuned DFlash and the hierarchy across exact and relaxed settings. The team’s Untouched panel contains 320 prompts, with zero overlap with q276 calibration. Its 32 chat prompts also appear in Standard. The summary reports the full panel and pairs timings again on the 288 prompts absent from Standard. Results are saved under `runs/llama-l40s-q276-ood-v1/` on the team volume. [Modal run](https://modal.com/apps/amogus/main/ap-OGzlIFkuArvSK9BivQKd6C)
+
+To reproduce, prepare the pinned serving source as above through the `cd "$stage"` step. Then run:
+
+```sh
+cp "$assets"/modal_llama_quality.py "$assets"/modal_q276_quality.py \
+  "$assets"/modal_llama_q276_ood.py .
+TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_q276_quality.py::grade
+TINYML_GPU=L40S modal run --detach --profile amogus --env main modal_llama_q276_ood.py::benchmark
+```

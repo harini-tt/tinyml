@@ -54,7 +54,7 @@ def wait_for_batch(attempt: str) -> None:
     raise TimeoutError(f"Batch report did not appear at {receipt}")
 
 
-def grade_serial(manifest: Path) -> dict:
+def grade_serial(manifest: Path, run=SERIAL_RUN, arms=ARMS, pairs=PAIRS) -> dict:
     from data import export_humaneval, grade, import_humaneval, read_jsonl, write_jsonl
     from tools.engaging_stats import comparison
 
@@ -67,8 +67,8 @@ def grade_serial(manifest: Path) -> dict:
     rows_by_arm = {}
     hashes = {}
     with TemporaryDirectory() as tmp:
-        for arm in ARMS:
-            path = SERIAL_RUN / arm / "records.jsonl"
+        for arm in arms:
+            path = run / arm / "records.jsonl"
             records = read_jsonl(path)
             if (
                 len(records) != 464
@@ -114,14 +114,14 @@ def grade_serial(manifest: Path) -> dict:
             scores[arm][ds] = {"passed": sum(row["correct"] for row in subset), "total": len(subset)}
 
     paired = {}
-    for reference, candidate in PAIRS:
+    for reference, candidate in pairs:
         result = comparison(rows_by_arm[reference], rows_by_arm[candidate])
         paired[f"{candidate}_vs_{reference}"] = {
             dataset: {key: result[dataset][key] for key in ("accuracy_difference", "wins", "losses")}
             for dataset in GRADED_DATASETS
         }
     return {
-        "run": SERIAL_RUN.name,
+        "run": run.name,
         "manifest_sha256": MANIFEST_SHA,
         "record_sha256": hashes,
         "graders": {"gsm8k": "repository numeric exact match", "code": "isolated manifest tests"},
