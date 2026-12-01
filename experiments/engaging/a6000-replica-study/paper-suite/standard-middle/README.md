@@ -23,3 +23,5 @@ git write-tree
 The tree hash for this run is `cabc040a06d7d1acfd418f15967132599f27a321`. The patch registers FP8 for the middle model and records synchronized round timings during instrumented runs. The remainder of the native paper engine is unchanged. The submitted archive includes the launcher, preparation code and offline model revision resolver.
 
 On Engaging, preparation job `31198977` created the verified W8 combinations. L40S job `31199498` uses the locked Standard manifest (`e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed`). Each Slurm allocation attempt writes to its own directory so a restart cannot mix different physical cards.
+
+The full Standard sweep transferred to a single L40S in the team Modal workspace after its checkpoint and pilot checks passed. [Modal run, reproducibility and preserved Engaging results](modal/README.md)

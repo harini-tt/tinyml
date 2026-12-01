@@ -1,0 +1,20 @@
+{
+  "versions": {
+    "torch": "2.14.1",
+    "sglang": "0.5.6.post3.dev15580+ga3f0bff5b",
+    "compressed-tensors": "0.18.0",
+    "huggingface-hub": "1.33.0",
+    "transformers": "5.19.0",
+    "sglang_source": "a3f0bff5babfe18d3862e134449cd8fd11fcb84a"
+  },
+  "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+  "revision": "1980ac68f81aa1dfd4c6e16ea3f02e5b2fb9184e",
+  "weights": {
+    "int4": "d662a7b584e5386792f0672e6bedfdc557a789becb94ba43caa71bdd56e2256f",
+    "int8": "1eb43cf0019fe801a14b56c3d604c25042d37078aceaf6119ae6ccc1d2b9f1ec",
+    "fp8": "2ab71a64ebdef4deffbc6fb3f26bb15c6c8942e8ed55f013b8eb86447505d4f1",
+    "nvfp4": "dbd42cd3368e9156ab7d7e695ccf95580ce4ef80b0b477d4b90374f7865d8715",
+    "draft-int4": "cd8a26326fb4e6623cf47d936dfd09d6e2b1ee004d61278fa7bb1b63a264991f",
+    "draft-int8": "0e08cfb9b8891c3df9ca3b0fcf08798f0b0eb23d20b31f2c77a837a94f22b01a"
+  }
+}

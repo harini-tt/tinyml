@@ -1,0 +1,30 @@
+{
+  "engaging": {
+    "gpu": {
+      "name": "NVIDIA L40S",
+      "uuid": "494b0372-f3ea-3155-2de8-06f1344464d7",
+      "job": "31199498",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0"
+    },
+    "total_request_seconds": 544.1676885125926,
+    "tokens": 77846,
+    "worker_wall_seconds": 588.9720838569338,
+    "records_sha256": "2b671672f7e4a6ff9179ced17911c454f5e8979a400acd817032acbc4f5bcf17"
+  },
+  "modal": {
+    "gpu": {
+      "name": "NVIDIA L40S",
+      "uuid": "c05c9299-0dbb-9e30-80cf-e9e7bc852305",
+      "job": "modal-7a3d41304d7b4703",
+      "provider": "modal",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0"
+    },
+    "total_request_seconds": 550.6951730360006,
+    "tokens": 77846,
+    "worker_wall_seconds": 590.689119359,
+    "records_sha256": "3ec671ca35d641cc403d98e3436c4f2431d561d3b3b68be193d70d399b94d829"
+  },
+  "identical_token_sequences": 464
+}

@@ -1,0 +1,472 @@
+{
+  "gpu": {
+    "name": "NVIDIA L40S",
+    "uuid": "c05c9299-0dbb-9e30-80cf-e9e7bc852305",
+    "job": "modal-7a3d41304d7b4703",
+    "provider": "modal",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+  "smoke_arms": [
+    "bf16",
+    "fp8_d0",
+    "int4_d1",
+    "int8_d0",
+    "nvfp4_d0",
+    "direct_stock_d0",
+    "direct_d0",
+    "direct_d1",
+    "nvfp4_d1",
+    "int4_d0",
+    "fp8_d1",
+    "int8_d1"
+  ],
+  "prompt_ids": [
+    "gsm8k/75188122e96b5843",
+    "HumanEval/125",
+    "mbpp/966",
+    "chat/81"
+  ],
+  "pilot": {
+    "bf16": {
+      "prompts": 4,
+      "metrics": {
+        "all": {
+          "prompts": 4,
+          "tokens": 1262,
+          "wall_s": 27.120809680000093,
+          "tok_per_s": 46.53253405375454,
+          "mean_ttft_s": 0.05032108454497575,
+          "median_ttft_s": 0.048992175897296875,
+          "spec_verify_ct": 0,
+          "spec_num_proposed_drafts": 0,
+          "spec_num_correct_drafts": 0,
+          "tau": null,
+          "tau_from_decode_tokens": null,
+          "cap_hits": 0
+        },
+        "chat": {
+          "prompts": 1,
+          "tokens": 990,
+          "wall_s": 21.22939776599992,
+          "tok_per_s": 46.63344720901791,
+          "mean_ttft_s": 0.04779993863940035,
+          "median_ttft_s": 0.04779993863940035,
+          "spec_verify_ct": 0,
+          "spec_num_proposed_drafts": 0,
+          "spec_num_correct_drafts": 0,
+          "tau": null,
+          "tau_from_decode_tokens": null,
+          "cap_hits": 0
+        },
+        "gsm8k": {
+          "prompts": 1,
+          "tokens": 168,
+          "wall_s": 3.591883833000111,
+          "tok_per_s": 46.77211396886365,
+          "mean_ttft_s": 0.031558289231952585,
+          "median_ttft_s": 0.031558289231952585,
+          "spec_verify_ct": 0,
+          "spec_num_proposed_drafts": 0,
+          "spec_num_correct_drafts": 0,
+          "tau": null,
+          "tau_from_decode_tokens": null,
+          "cap_hits": 0,
+          "correct": 1,
+          "accuracy": 1.0
+        },
+        "humaneval": {
+          "prompts": 1,
+          "tokens": 77,
+          "wall_s": 1.693816556999991,
+          "tok_per_s": 45.4594682533856,
+          "mean_ttft_s": 0.07174169715335665,
+          "median_ttft_s": 0.07174169715335665,
+          "spec_verify_ct": 0,
+          "spec_num_proposed_drafts": 0,
+          "spec_num_correct_drafts": 0,
+          "tau": null,
+          "tau_from_decode_tokens": null,
+          "cap_hits": 0
+        },
+        "mbpp": {
+          "prompts": 1,
+          "tokens": 27,
+          "wall_s": 0.6057115240000712,
+          "tok_per_s": 44.57567493795417,
+          "mean_ttft_s": 0.0501844131551934,
+          "median_ttft_s": 0.0501844131551934,
+          "spec_verify_ct": 0,
+          "spec_num_proposed_drafts": 0,
+          "spec_num_correct_drafts": 0,
+          "tau": null,
+          "tau_from_decode_tokens": null,
+          "cap_hits": 0
+        }
+      }
+    },
+    "direct_stock_d0": {
+      "prompts": 4,
+      "metrics": {
+        "all": {
+          "prompts": 4,
+          "tokens": 1151,
+          "wall_s": 14.56430399299984,
+          "tok_per_s": 79.02883656872409,
+          "mean_ttft_s": 0.0583061338310813,
+          "median_ttft_s": 0.057859874645032505,
+          "spec_verify_ct": 491,
+          "spec_num_proposed_drafts": 7365,
+          "spec_num_correct_drafts": 660,
+          "tau": 2.344195519348269,
+          "tau_from_decode_tokens": 2.336048879837067,
+          "cap_hits": 0
+        },
+        "chat": {
+          "prompts": 1,
+          "tokens": 885,
+          "wall_s": 13.044954325999925,
+          "tok_per_s": 67.84232262401292,
+          "mean_ttft_s": 0.05750434683909589,
+          "median_ttft_s": 0.05750434683909589,
+          "spec_verify_ct": 445,
+          "spec_num_proposed_drafts": 6675,
+          "spec_num_correct_drafts": 441,
+          "tau": 1.9910112359550562,
+          "tau_from_decode_tokens": 1.9865168539325844,
+          "cap_hits": 0
+        },
+        "gsm8k": {
+          "prompts": 1,
+          "tokens": 162,
+          "wall_s": 0.967111530000011,
+          "tok_per_s": 167.50911862254208,
+          "mean_ttft_s": 0.03529492731081518,
+          "median_ttft_s": 0.03529492731081518,
+          "spec_verify_ct": 32,
+          "spec_num_proposed_drafts": 480,
+          "spec_num_correct_drafts": 131,
+          "tau": 5.09375,
+          "tau_from_decode_tokens": 5.03125,
+          "cap_hits": 0,
+          "correct": 0,
+          "accuracy": 0.0
+        },
+        "humaneval": {
+          "prompts": 1,
+          "tokens": 77,
+          "wall_s": 0.37589398799991613,
+          "tok_per_s": 204.84498943360907,
+          "mean_ttft_s": 0.082209858723445,
+          "median_ttft_s": 0.082209858723445,
+          "spec_verify_ct": 10,
+          "spec_num_proposed_drafts": 150,
+          "spec_num_correct_drafts": 66,
+          "tau": 7.6,
+          "tau_from_decode_tokens": 7.6,
+          "cap_hits": 0
+        },
+        "mbpp": {
+          "prompts": 1,
+          "tokens": 27,
+          "wall_s": 0.17634414899998774,
+          "tok_per_s": 153.10970141686911,
+          "mean_ttft_s": 0.05821540245096912,
+          "median_ttft_s": 0.05821540245096912,
+          "spec_verify_ct": 4,
+          "spec_num_proposed_drafts": 60,
+          "spec_num_correct_drafts": 22,
+          "tau": 6.5,
+          "tau_from_decode_tokens": 6.5,
+          "cap_hits": 0
+        }
+      }
+    },
+    "fp8_d0": {
+      "prompts": 4,
+      "metrics": {
+        "all": {
+          "prompts": 4,
+          "tokens": 1224,
+          "wall_s": 11.138210780000236,
+          "tok_per_s": 109.89197674350117,
+          "mean_ttft_s": 0.04346095740822875,
+          "median_ttft_s": 0.04195659057245393,
+          "spec_verify_ct": 84,
+          "spec_num_proposed_drafts": 1260,
+          "spec_num_correct_drafts": 1136,
+          "tau": 14.523809523809524,
+          "tau_from_decode_tokens": 14.523809523809524,
+          "cap_hits": 0
+        },
+        "chat": {
+          "prompts": 1,
+          "tokens": 956,
+          "wall_s": 9.948095588000115,
+          "tok_per_s": 96.09879514559294,
+          "mean_ttft_s": 0.03054783170114206,
+          "median_ttft_s": 0.03054783170114206,
+          "spec_verify_ct": 73,
+          "spec_num_proposed_drafts": 1095,
+          "spec_num_correct_drafts": 882,
+          "tau": 13.082191780821917,
+          "tau_from_decode_tokens": 13.082191780821917,
+          "cap_hits": 0
+        },
+        "gsm8k": {
+          "prompts": 1,
+          "tokens": 164,
+          "wall_s": 0.7625552960000732,
+          "tok_per_s": 215.0663707409151,
+          "mean_ttft_s": 0.03288711681670975,
+          "median_ttft_s": 0.03288711681670975,
+          "spec_verify_ct": 8,
+          "spec_num_proposed_drafts": 120,
+          "spec_num_correct_drafts": 155,
+          "tau": 20.375,
+          "tau_from_decode_tokens": 20.375,
+          "cap_hits": 0,
+          "correct": 1,
+          "accuracy": 1.0
+        },
+        "humaneval": {
+          "prompts": 1,
+          "tokens": 77,
+          "wall_s": 0.2849699299999884,
+          "tok_per_s": 270.20394748317176,
+          "mean_ttft_s": 0.05938281678686508,
+          "median_ttft_s": 0.05938281678686508,
+          "spec_verify_ct": 2,
+          "spec_num_proposed_drafts": 30,
+          "spec_num_correct_drafts": 74,
+          "tau": 38.0,
+          "tau_from_decode_tokens": 38.0,
+          "cap_hits": 0
+        },
+        "mbpp": {
+          "prompts": 1,
+          "tokens": 27,
+          "wall_s": 0.14258996600005958,
+          "tok_per_s": 189.35413730296224,
+          "mean_ttft_s": 0.05102606432819812,
+          "median_ttft_s": 0.05102606432819812,
+          "spec_verify_ct": 1,
+          "spec_num_proposed_drafts": 15,
+          "spec_num_correct_drafts": 25,
+          "tau": 26.0,
+          "tau_from_decode_tokens": 26.0,
+          "cap_hits": 0
+        }
+      },
+      "replay": {
+        "total": 4,
+        "exact_match": 4,
+        "mismatched_count": 0,
+        "mismatched_prompt_ids": []
+      },
+      "profile": {
+        "gsm8k": {
+          "rounds": 33,
+          "mean_round_ms": 15.167247787875374,
+          "matches": 174,
+          "proposed": 177,
+          "bf16_argmax_agreement": 0.9830508474576272,
+          "tokens_per_bf16_check": 20.375
+        },
+        "all": {
+          "rounds": 567,
+          "mean_round_ms": 15.275272574952018,
+          "matches": 1292,
+          "proposed": 1321,
+          "bf16_argmax_agreement": 0.9780469341408025,
+          "tokens_per_bf16_check": 14.523809523809524
+        },
+        "humaneval": {
+          "rounds": 11,
+          "mean_round_ms": 15.170650545397537,
+          "matches": 76,
+          "proposed": 76,
+          "bf16_argmax_agreement": 1.0,
+          "tokens_per_bf16_check": 38.0
+        },
+        "mbpp": {
+          "rounds": 4,
+          "mean_round_ms": 15.172831749964644,
+          "matches": 26,
+          "proposed": 26,
+          "bf16_argmax_agreement": 1.0,
+          "tokens_per_bf16_check": 26.0
+        },
+        "chat": {
+          "rounds": 519,
+          "mean_round_ms": 15.285148150286464,
+          "matches": 1016,
+          "proposed": 1042,
+          "bf16_argmax_agreement": 0.9750479846449136,
+          "tokens_per_bf16_check": 13.082191780821917
+        }
+      }
+    },
+    "int4_d1": {
+      "prompts": 4,
+      "metrics": {
+        "all": {
+          "prompts": 4,
+          "tokens": 1092,
+          "wall_s": 11.389900946999887,
+          "tok_per_s": 95.87440708056675,
+          "mean_ttft_s": 0.04460758443940449,
+          "median_ttft_s": 0.04259489093169577,
+          "spec_verify_ct": 41,
+          "spec_num_proposed_drafts": 615,
+          "spec_num_correct_drafts": 1047,
+          "tau": 26.536585365853657,
+          "tau_from_decode_tokens": 26.536585365853657,
+          "cap_hits": 0
+        },
+        "chat": {
+          "prompts": 1,
+          "tokens": 824,
+          "wall_s": 10.54830130299979,
+          "tok_per_s": 78.11684330306966,
+          "mean_ttft_s": 0.029409022274649033,
+          "median_ttft_s": 0.029409022274649033,
+          "spec_verify_ct": 34,
+          "spec_num_proposed_drafts": 510,
+          "spec_num_correct_drafts": 789,
+          "tau": 24.205882352941178,
+          "tau_from_decode_tokens": 24.205882352941178,
+          "cap_hits": 0
+        },
+        "gsm8k": {
+          "prompts": 1,
+          "tokens": 164,
+          "wall_s": 0.4820815150001181,
+          "tok_per_s": 340.19143007372895,
+          "mean_ttft_s": 0.0344599548241149,
+          "median_ttft_s": 0.0344599548241149,
+          "spec_verify_ct": 4,
+          "spec_num_proposed_drafts": 60,
+          "spec_num_correct_drafts": 159,
+          "tau": 40.75,
+          "tau_from_decode_tokens": 40.75,
+          "cap_hits": 0,
+          "correct": 0,
+          "accuracy": 0.0
+        },
+        "humaneval": {
+          "prompts": 1,
+          "tokens": 77,
+          "wall_s": 0.23749693800004934,
+          "tok_per_s": 324.21470629648286,
+          "mean_ttft_s": 0.06383153361957739,
+          "median_ttft_s": 0.06383153361957739,
+          "spec_verify_ct": 2,
+          "spec_num_proposed_drafts": 30,
+          "spec_num_correct_drafts": 74,
+          "tau": 38.0,
+          "tau_from_decode_tokens": 38.0,
+          "cap_hits": 0
+        },
+        "mbpp": {
+          "prompts": 1,
+          "tokens": 27,
+          "wall_s": 0.1220211909999307,
+          "tok_per_s": 221.27304100822403,
+          "mean_ttft_s": 0.05072982703927664,
+          "median_ttft_s": 0.05072982703927664,
+          "spec_verify_ct": 1,
+          "spec_num_proposed_drafts": 15,
+          "spec_num_correct_drafts": 25,
+          "tau": 26.0,
+          "tau_from_decode_tokens": 26.0,
+          "cap_hits": 0
+        }
+      },
+      "replay": {
+        "total": 4,
+        "exact_match": 4,
+        "mismatched_count": 0,
+        "mismatched_prompt_ids": []
+      },
+      "profile": {
+        "gsm8k": {
+          "rounds": 33,
+          "mean_round_ms": 10.49379430302603,
+          "matches": 159,
+          "proposed": 163,
+          "bf16_argmax_agreement": 0.9754601226993865,
+          "tokens_per_bf16_check": 40.75
+        },
+        "all": {
+          "rounds": 988,
+          "mean_round_ms": 10.571307876519217,
+          "matches": 1872,
+          "proposed": 2122,
+          "bf16_argmax_agreement": 0.882186616399623,
+          "tokens_per_bf16_check": 26.536585365853657
+        },
+        "humaneval": {
+          "rounds": 11,
+          "mean_round_ms": 10.546304636363857,
+          "matches": 76,
+          "proposed": 76,
+          "bf16_argmax_agreement": 1.0,
+          "tokens_per_bf16_check": 38.0
+        },
+        "mbpp": {
+          "rounds": 4,
+          "mean_round_ms": 10.553579000031732,
+          "matches": 26,
+          "proposed": 26,
+          "bf16_argmax_agreement": 1.0,
+          "tokens_per_bf16_check": 26.0
+        },
+        "chat": {
+          "rounds": 940,
+          "mean_round_ms": 10.574397130852127,
+          "matches": 1611,
+          "proposed": 1857,
+          "bf16_argmax_agreement": 0.8675282714054927,
+          "tokens_per_bf16_check": 24.205882352941178
+        }
+      }
+    }
+  },
+  "divergence": {
+    "direct_stock_d0": {
+      "prompts": 4,
+      "identical": 2,
+      "near_tie": 2,
+      "clear": 0,
+      "length_only": 0,
+      "gaps": [
+        0.0,
+        0.0
+      ]
+    },
+    "fp8_d0": {
+      "prompts": 4,
+      "identical": 2,
+      "near_tie": 2,
+      "clear": 0,
+      "length_only": 0,
+      "gaps": [
+        0.0,
+        0.0
+      ]
+    },
+    "int4_d1": {
+      "prompts": 4,
+      "identical": 2,
+      "near_tie": 2,
+      "clear": 0,
+      "length_only": 0,
+      "gaps": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

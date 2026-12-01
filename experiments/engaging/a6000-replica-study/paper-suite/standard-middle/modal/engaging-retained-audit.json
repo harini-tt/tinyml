@@ -1,0 +1,74 @@
+{
+  "nvfp4_d0": {
+    "requests": 464,
+    "tokens": 77639,
+    "seconds": 381.43349239765666,
+    "tok_per_s": 203.54531405191562,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 4461,
+    "mean_round_ms": 10.95636253937938,
+    "bf16_argmax_agreement": 0.9710787600856605
+  },
+  "direct_stock_d0": {
+    "requests": 464,
+    "tokens": 77846,
+    "seconds": 544.1676885125926,
+    "tok_per_s": 143.0551678156072,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    }
+  },
+  "direct_d0": {
+    "requests": 464,
+    "tokens": 77846,
+    "seconds": 504.6458533696132,
+    "tok_per_s": 154.25867364253156,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    }
+  },
+  "fp8_d0": {
+    "requests": 464,
+    "tokens": 77639,
+    "seconds": 397.69171130261384,
+    "tok_per_s": 195.2240838656114,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 3765,
+    "mean_round_ms": 15.038169704861467,
+    "bf16_argmax_agreement": 0.990195711559331
+  },
+  "int4_d1": {
+    "requests": 464,
+    "tokens": 77855,
+    "seconds": 318.9792051872937,
+    "tok_per_s": 244.07547179850235,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 1945,
+    "mean_round_ms": 10.304399275463433,
+    "bf16_argmax_agreement": 0.9552619497015763
+  }
+}

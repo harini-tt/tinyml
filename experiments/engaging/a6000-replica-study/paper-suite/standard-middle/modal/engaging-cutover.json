@@ -1,0 +1,99 @@
+{
+  "engaging_job": "31199498",
+  "engaging_attempt": "31199498-0",
+  "engaging_uuid": "494b0372-f3ea-3155-2de8-06f1344464d7",
+  "completed": [
+    "direct_stock_d0",
+    "nvfp4_d0",
+    "int4_d1",
+    "direct_d0",
+    "fp8_d0"
+  ],
+  "last_records_sha256": "5d5f995b8243d5976440d7eca74c4efdc163f228e9d1860321bc163808af9896",
+  "artifacts": {
+    "study/timed/direct_stock_d0/meta.json": {
+      "bytes": 2278
+    },
+    "study/timed/direct_stock_d0/groups.json": {
+      "bytes": 84720
+    },
+    "study/timed/direct_stock_d0/records.jsonl": {
+      "bytes": 1809220
+    },
+    "study/timed/nvfp4_d0/meta.json": {
+      "bytes": 2781
+    },
+    "study/timed/nvfp4_d0/groups.json": {
+      "bytes": 84771
+    },
+    "study/timed/nvfp4_d0/records.jsonl": {
+      "bytes": 1972159
+    },
+    "study/traced/nvfp4_d0/meta.json": {
+      "bytes": 2972
+    },
+    "study/traced/nvfp4_d0/groups.json": {
+      "bytes": 84768
+    },
+    "study/traced/nvfp4_d0/records.jsonl": {
+      "bytes": 2057018
+    },
+    "study/traced/nvfp4_d0/trace.jsonl": {
+      "bytes": 4617005
+    },
+    "study/timed/int4_d1/meta.json": {
+      "bytes": 2705
+    },
+    "study/timed/int4_d1/groups.json": {
+      "bytes": 84800
+    },
+    "study/timed/int4_d1/records.jsonl": {
+      "bytes": 1927551
+    },
+    "study/traced/int4_d1/meta.json": {
+      "bytes": 2894
+    },
+    "study/traced/int4_d1/groups.json": {
+      "bytes": 84816
+    },
+    "study/traced/int4_d1/records.jsonl": {
+      "bytes": 2012073
+    },
+    "study/traced/int4_d1/trace.jsonl": {
+      "bytes": 3959532
+    },
+    "study/timed/direct_d0/meta.json": {
+      "bytes": 2264
+    },
+    "study/timed/direct_d0/groups.json": {
+      "bytes": 84697
+    },
+    "study/timed/direct_d0/records.jsonl": {
+      "bytes": 1825431
+    },
+    "study/timed/fp8_d0/meta.json": {
+      "bytes": 2809
+    },
+    "study/timed/fp8_d0/groups.json": {
+      "bytes": 84766
+    },
+    "study/timed/fp8_d0/records.jsonl": {
+      "bytes": 1968363
+    },
+    "study/traced/fp8_d0/meta.json": {
+      "bytes": 2999
+    },
+    "study/traced/fp8_d0/groups.json": {
+      "bytes": 84772
+    },
+    "study/traced/fp8_d0/records.jsonl": {
+      "bytes": 2052324
+    },
+    "study/traced/fp8_d0/trace.jsonl": {
+      "bytes": 3976219
+    }
+  },
+  "modal_attempt": "modal-7a3d41304d7b4703",
+  "modal_pilot_sha256": "ec4605fffb6991665ac3ef93ffb9caeda81de4ea17c61ece65c49adb0ee42f2b",
+  "cutover_unix": 1796162428.843253
+}

@@ -1,0 +1,66 @@
+{
+  "smoke/bf16": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/fp8_d0": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/int4_d1": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/int8_d0": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/nvfp4_d0": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/direct_stock_d0": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/direct_d0": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/direct_d1": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/nvfp4_d1": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/int4_d0": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/fp8_d1": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "smoke/int8_d1": {
+    "prompts": 6,
+    "identical_token_sequences": 6
+  },
+  "pilot/timed/bf16": {
+    "prompts": 4,
+    "identical_token_sequences": 4
+  },
+  "pilot/timed/direct_stock_d0": {
+    "prompts": 4,
+    "identical_token_sequences": 4
+  },
+  "pilot/timed/fp8_d0": {
+    "prompts": 4,
+    "identical_token_sequences": 4
+  },
+  "pilot/timed/int4_d1": {
+    "prompts": 4,
+    "identical_token_sequences": 4
+  }
+}
