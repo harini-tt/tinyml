@@ -74,6 +74,17 @@ The clearest overall gains were on Qwen3-8B and Llama. Exact hierarchy reached 1
 
 *Completion-time speedup on L40S at batch size 1 on the 464-prompt Standard panel, with paired 95% intervals. The exact panel uses stock exact DFlash. The relaxed panel uses tuned relaxed DFlash at the same one-nat threshold.* [Vector figures and plotting data](../../poster/exp1_four_models/) · [Qwen3-4B](../four-model-l40s/fourmodel-tuned-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-tuned-v1-qwen3-8b-main-summary.json) · [Llama](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-tuned-v1-gemma4-12b-summary.json)
 
+### Matched-calibration follow-up on L40S
+
+We measured the original 32-sequence GPTQ middle replica and an NVFP4A16 GPTQ replica calibrated on the team's 276 prompts. Each target generated its own BF16 calibration sequences. For each model, we measured both replicas and the DFlash controls on one L40S, using the 464-prompt Standard panel and batch size 1. The calibration sets differ in both size and prompt mix.
+
+| Model | Exact vs. stock DFlash | Exact vs. tuned DFlash | Relaxed vs. tuned DFlash at δ = 1 |
+|---|---:|---:|---:|
+| Qwen3-4B | 0.99× → 1.07× | 0.92× → 1.00× | 1.02× → 1.15× |
+| Llama 3.1 8B | 1.33× → 1.40× | 1.24× → 1.30× | 1.79× → 1.85× |
+
+Each cell shows the 32-sequence result followed by the 276-sequence result. All four trace passes per model reproduced the corresponding timed outputs on 464 of 464 requests. The team’s original Qwen3-8B reference already used q276. The Gemma comparison is in progress. [Qwen3-4B](../four-model-l40s/matched-calibration-qwen3-4b-summary.json) · [Llama](../four-model-l40s/matched-calibration-llama31-8b-summary.json)
+
 ### Why Gemma speeds up math and slows down chat
 
 We profiled 16 GSM8K and 16 first-turn MT-Bench prompts sampled from the Standard panel at batch size 1 on one L40S. With exact verification, the tuned hierarchy achieved 1.34× completion-time speedup on GSM8K (paired 95% CI 1.24–1.49) and 0.80× on MT-Bench (0.73–0.95), relative to stock DFlash. These timings came from uninstrumented runs. Each instrumented pass reproduced all 32 token sequences from its own timing pass. [Phase profile and raw artifact locations](../four-model-l40s/gemma-l40s-phase-profile-v1-summary.json)
