@@ -1,0 +1,120 @@
+{
+  "manifest": "data/manifests/untouched_v1.jsonl",
+  "manifest_sha256": "99fc0dd0f8a72045670663d73b72fe0b7c0d262ad4c4033432a258eeef309b06",
+  "total_prompts": 320,
+  "counts": {
+    "svamp": 128,
+    "bigcodebench": 128,
+    "chat": 32,
+    "translation": 32
+  },
+  "max_prompt_tokens_gate": 680,
+  "tokenizer": {
+    "repo": "Qwen/Qwen3-8B",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218"
+  },
+  "sources": {
+    "svamp": {
+      "repo": "ChilleD/SVAMP",
+      "revision": "5e0bf1e5e7c0e9c4bc39180d224f41f3f801b7ef",
+      "file": "test.json",
+      "sha256": "9b5590fce66ea78ecfc7d0fc4a91fb801ffe289340269f8d9d28b21acad04ae6"
+    },
+    "bigcodebench": {
+      "repo": "bigcode/bigcodebench",
+      "revision": "b74c0d0bf70d2c0bc459be537895cca163007f1a",
+      "file": "data/v0.1.4-00000-of-00001.parquet",
+      "sha256": "d9a4965821c9507ebdfb551c288656b2d5fe553234f5183044333ca8a4018267"
+    },
+    "spec_bench": {
+      "url": "https://raw.githubusercontent.com/hemingkx/Spec-Bench/fd2c1cd7d2201ef71db4c5f4e455008f017967bf/data/spec_bench/question.jsonl",
+      "revision": "fd2c1cd7d2201ef71db4c5f4e455008f017967bf",
+      "sha256": "4b6d33e79484f9841c487ee87d1cf6aa8c6066f61d5d482ff09e5a007fafdf04"
+    }
+  },
+  "bigcodebench_canonical_gate": {
+    "eligible_candidates": 243,
+    "canonical_passed": 236,
+    "canonical_failed": 7,
+    "failed_task_ids": [
+      "BigCodeBench/0",
+      "BigCodeBench/14",
+      "BigCodeBench/394",
+      "BigCodeBench/541",
+      "BigCodeBench/812",
+      "BigCodeBench/819",
+      "BigCodeBench/832"
+    ],
+    "selected_passed": 128,
+    "selected_total": 128
+  },
+  "prompt_token_lengths": {
+    "svamp": {
+      "count": 128,
+      "min": 51,
+      "median": 68,
+      "max": 98
+    },
+    "bigcodebench": {
+      "count": 128,
+      "min": 145,
+      "median": 260,
+      "max": 583
+    },
+    "chat": {
+      "count": 32,
+      "min": 24,
+      "median": 48,
+      "max": 345
+    },
+    "translation": {
+      "count": 32,
+      "min": 26,
+      "median": 54,
+      "max": 116
+    }
+  },
+  "overlap_verification": {
+    "calibration": {
+      "rows": 32,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "confirmation": {
+      "rows": 256,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "evaluation": {
+      "rows": 256,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "extension": {
+      "rows": 673,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "quantcal": {
+      "rows": 276,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "quantcal2": {
+      "rows": 1044,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "regime": {
+      "rows": 96,
+      "id_overlap": 0,
+      "text_overlap": 0
+    },
+    "regime40": {
+      "rows": 200,
+      "id_overlap": 0,
+      "text_overlap": 0
+    }
+  },
+  "warmup_prompt": "Write a short paragraph explaining how dew forms on grass."
+}

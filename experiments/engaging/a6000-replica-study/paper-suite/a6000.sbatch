@@ -18,11 +18,11 @@ test "$(git get-tar-commit-id < "$archive")" = "$revision"
 case "$(basename "$manifest")" in
     standard_v1.jsonl) expected=e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed ;;
     quantcal_eval128.jsonl) expected=62e926ac7bdda8d4989533578802dfc8b19d6e99b8fcf8e760c693a478703a28 ;;
-    untouched_v1.jsonl) expected=99fc0dd0f8a72045 ;;
+    untouched_v1.jsonl) expected=99fc0dd0f8a72045670663d73b72fe0b7c0d262ad4c4033432a258eeef309b06 ;;
     *) echo "Unrecognized paper manifest" >&2; exit 2 ;;
 esac
 digest=$(sha256sum "$manifest" | cut -d' ' -f1)
-[[ "$digest" == "$expected"* ]]
+[[ "$digest" == "$expected" ]]
 
 attempt="$state/runs/${SLURM_JOB_ID:?}/paper-${SLURM_RESTART_COUNT:-0}"
 mkdir -p "$(dirname "$attempt")"

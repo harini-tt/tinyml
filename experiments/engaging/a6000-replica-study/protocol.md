@@ -106,7 +106,14 @@ sbatch -p mit_preemptable --time=06:00:00 a6000.sbatch "$STATE" "$ARCHIVE" "$MAN
 
 For a fixed stock DFlash baseline at every batch size, place `batch_with_stock.py` beside the archive when using the Engaging wrapper. It adds four controls to the team's 35 original batch configurations. Each added arm uses the released BF16 DFlash drafter and the same BF16 Qwen3-8B target, prompt batches, occupancy and token capacity as the corresponding tuned direct arm. The native runner performs the B=8 stock guard before timing. The original matched-threshold comparisons remain available. [Batch setup](paper-suite/batch_with_stock.py)
 
-The OOD run uses the paper's `untouched_v1.jsonl` (320 prompts, published SHA-256 prefix `99fc0dd0f8a72045`). Two independent local CPU builds produced different digests from the published one. Both used the merged canonical grader in a network-isolated Python 3.12 container. A fresh Standard or calibration run can use the matching inputs immediately. Obtain the original OOD bytes or a hash-matched build before starting that comparison.
+The 320-prompt OOD manifest was reproduced from `harini/exp` at `3361c19` with `uv run --locked python tools/build_untouched.py` and the team's Modal CPU grader. The resulting SHA-256 is `99fc0dd0f8a72045670663d73b72fe0b7c0d262ad4c4033432a258eeef309b06`, matching the paper's published 16-character prefix. The Modal worker passed 236 of the 243 eligible BigCodeBench reference solutions. All 128 selected code tasks passed. Two earlier builds using a local Python 3.12 container produced different fingerprints. The Engaging launcher checks the full recovered digest. [Manifest lock, source pins and exclusions](measurements/ood-manifest-lock.json)
+
+The serial comparison uses stock DFlash on the BF16 Qwen3-8B target and all 320 prompts. The batch sweep uses 192 prompts (64 SVAMP, 64 BigCodeBench, 32 chat and 32 translation), with a separate stock DFlash control at each of B=1, 2, 4 and 8. For serial BigCodeBench quality, run the helper below with the pinned paper checkout and its locked environment. It checks a known pass and failure before grading the exact timed completions and recording their checksums. SVAMP has numeric answer grades. Chat and translation contribute throughput and acceptance measurements. [Modal grading helper](paper-suite/grade_ood.py)
+
+```bash
+PYTHONPATH="$PAPER:$PAPER/sglang_plugin" uv run --project "$PAPER" --locked python \
+  "$STUDY/paper-suite/grade_ood.py" --paper-source "$PAPER" --table1 "$ATTEMPT/table1"
+```
 
 ### FP8 middle requested in the paper roadmap
 
