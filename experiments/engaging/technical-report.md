@@ -149,6 +149,19 @@ We graded 128 prompts each from GSM8K, HumanEval and MBPP for Qwen3-4B, Llama 3.
 
 The largest observed drops were three answers out of 128, on Llama HumanEval in exact mode and Llama GSM8K in relaxed mode. The paired 95% bootstrap intervals include zero in all 18 comparisons. The sample leaves room for losses greater than one percentage point.
 
+### Llama transfer on the Untouched panel
+
+We ran Llama 3.1 8B with its q276 middle replica on one L40S at batch size 1. The team’s 320-prompt Untouched panel includes 128 SVAMP, 128 BigCodeBench, 32 translation and 32 first-turn chat prompts. None appear in q276 calibration. The chat prompts also appear in Standard, so the primary transfer estimate uses the 288 prompts absent from Standard. The hierarchy and tuned DFlash use the same verification threshold within each pair. Each hierarchy trace replay reproduced all 320 outputs from its own timing pass. [Verified benchmark summary](../four-model-l40s/llama-l40s-q276-ood-v1-summary.json)
+
+| Panel | Verification | Completion-time speedup (95% CI) | Token-rate speedup (95% CI) |
+|---|---|---:|---:|
+| Absent from Standard (288) | Exact | 1.46× (1.42–1.49) | 1.45× (1.42–1.48) |
+| Absent from Standard (288) | Relaxed | 1.95× (1.81–2.11) | 1.79× (1.68–1.90) |
+| Full Untouched panel (320) | Exact | 1.38× (1.34–1.41) | 1.38× (1.35–1.41) |
+| Full Untouched panel (320) | Relaxed | 1.88× (1.78–2.00) | 1.78× (1.69–1.86) |
+
+On the 288-prompt subset, the exact hierarchy also reached 1.57× completion-time speedup versus stock DFlash. Relaxed translation illustrates why we report both metrics. It finished 2.89× sooner and generated tokens 2.01× faster, with about 30% fewer output tokens than tuned DFlash. We did not grade answers on this panel. Across the full panel, the exact and relaxed hierarchies accepted 15.62 and 45.75 draft tokens per BF16 check, respectively.
+
 ## Implementation and experimental status · November 28
 
 The L40S SGLang BF16 server, an independent L40S Transformers run, and a real RTX A6000 Transformers run produced identical token IDs on all six smoke prompts (266 tokens). Each L40S SGLang token also matched the independent BF16 scorer at its own history. Slurm jobs `30778371`, `30778052` and `30779322` identify those runs. The rebuilt q276 checkpoint passed the six-method L40S gate in job `30784929`. All 266 exact-hierarchy tokens, including those after two rejections, had zero measured BF16 gap. One prompt chose a different tied token. The largest relaxed-hierarchy gap across 268 tokens was 0.25 nats. The traced and uninstrumented paths passed separately. The sections below audit upstream `767ec70`; the decoder and replay corrections are integrated directly in this repository (the standalone patch file was excluded from git). [Machine-readable validation](validation.json)
