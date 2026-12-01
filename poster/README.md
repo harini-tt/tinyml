@@ -103,3 +103,4 @@ Then check:
 | Folder | Owner | Figures | Status |
 |---|---|---|---|
 | [exp34_sweeps](exp34_sweeps/) | Videet | δ sweep, output length, buffer K sweep (Qwen3-8B, L40S) | draft |
+| [a6000_replica](a6000_replica/) | Ani | A6000 speedup by benchmark, hardware transfer and batch scaling (Qwen3-8B) | draft |
