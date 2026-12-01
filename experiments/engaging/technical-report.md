@@ -66,13 +66,13 @@ Each table cell gives **completion-time speedup / acceptance length**. Speedup d
 
 The clearest overall gains were on Qwen3-8B and Llama. Exact hierarchy reached 1.42× (paired 95% CI 1.38–1.46) and 1.34× (1.29–1.39) versus stock DFlash, respectively. Against tuned exact DFlash those ratios were 1.32× and 1.24×. Relaxed hierarchy reached 1.68× (1.62–1.73) and 1.80× (1.71–1.89) versus tuned relaxed DFlash. Llama improved exact chat to 1.19× stock DFlash. Qwen3-4B and Gemma improved exact GSM8K to 1.24× and 1.38× respectively, while both remained near or below parity overall. Every timed hierarchy output was reproduced by its corresponding trace pass on all 464 prompts for all four models and both policies.
 
-![Four-model completion-time speed and hierarchy acceptance length](../four-model-l40s/plots/fig_l40s_four_model.png)
+![Four-model completion-time speed and hierarchy acceptance length](../../poster/exp1_four_models/fig_l40s_four_model.png)
 
-*Overall L40S speed and acceptance length at batch size 1. Speedup error bars give paired 95% intervals across prompts. The acceptance panel reports measured tokens accepted per verifier call for the hierarchy.*
+*Overall completion-time speedup and hierarchy acceptance length on L40S at batch size 1 on the 464-prompt Standard panel. Exact hierarchy uses stock exact DFlash as its baseline. Relaxed hierarchy uses tuned relaxed DFlash at the same one-nat threshold. Error bars show paired 95% intervals.*
 
-![Exact and relaxed hierarchy speedup by benchmark across four models](../four-model-l40s/plots/fig_l40s_speedup_by_benchmark.png)
+![Exact and relaxed hierarchy speedup by benchmark across four models](../../poster/exp1_four_models/fig_l40s_speedup_by_benchmark.png)
 
-*Per-benchmark completion-time speedup relative to the DFlash baseline in each panel, with paired 95% intervals.* [Vector figures and plotting data](../four-model-l40s/plots/) · [Qwen3-4B](../four-model-l40s/fourmodel-tuned-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-tuned-v1-qwen3-8b-main-summary.json) · [Llama](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-tuned-v1-gemma4-12b-summary.json)
+*Per-benchmark completion-time speedup on the same Standard panel, with paired 95% intervals. The exact panel uses stock exact DFlash. The relaxed panel uses tuned relaxed DFlash at the same one-nat threshold.* [Vector figures and plotting data](../../poster/exp1_four_models/) · [Qwen3-4B](../four-model-l40s/fourmodel-tuned-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-tuned-v1-qwen3-8b-main-summary.json) · [Llama](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-tuned-v1-gemma4-12b-summary.json)
 
 ### Why Gemma speeds up math and slows down chat
 
