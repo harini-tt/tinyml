@@ -1,5 +1,9 @@
 # Demo video
 
+[![Speculate Twice, Verify Once demo: BF16, DFlash and ours racing on one prompt](speculate-twice-demo.gif)](speculate-twice-demo.mp4)
+
+The animation above is a GIF preview. Click it for the full-quality video, [speculate-twice-demo.mp4](speculate-twice-demo.mp4).
+
 A 30 s video of Qwen3-8B answering one prompt three ways on an NVIDIA L40S, side by side:
 plain BF16 decoding, tuned DFlash at δ = 1, and our hierarchy at δ = 1. It opens with a
 title and an animation of how DFlash and our method use the BF16 model, then races the
@@ -18,9 +22,17 @@ uv run --no-project --with pillow --with numpy python demo/render/render.py \
 ```
 
 Add `--preview` for a fast 10 fps render, or `--still 5,12.5,20 --out <prefix>` to write
-PNG frames at those times. The video goes to `demo/out/`, which git ignores. Colours,
-fonts and scene lengths are constants at the top of `render.py`. It needs ffmpeg and the
-macOS SF Mono and SF Pro fonts.
+PNG frames at those times. Renders go to `demo/out/`, which git ignores. To update the copies
+this README shows, copy the video to `demo/speculate-twice-demo.mp4` and remake the GIF:
+
+```
+ffmpeg -i demo/speculate-twice-demo.mp4 -vf "fps=10,scale=960:-1:flags=lanczos,split[s0][s1];\
+[s0]palettegen=max_colors=96:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" \
+  demo/speculate-twice-demo.gif
+```
+
+Colours, fonts and scene lengths are constants at the top of `render.py`. It needs ffmpeg
+and the macOS SF Mono and SF Pro fonts.
 
 ## Data
 
