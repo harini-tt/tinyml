@@ -135,7 +135,7 @@ fig,(keep,tok,sp)=frame(widths=(1,1,1),height=2.16)
 for line,label,color,mark,style in (
     ('Exact','Exact',peach,'o','-'),
     ('Exact + risk cap','Exact + risk cap',burgundy,'s',':'),
-    ('Lossy (δ=1.0)','Relaxed (δ = 1)',orange,'^','--')):
+    ('Lossy (δ=1.0)','Lossy (δ = 1)',orange,'^','--')):
     data=sorted((r for r in buf if r['kind']=='hier' and r['line']==line),key=lambda r:int(r['buffer']))
     x=np.arange(len(data))
     keep.plot(x,values(data,'acceptance_pct'),color=color,marker=mark,ls=style,label=label)
@@ -180,7 +180,7 @@ save(fig,'readable-batch',top=.86)
 precision=rows('precision')
 fig,ax=plt.subplots(figsize=(6.75,1.62))
 y=np.arange(4)
-for delta,dy,c,m,label in (('0',-.13,peach,'s','Exact (K = 48)'),('1',.13,orange,'o','Relaxed (δ = 1, K = 64)')):
+for delta,dy,c,m,label in (('0',-.13,peach,'s','Exact (K = 48)'),('1',.13,orange,'o','Lossy (δ = 1, K = 64)')):
     keys=['int4','nvfp4','int8','fp8']
     paired=[next(r for r in precision if r['dataset']=='all' and r['format']==key and r['delta']==delta) for key in keys]
     vals,ci=bounds(paired,'wall_vs_matched','wall_vs_matched_lo','wall_vs_matched_hi')
