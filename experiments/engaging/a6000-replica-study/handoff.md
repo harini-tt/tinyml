@@ -42,7 +42,7 @@ The December 1 main revision `c054483` requests the unified Qwen3-8B 12-arm seri
 | Input | Serial suite | Batch suite at B=1, 2, 4, 8 |
 |---|---|---|
 | Standard | 464 prompts × 12 paper configurations, complete | 256 prompts × 35 paper configurations plus four stock DFlash controls, complete |
-| Untouched OOD | 320 prompts × 12 configurations, running on December 1 | 192 prompts × 35 paper configurations plus four stock controls, running on December 1 |
+| Untouched OOD | 320 prompts × 12 configurations, complete | 192 prompts × 35 paper configurations plus four stock controls, complete |
 | Calibration control | 128 in-calibration prompts × six published configurations plus stock DFlash, complete | No calibration batch sweep in the team's protocol |
 
 For each completed configuration, the audit matched its recorded parameters to the current runner's configuration, checked the ordered prompt IDs against the locked input or its prescribed batch subset, and verified the hash of the successful native output records. All 1,856 Standard serial and 3,840 Standard batched hierarchy replays reproduced the timed outputs. The paper’s original Modal CPU worker independently regraded all 3,072 Standard and 140 calibration code completions. Every pass/fail decision agreed with the local Python 3.12 grader on the same timed output. The recovered OOD inputs and OOD code grading also use the original Modal worker. [Per-configuration grading comparison](measurements/a6000-paper-code-grader-parity.json) [Standard figure and its data](../../../poster/a6000_replica/) · [Grading protocol](protocol.md)
@@ -66,6 +66,24 @@ Final Slurm accounting and the retrieved outputs confirm two completed follow-up
 The last GPU job in the daytime window finished before the 4:14 p.m. cutoff. The cutoff job (`30936568`) exited successfully at 4:15 p.m. The final check of the daytime queue found zero active or pending study jobs.
 
 The A6000 paper smoke retry (`31009170`) passed at 7:31 p.m. Four serial configurations processed six prompts each. Three batch configurations processed 16 prompts each and both traced hierarchies reached eight concurrent requests. The L40S FP8 study (`31002730`) finished at 8:03 p.m. after 11 timed configurations and eight instrumented replays. The A6000 dense control (`31002728`) finished at 10:13 p.m. All seven configurations completed the 128-question panel and all 512 instrumented hierarchy responses reproduced the timed tokens. The 464-prompt Standard suite began at 9:11 p.m. After the dense control finished, the independent 256-prompt batch sweep became eligible for the second slot. It includes stock DFlash at each occupancy. Standard finished at 12:22 a.m. Central on November 30, the batch sweep at 5:28 a.m., and calibration at 6:19 a.m. Slurm recorded a successful exit for each job. [Native A6000 smoke summary](measurements/a6000-paper-smoke.json)
+
+## Verified A6000 paper replication on OOD
+
+The OOD serial hierarchy reached 1.46× [1.41, 1.52] exact and 1.87× [1.79, 1.96] at δ = 1 versus stock DFlash. Against tuned DFlash at matching thresholds the OOD speedups were 1.36× [1.32, 1.42] and 1.58× [1.52, 1.64]. At batch 8 on the OOD subset, exact hierarchy reached 0.77× [0.71, 0.87] and relaxed hierarchy reached 0.91× [0.85, 0.99] versus stock DFlash.
+
+| OOD benchmark | Prompts | Exact vs stock DFlash | δ = 1 vs stock DFlash | Exact / relaxed tokens per BF16 check |
+|---|---:|---:|---:|---:|
+| SVAMP | 128 | 1.71× [1.57, 1.88] | 2.17× [1.96, 2.41] | 22.82 / 45.31 |
+| BigCodeBench | 128 | 1.44× [1.39, 1.49] | 1.66× [1.56, 1.75] | 23.47 / 42.30 |
+| Chat | 32 | 1.32× [1.27, 1.38] | 1.86× [1.73, 1.98] | 12.73 / 46.81 |
+| Translation | 32 | 1.63× [1.51, 1.74] | 1.78× [1.67, 1.90] | 15.77 / 22.78 |
+| All OOD | 320 | 1.46× [1.41, 1.52] | 1.87× [1.79, 1.96] | 18.23 / 43.90 |
+
+On SVAMP, stock DFlash scored 123/128, exact hierarchy scored 121/128 and relaxed hierarchy scored 123/128.
+
+On BigCodeBench, stock DFlash scored 70/128, exact hierarchy scored 70/128 and relaxed hierarchy scored 73/128.
+
+Exact hierarchy matched the independent plain BF16 output on 246/320 prompts. At the first differing token, 2 prompts exceeded the 0.25-nat tolerance. [All serial measurements](measurements/a6000-paper-ood.json) · [All batch measurements](measurements/a6000-paper-ood-batch.json) · [Poster figure](../../../poster/a6000_replica/)
 
 ## A6000 paper replication on Standard
 
