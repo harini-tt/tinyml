@@ -19,6 +19,13 @@
 \title{Speculate Twice, Verify Once: Bandwidth-Aware Lossy Speculative Decoding}
 \author{Videet Mehta, Harini Thiagarajan, Anirudh Chari, Ben Volokh}
 \newcommand{\sized}[2]{\fontsize{#1}{#2}\selectfont}
+% Four-model table cells: speedup, then accepted tokens per BF16 call in smaller grey type.
+% \spdl greys a speedup below 1x; \spdb bolds a headline pooled win.
+\newcommand{\tokcall}[1]{{\sized{19}{24}\color{muted!75!white}\,/\,#1}}
+\newcommand{\spd}[2]{#1\(\times\)\tokcall{#2}}
+\newcommand{\spdb}[2]{{\bfseries\boldmath#1\(\times\)}\tokcall{#2}}
+\newcommand{\spdl}[2]{{\color{muted!85!white}#1\(\times\)}\tokcall{#2}}
+
 \newcommand{\place}[4]{%
   \node[anchor=north west,inner sep=0pt] at ([xshift=#1,yshift=-#2]current page.north west)
   {\begin{minipage}[t]{#3}\raggedright #4\end{minipage}};
@@ -135,23 +142,23 @@
   }
   \place{1.10in}{11.99in}{\col}{%
     \heading{Four-model transfer on L40S}
-    \setup{Standard panel, 464 prompts per model, batch size 1}
+    \setup{Standard panel, 464 prompts per model, batch size 1. Cells: speedup / accepted tokens per BF16 call}
     {\sized{23}{28}\setlength{\tabcolsep}{0.10in}\renewcommand{\arraystretch}{1.30}
     \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
       \toprule
       \textbf{Model} & \textbf{GSM8K} & \textbf{HumanEval} & \textbf{MBPP} & \textbf{MT-Bench} & \textbf{Pooled}\\
       \midrule
       \multicolumn{6}{@{}l}{\textcolor{brand}{\textbf{Exact vs. stock DFlash}}}\\
-      Qwen3-4B & 1.24\(\times\)\,/\, 23.1 & 1.09\(\times\)\,/\, 22.9 & 1.10\(\times\)\,/\, 20.7 & 0.88\(\times\)\,/\, 10.3 & 0.98\(\times\)\,/\, 14.4\\
-      Qwen3-8B & 1.62\(\times\)\,/\, 24.2 & 1.39\(\times\)\,/\, 23.6 & 1.56\(\times\)\,/\, 22.8 & 1.33\(\times\)\,/\, 12.0 & \textbf{1.42\(\times\)}\,/\, 16.8\\
-      Llama 3.1 8B & 1.49\(\times\)\,/\, 16.9 & 1.56\(\times\)\,/\, 17.7 & 1.48\(\times\)\,/\, 14.6 & 1.19\(\times\)\,/\, 12.2 & \textbf{1.34\(\times\)}\,/\, 14.2\\
-      Gemma 4 12B & 1.38\(\times\)\,/\, 27.9 & 1.17\(\times\)\,/\, 23.9 & 1.30\(\times\)\,/\, 23.2 & 0.81\(\times\)\,/\, 11.1 & 0.96\(\times\)\,/\, 16.8\\
+      Qwen3-4B & \spd{1.24}{23.1} & \spd{1.09}{22.9} & \spd{1.10}{20.7} & \spdl{0.88}{10.3} & \spdl{0.98}{14.4}\\
+      Qwen3-8B & \spd{1.62}{24.2} & \spd{1.39}{23.6} & \spd{1.56}{22.8} & \spd{1.33}{12.0} & \spdb{1.42}{16.8}\\
+      Llama 3.1 8B & \spd{1.49}{16.9} & \spd{1.56}{17.7} & \spd{1.48}{14.6} & \spd{1.19}{12.2} & \spdb{1.34}{14.2}\\
+      Gemma 4 12B & \spd{1.38}{27.9} & \spd{1.17}{23.9} & \spd{1.30}{23.2} & \spdl{0.81}{11.1} & \spdl{0.96}{16.8}\\
       \midrule
       \multicolumn{6}{@{}l}{\textcolor{brand}{\textbf{Lossy ($\delta=1$) vs. tuned DFlash at the same slack}}}\\
-      Qwen3-4B & 1.38\(\times\)\,/\, 48.6 & 1.16\(\times\)\,/\, 33.3 & 1.08\(\times\)\,/\, 26.7 & 0.90\(\times\)\,/\, 29.7 & 1.03\(\times\)\,/\, 34.5\\
-      Qwen3-8B & 1.74\(\times\)\,/\, 52.4 & 1.54\(\times\)\,/\, 37.2 & 1.59\(\times\)\,/\, 31.4 & 1.68\(\times\)\,/\, 46.6 & \textbf{1.68\(\times\)}\,/\, 45.7\\
-      Llama 3.1 8B & 1.96\(\times\)\,/\, 49.5 & 1.85\(\times\)\,/\, 35.5 & 1.87\(\times\)\,/\, 28.7 & 1.66\(\times\)\,/\, 47.4 & \textbf{1.80\(\times\)}\,/\, 44.3\\
-      Gemma 4 12B & 1.47\(\times\)\,/\, 52.9 & 1.27\(\times\)\,/\, 37.8 & 1.41\(\times\)\,/\, 33.7 & 0.76\(\times\)\,/\, 25.9 & 0.94\(\times\)\,/\, 34.9\\
+      Qwen3-4B & \spd{1.38}{48.6} & \spd{1.16}{33.3} & \spd{1.08}{26.7} & \spdl{0.90}{29.7} & \spd{1.03}{34.5}\\
+      Qwen3-8B & \spd{1.74}{52.4} & \spd{1.54}{37.2} & \spd{1.59}{31.4} & \spd{1.68}{46.6} & \spdb{1.68}{45.7}\\
+      Llama 3.1 8B & \spd{1.96}{49.5} & \spd{1.85}{35.5} & \spd{1.87}{28.7} & \spd{1.66}{47.4} & \spdb{1.80}{44.3}\\
+      Gemma 4 12B & \spd{1.47}{52.9} & \spd{1.27}{37.8} & \spd{1.41}{33.7} & \spdl{0.76}{25.9} & \spdl{0.94}{34.9}\\
       \bottomrule
     \end{tabular*}\par}
   }
