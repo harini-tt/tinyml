@@ -14,12 +14,18 @@
 \definecolor{teal}{HTML}{176C69}
 \definecolor{rule}{HTML}{CFC5CA}
 \definecolor{pale}{HTML}{F7F1EE}
+\definecolor{dflash}{HTML}{0072B2}
 \setbeamercolor{normal text}{fg=ink,bg=white}
-\newcommand{\postertitle}{Speculate Twice, Verify Once:}
-\newcommand{\postersubtitle}{Hierarchical Speculative Decoding with Lossy Verification}
-\title{\postertitle\ \postersubtitle}
+\title{Speculate Twice, Verify Once: Bandwidth-Aware Lossy Speculative Decoding}
 \author{Videet Mehta, Harini Thiagarajan, Anirudh Chari, Ben Volokh}
 \newcommand{\sized}[2]{\fontsize{#1}{#2}\selectfont}
+% Four-model table cells: speedup, then accepted tokens per BF16 call in smaller grey type.
+% \spdl greys a speedup below 1x; \spdb bolds a headline pooled win.
+\newcommand{\tokcall}[1]{{\sized{19}{24}\color{muted!75!white}\,/\,#1}}
+\newcommand{\spd}[2]{#1\(\times\)\tokcall{#2}}
+\newcommand{\spdb}[2]{{\bfseries\boldmath#1\(\times\)}\tokcall{#2}}
+\newcommand{\spdl}[2]{{\color{muted!85!white}#1\(\times\)}\tokcall{#2}}
+
 \newcommand{\place}[4]{%
   \node[anchor=north west,inner sep=0pt] at ([xshift=#1,yshift=-#2]current page.north west)
   {\begin{minipage}[t]{#3}\raggedright #4\end{minipage}};
@@ -41,12 +47,12 @@
 \begin{tikzpicture}[remember picture,overlay]
   \fill[masthead] (current page.north west) rectangle ([yshift=-4.83in]current page.north east);
   \fill[headrule] ([yshift=-4.83in]current page.north west) rectangle ([yshift=-4.93in]current page.north east);
-  \place{1.10in}{0.53in}{33.8in}{%
+  \place{1.10in}{0.70in}{33.8in}{%
     \color{white}
-    {\sized{98}{104}\bfseries \postertitle\par}
-    \vspace{0.06in}
-    {\sized{79}{90}\bfseries \postersubtitle\par}
-    \vspace{0.22in}
+    {\sized{98}{104}\bfseries Speculate Twice, Verify Once\par}
+    \vspace{0.10in}
+    {\sized{50}{58}Bandwidth-Aware Lossy Speculative Decoding\par}
+    \vspace{0.30in}
     {\sized{32}{39}Videet Mehta\quad Harini Thiagarajan\quad Anirudh Chari\quad Ben Volokh\par}
     \vspace{0.07in}
     {\sized{25}{30}\color{white!85!masthead}Massachusetts Institute of Technology\par}
@@ -54,83 +60,68 @@
   \fill[pale] ([xshift=1.10in,yshift=-5.42in]current page.north west)
     rectangle ([xshift=-1.10in,yshift=-11.68in]current page.north east);
   \place{1.52in}{5.74in}{16.0in}{%
-    {\sized{34}{40}\bfseries From replica features to verified tokens\par}
-    \vspace{0.19in}
-    \begin{tikzpicture}[
-      tile/.style={anchor=center,minimum width=0.90in,minimum height=0.43in,
-        rounded corners=3pt,inner sep=0pt,line width=1pt,font=\sized{24}{27}},
-      feature/.style={fill=blue!19!white,draw=blue!34!muted,line width=0.9pt},
-      seed/.style={tile,minimum width=0.54in,fill=accent!23!white,draw=accent,font=\sized{18}{21}},
-      mask/.style={tile,minimum width=0.54in,fill=teal!12!white,draw=teal!50!white,
-        dashed,text=teal,font=\sized{17}{20}},
-      proposal/.style={tile,fill=blue!7!white,draw=blue!26!muted},
-      replica/.style={tile,fill=accent!7!white,draw=accent!42!white},
-      correction/.style={tile,fill=accent!23!white,draw=accent,text=accent},
-      keep/.style={tile,fill=teal!15!white,draw=teal!65!white},
-      reject/.style={tile,fill=red!10!white,draw=red!55!black,text=red!55!black},
-      discard/.style={tile,draw=rule,dashed,text=muted!78!white},
-      emit/.style={tile,fill=teal,draw=teal,text=white},
-      frame/.style={fill=white,draw=rule,line width=0.85pt,rounded corners=5pt},
-      label/.style={anchor=west,inner sep=0pt,font=\sized{19}{23}\bfseries,text=ink},
-      detail/.style={anchor=center,inner sep=0pt,font=\sized{17}{20},text=muted},
-      arrow/.style={-{Latex[length=0.13in]},draw=muted,line width=1.10pt}
+    {\sized{34}{40}\bfseries Two drafting stages, one BF16 pass\par}
+    \vspace{0.24in}
+    \begin{tikzpicture}[x=1in,y=1in,
+      model/.style={anchor=center,draw,line width=1.6pt,fill=white,minimum width=3.65in,minimum height=0.95in,
+        align=center,inner sep=0pt,font=\sized{27}{32}\bfseries,text=ink},
+      flow/.style={-{Latex[length=0.17in,width=0.13in]},line width=1.4pt,draw=muted},
+      lab/.style={font=\sized{22}{26},text=ink,inner sep=0pt},
+      note/.style={anchor=center,font=\sized{21}{25},text=muted,inner sep=0pt},
+      panel/.style={font=\sized{24}{28}\bfseries,text=ink,anchor=west,inner sep=0pt},
+      tok/.style={anchor=center,minimum width=0.72in,minimum height=0.42in,inner sep=0pt,line width=1.3pt,
+        font=\sized{26}{28}},
+      draft/.style={tok,draw=dflash,fill=white,text=ink},
+      own/.style={tok,draw=accent,fill=accent!22!white,text=ink},
+      keep/.style={tok,draw=ink,fill=white,text=ink},
+      reject/.style={tok,draw=red!60!black,fill=red!8!white,text=red!60!black},
+      drop/.style={tok,draw=rule,dashed,text=muted!70!white},
+      bf/.style={tok,draw=ink,fill=ink,text=white},
+      rowlab/.style={font=\sized{22}{26}\bfseries,anchor=west,inner sep=0pt,text=ink},
+      rownote/.style={font=\sized{21}{25},anchor=west,inner sep=0pt,text=ink}
     ]
-      \draw[frame] (0,0) rectangle (15.82in,-1.68in);
-      \node[label] at (0.22in,-0.27in) {Round 1};
-      \node[detail,anchor=west] at (0.22in,-0.70in) {Replica features};
-      \foreach \x in {2.15,2.67,3.19}
-        \draw[feature] (\x in,-0.60in) rectangle ++(0.38in,-0.20in);
-      \node[detail,anchor=west,font=\sized{15}{18}] at (0.22in,-1.26in) {Seed + masks};
-      \node[seed] at (1.92in,-1.26in) {$s$};
-      \foreach \x in {2.52,3.12,3.72}
-        \node[mask] at (\x in,-1.26in) {?};
+      % (a) The three models. The inner loop runs between the drafter and the replica;
+      % the BF16 target runs once per buffer.
+      \node[panel] at (0,0) {(a) Models and loops\quad{\mdseries\color{muted}Qwen3-8B, L40S, $\delta=1$}};
+      \node[model,draw=dflash] (D) at (1.825,-0.93)
+        {DFlash drafter\\{\sized{22}{26}\mdseries\color{muted}INT4, 16 tokens per pass}};
+      \node[model,draw=accent] (R) at (8.0,-0.93)
+        {4-bit replica\\{\sized{22}{26}\mdseries\color{muted}NVFP4 weights, BF16 math}};
+      \node[model,draw=ink,line width=2.2pt] (T) at (14.135,-0.93)
+        {BF16 target\\{\sized{22}{26}\mdseries\color{muted}one pass per buffer}};
+      \draw[flow] (3.65,-0.75) -- node[lab,above=0.09in] {16-token block} (6.175,-0.75);
+      \draw[flow] (6.175,-1.13) -- node[lab,below=0.09in] {replica features} (3.65,-1.13);
+      \draw[flow] (9.825,-0.75) -- node[lab,above=0.09in] {$K$-token buffer} (12.31,-0.75);
+      \draw[flow] (12.31,-1.13) -- node[lab,below=0.09in] {commit} (9.825,-1.13);
+      \draw[rule,line width=1pt] (0.05,-1.60) -- (9.65,-1.60);
+      \node[note,anchor=north] at (4.85,-1.66)
+        {The replica adds about 4.1 tokens per round to a 64-token buffer.};
+      \draw[rule,line width=1pt] (10.1,-1.60) -- (15.9,-1.60);
+      \node[note,anchor=north] at (13.03,-1.66) {46 tokens per BF16 pass vs.\ 4.8 with DFlash};
 
-      \draw[muted,line width=1.10pt] (3.67in,-0.70in) -- (4.12in,-0.70in)
-        -- (4.12in,-1.26in) -- (4.01in,-1.26in);
-      \draw[arrow] (4.12in,-0.93in) -- (4.57in,-0.93in);
-      \draw[fill=teal!10!white,draw=teal,line width=1.1pt,rounded corners=4pt]
-        (4.65in,-0.54in) rectangle (7.12in,-1.32in);
-      \node[detail,font=\sized{21}{24}\bfseries,text=ink] at (5.885in,-0.79in) {INT4 DFlash};
-      \node[detail] at (5.885in,-1.08in) {Drafts in parallel};
-      \draw[arrow] (7.20in,-0.93in) -- (7.86in,-0.93in);
-      \node[detail] at (9.39in,-0.51in) {Proposed block};
-      \foreach \x/\token in {8.39/a,9.39/b,10.39/x}
-        \node[proposal] at (\x in,-0.93in) {$\token$};
-      \draw[arrow] (10.92in,-0.93in) -- (12.17in,-0.93in);
-      \node[detail] at (13.70in,-0.51in) {4-bit replica checks and appends};
-      \node[replica] at (12.70in,-0.93in) {$a$};
-      \node[replica] at (13.70in,-0.93in) {$b$};
-      \node[correction] at (14.70in,-0.93in) {$c$};
-      \node[detail] at (13.70in,-1.43in) {Replica updates its context features};
-      \draw[arrow] (13.70in,-1.70in) -- (13.70in,-1.86in);
-
-      \draw[frame] (0,-1.89in) rectangle (15.82in,-2.46in);
-      \node[label] at (0.22in,-2.175in) {Round 2};
-      \node[detail,anchor=west] at (1.55in,-2.175in) {DFlash drafts again using updated replica features};
-      \foreach \x/\token in {8.39/d,9.39/e,10.39/y}
-        \node[proposal] at (\x in,-2.175in) {$\token$};
-      \draw[arrow] (10.92in,-2.175in) -- (12.17in,-2.175in);
-      \node[replica] at (12.70in,-2.175in) {$d$};
-      \node[replica] at (13.70in,-2.175in) {$e$};
-      \node[correction] at (14.70in,-2.175in) {$f$};
-      \draw[arrow] (13.70in,-2.48in) -- (13.70in,-2.64in);
-
-      \draw[frame] (0,-2.67in) rectangle (15.82in,-4.24in);
-      \node[label] at (0.22in,-2.93in) {Buffer after two rounds};
-      \node[label,font=\sized{17}{21}\bfseries] at (0.22in,-3.45in) {BF16 checks the full buffer in one pass};
-      \node[label] at (0.22in,-3.97in) {Commit and restart};
-      \draw[rule,line width=0.75pt] (0.22in,-3.19in) -- (15.60in,-3.19in);
-      \draw[rule,line width=0.75pt] (0.22in,-3.71in) -- (15.60in,-3.71in);
-      \foreach \x/\token in {5.88/a,7.51/b,9.14/c,10.77/d,12.40/e,14.03/f}
-        \node[replica] at (\x in,-2.93in) {$\token$};
-      \foreach \x/\token in {5.88/a,7.51/b,9.14/c} {
-        \node[keep] at (\x in,-3.45in) {$\token$};
-        \node[keep] at (\x in,-3.97in) {$\token$};
+      % (b) One outer step with K = 6.
+      \node[panel] at (0,-2.28) {(b) One outer step};
+      \node[note] at (3.85,-2.64) {round 1};
+      \node[note] at (6.60,-2.64) {round 2};
+      \node[rowlab] at (0,-3.02) {Buffer};
+      \node[rowlab] at (0,-3.53) {BF16 check};
+      \node[rowlab] at (0,-4.04) {Commit};
+      \foreach \x/\t in {3.00/a,3.85/b,5.75/d,6.60/e} \node[draft] at (\x,-3.02) {$\t$};
+      \node[own] at (4.70,-3.02) {$c$};
+      \node[own] at (7.45,-3.02) {$f$};
+      \draw[muted,line width=1pt,dashed] (5.225,-2.80) -- (5.225,-3.24);
+      \foreach \x/\t in {3.00/a,3.85/b,4.70/c} {
+        \node[keep] at (\x,-3.53) {$\t$};
+        \node[keep] at (\x,-4.04) {$\t$};
       }
-      \node[reject] at (10.77in,-3.45in) {$d^{\times}$};
-      \node[discard] at (12.40in,-3.45in) {$e$};
-      \node[discard] at (14.03in,-3.45in) {$f$};
-      \node[emit] at (10.77in,-3.97in) {$d_P$};
+      \node[reject] at (5.75,-3.53) {$d^{\times}$};
+      \node[drop] at (6.60,-3.53) {$e$};
+      \node[drop] at (7.45,-3.53) {$f$};
+      \node[bf] at (5.75,-4.04) {$g$};
+      \node[rownote] at (8.55,-3.02)
+        {The buffer mixes \textcolor{dflash}{DFlash drafts} and \textcolor{accent}{replica corrections}.};
+      \node[rownote] at (8.55,-3.53) {BF16 rejects $d$ and discards $e$ and $f$.};
+      \node[rownote] at (8.55,-4.04) {BF16 keeps $a$, $b$, $c$ and emits $g$ next.};
     \end{tikzpicture}\par
   }
   \place{18.37in}{5.74in}{16.0in}{%
@@ -142,59 +133,39 @@
         \underbrace{\log p(g_i\mid h_i)-\log p(d_i\mid h_i)}_{\text{BF16 logit gap in nats}}
         \;\leq\; \delta$}
       \]\par}
-    \copytext{\noindent Exact mode requires $d_i=g_i$. Relaxed mode also accepts proposals within $\delta$ when neither token is a stop token. At the first rejection, emit $g_i$ and discard the remaining draft.}
-  }
-  \place{1.52in}{10.72in}{16.0in}{%
-    \begin{tikzpicture}[
-      key swatch/.style={rounded corners=2pt,line width=0.9pt},
-      key label/.style={anchor=west,inner sep=0pt,font=\sized{16}{20},text=ink}
-    ]
-      \draw[key swatch,fill=accent!23!white,draw=accent] (0,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (0.37in,0.115in) {Replica correction};
-      \draw[key swatch,fill=teal!15!white,draw=teal!65!white] (3.54in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (3.91in,0.115in) {BF16 accepts};
-      \draw[key swatch,fill=red!10!white,draw=red!55!black] (6.46in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (6.83in,0.115in) {First rejection};
-      \draw[key swatch,draw=rule,dashed] (9.56in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (9.93in,0.115in) {Discarded};
-      \draw[key swatch,fill=teal,draw=teal] (12.05in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (12.42in,0.115in) {BF16 replacement};
-    \end{tikzpicture}\par
+    \copytext{\noindent Exact mode accepts only $d_i=g_i$. Lossy mode also accepts a different token if the gap is at most $\delta$ and neither token is a stop token. At the first rejection, the verifier emits $g_i$ and discards the rest of the draft.}
   }
   \place{1.52in}{11.19in}{32.9in}{%
     {\sized{23}{29}\color{brand}\bfseries
-    The hierarchy finished the L40S Standard panel $1.68\times$ faster for Qwen3-8B and
-    $1.80\times$ faster for Llama 3.1 8B than tuned DFlash at one nat of slack.\par}
+    On the L40S Standard panel, the hierarchy runs $1.68\times$ as fast as tuned DFlash for Qwen3-8B and $1.80\times$ for Llama 3.1 8B at one nat of slack.\par}
   }
   \place{1.10in}{11.99in}{\col}{%
     \heading{Four-model transfer on L40S}
-    \setup{Standard panel, 464 prompts per model, batch size 1}
+    \setup{Standard panel, 464 prompts per model, batch size 1. Each cell shows speedup and accepted tokens per BF16 call.}
     {\sized{23}{28}\setlength{\tabcolsep}{0.10in}\renewcommand{\arraystretch}{1.30}
     \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
       \toprule
       \textbf{Model} & \textbf{GSM8K} & \textbf{HumanEval} & \textbf{MBPP} & \textbf{MT-Bench} & \textbf{Pooled}\\
       \midrule
       \multicolumn{6}{@{}l}{\textcolor{brand}{\textbf{Exact vs. stock DFlash}}}\\
-      Qwen3-4B & 1.24\(\times\)\,/\, 23.1 & 1.09\(\times\)\,/\, 22.9 & 1.10\(\times\)\,/\, 20.7 & 0.88\(\times\)\,/\, 10.3 & 0.98\(\times\)\,/\, 14.4\\
-      Qwen3-8B & 1.62\(\times\)\,/\, 24.2 & 1.39\(\times\)\,/\, 23.6 & 1.56\(\times\)\,/\, 22.8 & 1.33\(\times\)\,/\, 12.0 & \textbf{1.42\(\times\)}\,/\, 16.8\\
-      Llama 3.1 8B & 1.49\(\times\)\,/\, 16.9 & 1.56\(\times\)\,/\, 17.7 & 1.48\(\times\)\,/\, 14.6 & 1.19\(\times\)\,/\, 12.2 & \textbf{1.34\(\times\)}\,/\, 14.2\\
-      Gemma 4 12B & 1.38\(\times\)\,/\, 27.9 & 1.17\(\times\)\,/\, 23.9 & 1.30\(\times\)\,/\, 23.2 & 0.81\(\times\)\,/\, 11.1 & 0.96\(\times\)\,/\, 16.8\\
+      Qwen3-4B & \spd{1.24}{23.1} & \spd{1.09}{22.9} & \spd{1.10}{20.7} & \spdl{0.88}{10.3} & \spdl{0.98}{14.4}\\
+      Qwen3-8B & \spd{1.62}{24.2} & \spd{1.39}{23.6} & \spd{1.56}{22.8} & \spd{1.33}{12.0} & \spdb{1.42}{16.8}\\
+      Llama 3.1 8B & \spd{1.49}{16.9} & \spd{1.56}{17.7} & \spd{1.48}{14.6} & \spd{1.19}{12.2} & \spdb{1.34}{14.2}\\
+      Gemma 4 12B & \spd{1.38}{27.9} & \spd{1.17}{23.9} & \spd{1.30}{23.2} & \spdl{0.81}{11.1} & \spdl{0.96}{16.8}\\
       \midrule
-      \multicolumn{6}{@{}l}{\textcolor{brand}{\textbf{Relaxed ($\delta=1$) vs. tuned DFlash at the same slack}}}\\
-      Qwen3-4B & 1.38\(\times\)\,/\, 48.6 & 1.16\(\times\)\,/\, 33.3 & 1.08\(\times\)\,/\, 26.7 & 0.90\(\times\)\,/\, 29.7 & 1.03\(\times\)\,/\, 34.5\\
-      Qwen3-8B & 1.74\(\times\)\,/\, 52.4 & 1.54\(\times\)\,/\, 37.2 & 1.59\(\times\)\,/\, 31.4 & 1.68\(\times\)\,/\, 46.6 & \textbf{1.68\(\times\)}\,/\, 45.7\\
-      Llama 3.1 8B & 1.96\(\times\)\,/\, 49.5 & 1.85\(\times\)\,/\, 35.5 & 1.87\(\times\)\,/\, 28.7 & 1.66\(\times\)\,/\, 47.4 & \textbf{1.80\(\times\)}\,/\, 44.3\\
-      Gemma 4 12B & 1.47\(\times\)\,/\, 52.9 & 1.27\(\times\)\,/\, 37.8 & 1.41\(\times\)\,/\, 33.7 & 0.76\(\times\)\,/\, 25.9 & 0.94\(\times\)\,/\, 34.9\\
+      \multicolumn{6}{@{}l}{\textcolor{brand}{\textbf{Lossy ($\delta=1$) vs. tuned DFlash at the same slack}}}\\
+      Qwen3-4B & \spd{1.38}{48.6} & \spd{1.16}{33.3} & \spd{1.08}{26.7} & \spdl{0.90}{29.7} & \spd{1.03}{34.5}\\
+      Qwen3-8B & \spd{1.74}{52.4} & \spd{1.54}{37.2} & \spd{1.59}{31.4} & \spd{1.68}{46.6} & \spdb{1.68}{45.7}\\
+      Llama 3.1 8B & \spd{1.96}{49.5} & \spd{1.85}{35.5} & \spd{1.87}{28.7} & \spd{1.66}{47.4} & \spdb{1.80}{44.3}\\
+      Gemma 4 12B & \spd{1.47}{52.9} & \spd{1.27}{37.8} & \spd{1.41}{33.7} & \spdl{0.76}{25.9} & \spdl{0.94}{34.9}\\
       \bottomrule
     \end{tabular*}\par}
-    \vspace{0.18in}
-    \copytext{Cells show speedup / accepted draft tokens per BF16 call. Pooled uses all 464 prompts. Replicas used 276 calibration sequences for Qwen3-8B and 32 for the other models.}
   }
   \place{18.55in}{11.99in}{\col}{%
     \heading{Task accuracy stays close to BF16 on average}
     \setup{Qwen3-8B, L40S, batch size 1, five graded math and code benchmarks}
     \chart{5.25in}{readable-quality.pdf}
-    \copytext{At one nat, the hierarchy scores lower than BF16 on HumanEval and higher on BigCodeBench. The right panel shows mean first-disagreement gaps on Standard with both methods at one nat.}
+    \copytext{At one nat of slack, the hierarchy trails BF16 on HumanEval and scores higher on BigCodeBench. At the first disagreement with BF16 on Standard, the hierarchy has a smaller average logit gap than DFlash.}
   }
   \place{1.10in}{20.65in}{\col}{%
     \heading{Speed and acceptance by benchmark}
@@ -207,33 +178,33 @@
       \node[anchor=west,inner sep=0pt,align=left,font=\sized{17}{21}\bfseries,text=ink]
         at (0,-4.36in) {Tokens per\\BF16 pass};
     \end{tikzpicture}\par\vspace{0.20in}
-    \copytext{At one nat, the hierarchy beats direct DFlash on all seven benchmarks.}
+    \copytext{With both methods using one nat of slack, the hierarchy runs faster than DFlash on all seven benchmarks.}
   }
   \place{18.55in}{20.65in}{\col}{%
     \heading{Baselines against greedy BF16}
     \setup{Qwen3-8B, L40S, Standard, batch size 1}
     \chart{5.54in}{readable-baselines.pdf}
-    \copytext{Dashed lines mark greedy BF16. At one nat, the hierarchy reaches $5.97\times$ while retaining the BF16 verifier.}
+    \copytext{With one nat of slack, the hierarchy runs $5.97\times$ as fast as greedy BF16 while still using BF16 to verify the buffer.}
   }
   \place{1.10in}{28.76in}{\col}{%
-    \heading{Slack raises acceptance with little change in output length}
+    \heading{Slack raises acceptance with little change in length}
     \setup{Qwen3-8B, L40S, Standard, batch size 1, $K=64$}
     \chart{5.18in}{readable-slack.pdf}
-    \copytext{One nat raises acceptance from 49\% to 91\% and speedup versus DFlash at the same threshold from $0.88\times$ to $1.62\times$. Mean hierarchy output length stays within 1\% of BF16 across the sweep.}
+    \copytext{At one nat of slack, draft acceptance rises from 49\% to 91\% and speedup over DFlash at the same threshold rises from $0.88\times$ to $1.62\times$. Average output length stays within 1\% of greedy BF16 across the sweep.}
   }
   \place{18.55in}{28.76in}{\col}{%
-    \heading{Buffer size interacts with verification}
+    \heading{Larger buffers benefit from lossy verification}
     \setup{Qwen3-8B, L40S, Standard, batch size 1}
     \chart{5.18in}{readable-buffer.pdf}
-    \copytext{Relaxed verification makes larger buffers viable. Exact checking slows down as buffers grow, and the risk cap avoids some of that loss.}
+    \copytext{As the buffer grows, exact verification accepts a smaller share of draft tokens and slows down. A risk cap limits the slowdown, while one nat of slack lets the hierarchy use larger buffers and still beat DFlash.}
   }
   \place{1.10in}{37.03in}{\col}{%
     \heading{Speedup narrows at higher batch sizes}
     \setup{Qwen3-8B, L40S, fixed-round hierarchy, 256 Standard prompts}
     \chart{5.54in}{readable-batch.pdf}
-    \copytext{With one nat of slack, the fixed-round gain falls from $1.21\times$ at batch 1 to $1.04\times$ at batch 8 versus tuned DFlash at the same batch size and threshold.}
+    \copytext{At one nat of slack, the hierarchy's speedup over tuned DFlash falls from $1.21\times$ at batch size 1 to $1.04\times$ at batch size 8.}
     \vspace{0.10in}
-    \copytext{At batch 8 on A6000 Untouched (192 prompts), speedups vs. stock DFlash were $0.77\times$ exact and $0.91\times$ relaxed.}
+    \copytext{On the A6000 at batch size 8, the hierarchy reaches $0.77\times$ of stock DFlash speed with exact verification and $0.91\times$ with lossy verification on 192 Untouched prompts.}
   }
   \place{18.55in}{37.03in}{\col}{%
     \heading{Hardware transfer and replica precision}
@@ -241,7 +212,7 @@
     {\sized{21}{25}\setlength{\tabcolsep}{0.16in}\renewcommand{\arraystretch}{1.06}
     \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
       \toprule
-      \textbf{Panel} & \textbf{GPU} & \textbf{Exact} & \textbf{Relaxed ($\delta=1$)}\\
+      \textbf{Panel} & \textbf{GPU} & \textbf{Exact} & \textbf{Lossy ($\delta=1$)}\\
       \midrule
       Standard (464) & L40S & \(1.32\times\) [1.28, 1.35] & \(1.68\times\) [1.62, 1.73]\\
        & RTX A6000 & \(1.26\times\) [1.22, 1.30] & \(1.57\times\) [1.52, 1.62]\\
@@ -251,17 +222,30 @@
       \bottomrule
     \end{tabular*}\par}
     \vspace{0.10in}
-    {\sized{19}{24}\color{muted}Speedup vs. tuned DFlash on the same GPU and at the same slack (95\% CI). Panels share 32 chat prompts.\par}
+    {\sized{19}{24}\color{muted}Speedup over tuned DFlash on the same GPU and at the same slack (95\% CI). Both panels share 32 chat prompts.\par}
     \vspace{0.14in}
     \chart{4.31in}{readable-precision.pdf}
-    \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.31\times$ exact and $1.63\times$ relaxed.}
+    \copytext{NVFP4 leads at $1.31\times$ exact and $1.63\times$ lossy. On both GPUs, Marlin runs 4-bit weights with BF16 arithmetic.}
   }
-  \place{1.10in}{46.42in}{33.8in}{%
-    {\color{brand}\hrule height 1.5pt}\vspace{0.20in}
-    {\sized{21}{26}\textbf{Reading the results.}
-      Speedup divides total baseline time by total method time. Error bars show paired 95\% intervals.
-      Standard includes GSM8K, HumanEval, MBPP and first-turn MT-Bench.
-      \hfill \href{https://github.com/harini-tt/tinyml}{\color{brand}\textbf{github.com/harini-tt/tinyml}}\par}
+  \place{1.10in}{46.04in}{33.8in}{%
+    {\color{brand}\hrule height 1.5pt}\vspace{0.11in}
+    {\sized{21}{24}\bfseries\color{brand}References\par}
+    \vspace{0.035in}
+    {\sized{17}{22}\color{muted}
+    \begin{tabular}{@{}p{10.7in}@{\hspace{0.85in}}p{10.7in}@{\hspace{0.85in}}p{10.7in}@{}}
+      \href{https://arxiv.org/abs/2211.17192}{Leviathan et al. \textit{Fast Inference from Transformers via Speculative Decoding}. ICML 2023.}
+      & \href{https://arxiv.org/abs/2510.01336}{Kumar et al. \textit{HiSpec: Hierarchical Speculative Decoding for LLMs}. 2025.}
+      & \href{https://arxiv.org/abs/2610.23818}{Wang et al. \textit{Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding}. 2026.}\\
+      \href{https://arxiv.org/abs/2503.01840}{Li et al. \textit{EAGLE-3: Scaling up Inference Acceleration via Training-Time Test}. NeurIPS 2025.}
+      & \href{https://proceedings.mlr.press/v267/tiwari25b.html}{Tiwari et al. \textit{QuantSpec: Self-Speculative Decoding with Hierarchical Quantized KV Cache}. ICML 2025.}
+      & \href{https://huggingface.co/Qwen/Qwen3.5-9B}{Qwen Team. \textit{Qwen3.5-9B} model card. Architecture and generation configuration.}\\
+      \href{https://arxiv.org/abs/2602.06036}{Chen, Liang, and Liu. \textit{DFlash: Block Diffusion for Flash Speculative Decoding}. 2026.}
+      & \href{https://arxiv.org/abs/2505.22179}{Zhang et al. \textit{Speculative Decoding Meets Quantization}. 2025.}
+      & \href{https://huggingface.co/modal-labs/Qwen3.5-9B-DFlash}{Modal Labs. \textit{Qwen3.5-9B-DFlash} model card. Checkpoint and block-size benchmarks.}\\
+      \href{https://arxiv.org/abs/2404.11912}{Sun et al. \textit{TriForce: Hierarchical Speculative Decoding for Long Sequences}. COLM 2024.}
+      & \href{https://research.google/pubs/distillspec-improving-speculative-decoding-via-knowledge-distillation/}{Zhou et al. \textit{DistillSpec: Improving Speculative Decoding via Knowledge Distillation}. ICLR 2024.}
+      & \href{https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-DFlash-NVFP4}{NVIDIA. \textit{Nemotron-3.5-Bolt-E4B DFlash NVFP4} draft checkpoint. Model card, 2026.}\\
+    \end{tabular}\par}
   }
 \end{tikzpicture}
 \end{frame}

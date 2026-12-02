@@ -88,7 +88,7 @@ legend(fig,ax,5); save(fig,'readable-quality',top=.85)
 
 # Baseline tradeoff. Keep the high speed of the unchecked replica visible.
 arms=[
-    ('quantspec_g8','QuantSpec', '#008B6F'),('direct_stock_d0','Stock DFlash','#56B4E9'),
+    ('direct_stock_d0','Stock DFlash','#56B4E9'),
     ('direct_d0','Tuned DFlash, exact',blue),('direct_d1','Tuned DFlash, δ = 1',blue),
     ('hier_d0','Hierarchy, exact',peach),('hier_d05','Hierarchy, δ = 0.5','#AE592B'),
     ('hier_d1','Hierarchy, δ = 1',orange),('replica_dflash','4-bit final verifier','#B16B9E')]
@@ -99,11 +99,11 @@ colors=[c for _,_,c in arms]
 ax.barh(y,speed,color=colors,height=.56,xerr=ci,error_kw={'elinewidth':.75,'ecolor':ink,'capsize':1.5})
 tt.barh(y,values(seq,'mean_ttft_ms'),color=colors,height=.56)
 ax.set(yticks=y,yticklabels=[label for _,label,_ in arms],xlim=(0,9))
-ax.invert_yaxis(); tt.set(xlim=(0,150))
+ax.invert_yaxis(); tt.set(xlim=(0,70))
 parity(ax,axis='x')
 parity(tt,float(std['bf16']['mean_ttft_ms']),'x')
 for a0 in (ax,tt): grid(a0,'x')
-note(ax,6.42,6,'5.97×',orange,offset=(4,-2.5),ha='left')
+note(ax,6.42,[k for k,_,_ in arms].index('hier_d1'),'5.97×',orange,offset=(4,-2.5),ha='left')
 title(ax,'Speedup vs. greedy BF16 (×)')
 title(tt,'Time to first token (ms)')
 save(fig,'readable-baselines')
@@ -135,7 +135,7 @@ fig,(keep,tok,sp)=frame(widths=(1,1,1),height=2.16)
 for line,label,color,mark,style in (
     ('Exact','Exact',peach,'o','-'),
     ('Exact + risk cap','Exact + risk cap',burgundy,'s',':'),
-    ('Lossy (δ=1.0)','Relaxed (δ = 1)',orange,'^','--')):
+    ('Lossy (δ=1.0)','Lossy (δ = 1)',orange,'^','--')):
     data=sorted((r for r in buf if r['kind']=='hier' and r['line']==line),key=lambda r:int(r['buffer']))
     x=np.arange(len(data))
     keep.plot(x,values(data,'acceptance_pct'),color=color,marker=mark,ls=style,label=label)
@@ -180,7 +180,7 @@ save(fig,'readable-batch',top=.86)
 precision=rows('precision')
 fig,ax=plt.subplots(figsize=(6.75,1.62))
 y=np.arange(4)
-for delta,dy,c,m,label in (('0',-.13,peach,'s','Exact (K = 48)'),('1',.13,orange,'o','Relaxed (δ = 1, K = 64)')):
+for delta,dy,c,m,label in (('0',-.13,peach,'s','Exact (K = 48)'),('1',.13,orange,'o','Lossy (δ = 1, K = 64)')):
     keys=['int4','nvfp4','int8','fp8']
     paired=[next(r for r in precision if r['dataset']=='all' and r['format']==key and r['delta']==delta) for key in keys]
     vals,ci=bounds(paired,'wall_vs_matched','wall_vs_matched_lo','wall_vs_matched_hi')
