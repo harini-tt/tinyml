@@ -1,5 +1,7 @@
 # Poster figures
 
+The [final table-version poster](final/) includes the print PDF, Beamer source, vector figures and rebuild instructions. The [draft archive](beamer/) contains both layouts and earlier figure exports.
+
 This folder collects every figure that could go on the final research poster, along with the
 code that draws it. After all experiments are done, one agent will read this folder, choose the
 figures, restyle them to match each other at poster size, and lay out the poster. That only
@@ -103,3 +105,4 @@ Then check:
 | Folder | Owner | Figures | Status |
 |---|---|---|---|
 | [exp34_sweeps](exp34_sweeps/) | Videet | δ sweep, output length, buffer K sweep (Qwen3-8B, L40S) | draft |
+| [exp1_four_models](exp1_four_models/) | Ben | Four-model speedup and acceptance, speedup by benchmark, and Gemma decode profile (L40S) | draft |

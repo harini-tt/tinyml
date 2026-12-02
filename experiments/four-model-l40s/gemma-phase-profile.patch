@@ -1,0 +1,39 @@
+--- a/sglang_engine/exp2_runner.py
++++ b/sglang_engine/exp2_runner.py
+@@ -457,6 +457,8 @@
+             extra_env["TINYML_BATCHED_HIER_ROUNDS"] = str(arm.fixed_rounds)
+         if trace_path is not None:
+             extra_env["TINYML_HIER_TRACE"] = str(trace_path)
++    if "gemma_phase_path" in study:
++        extra_env["TINYML_GEMMA_PROFILE_PATH"] = study["gemma_phase_path"]
+     sglang_opts["extra_env"] = extra_env
+
+     # Experiment.delta stays 0.0 because relaxed verification runs inside the plugin hook.
+--- a/sglang_plugin/tinyml_sglang/plugin.py
++++ b/sglang_plugin/tinyml_sglang/plugin.py
+@@ -40,7 +40,7 @@
+
+         HookRegistry.register(SCHEME, prepare_vocab, HookType.AROUND)
+     mode = selected_mode()
+-    if mode is None:
++    if mode is None and not os.environ.get("TINYML_GEMMA_PROFILE_PATH"):
+         return
+     from sglang.srt.plugins.hook_registry import HookRegistry, HookType
+
+@@ -63,6 +63,16 @@
+
+
+ def create_worker(original, algorithm, server_args):
++    worker_class = select_worker(original, algorithm, server_args)
++    path = os.environ.get("TINYML_GEMMA_PROFILE_PATH")
++    if path and algorithm.is_dflash():
++        from .gemma_phase_profile import profile_worker
++
++        return profile_worker(worker_class, path)
++    return worker_class
++
++
++def select_worker(original, algorithm, server_args):
+     """AROUND hook: fn(original_fn, self, server_args) -> worker class."""
+     worker_class = original(algorithm, server_args)
+     mode = selected_mode()

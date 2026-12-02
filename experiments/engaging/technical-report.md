@@ -17,6 +17,151 @@ The current system runs three models in one SGLang server. DFlash proposes token
 
 **Where to spend the next GPU hour.** Confirm shared BF16 prefill on real tasks. On 32 controlled 4,096-token cold prompts it moved the hierarchy from 0.71× to 1.09× direct DFlash. For shorter single-user tasks, compare the W8 early-check hierarchy with optimized W8 direct. The fixed-backlog experiment compares native direct concurrency 1, 2, 4 and 8 against this batch-one result. Batch-invariant kernels test whether strict sequence identity can improve. The A100 and H200 results rule out using the A6000/L40S speed ratios as a universal estimate. The full fresh trace and native W4-head tests give little reason to spend another allocation on naive suffix reuse or a narrower vocabulary projection at W4. [Open research questions](#open-research-questions) · [Validation JSON](validation.json) (the raw evidence tarball and full per-task `engaging-results.json` dump were excluded from git due to size and privacy)
 
+## Four-model evaluation on L40S
+
+This experiment tests whether hierarchical speculative decoding transfers across model families. We evaluated Qwen3-4B, Qwen3-8B, Llama 3.1 8B and Gemma 4 12B at batch size 1 on NVIDIA L40S. Each timed comparison used the same prompts and a single physical GPU for its DFlash and hierarchy runs.
+
+### Original exact-verification comparison
+
+The original experiment used a 48-token hierarchy buffer and 1,563 paired prompts per model (1,319 GSM8K, 164 HumanEval and 80 first-turn MT-Bench prompts). Overall completion-time speedups versus plain DFlash were 0.74× for Qwen3-4B, 1.05× for Qwen3-8B, 0.99× for Llama and 0.87× for Gemma. All four models accepted more draft tokens per BF16 check across all three benchmarks, and all four took longer on chat. On the common 1,255-prompt subset excluding known calibration overlap, the Qwen3-8B overall estimate was 1.03× (paired 95% CI 0.99–1.07). [Full-split table](../four-model-l40s/experiment-1-table.tex) · [Qwen3-4B](../four-model-l40s/fourmodel-full-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-full-v1-qwen3-8b-summary.json) · [Llama](../four-model-l40s/fourmodel-full-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-full-v1-gemma4-12b-summary.json)
+
+### Tuned comparison on the Standard panel
+
+The follow-up used the paper suite’s 464-prompt Standard panel, with 128 prompts each from GSM8K, HumanEval and MBPP and 80 first-turn MT-Bench prompts. The tuned hierarchy uses an INT4 DFlash drafter, a W8 replica vocabulary projection and shared BF16 prefill. Exact hierarchy uses a 48-token buffer with early verification. Relaxed hierarchy uses a 64-token buffer and one nat of slack. Llama retains its trained 10-token DFlash block size, and Gemma uses the Triton extend path for final verification. The Qwen3-8B row uses the team’s existing q276 Standard run on the identical manifest. The three transferred models in the main table use the original 32-sequence GPTQ replicas. Their matched q276 results are reported separately below. The full-split and Standard panels have different task mixes, so cross-panel changes combine differences in data and engine settings.
+
+Each table cell gives **completion-time speedup / acceptance length**. Speedup divides total baseline time by total method time. Acceptance length counts accepted draft tokens per BF16 verifier call and excludes correction and bonus tokens. Overall acceptance length pools counts across benchmarks. Exact uses stock DFlash with a BF16 target, and relaxed uses tuned DFlash with the same one-nat slack. [Grouped LaTeX table](../four-model-l40s/experiment-1-tuned-table.tex)
+
+![Four-model L40S speedup and acceptance length under exact and relaxed verification](../four-model-l40s/experiment-1-tuned-table.png)
+
+**How Overall is calculated.** Both values pool all 464 prompts.
+
+- **Speedup** divides the sum of DFlash completion times by the sum of hierarchy completion times for the same prompts. Exact Llama took 372.78 seconds in total, compared with 499.11 seconds for stock DFlash, giving 499.11 ÷ 372.78 = **1.34×**. Benchmarks that account for more of the elapsed time have more influence on the overall ratio.
+- **Acceptance length (τ)** divides the total number of accepted draft tokens by the total number of BF16 verifier checks for each method. Exact Llama accepted 65,931 draft tokens across 4,640 checks, giving 65,931 ÷ 4,640 = **14.21**. Benchmarks with more verifier checks have more influence on the overall acceptance length. [Llama run report](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json)
+
+**Exact verification**
+
+| Model | Method | GSM8K | HumanEval | MBPP | MT-Bench | Overall |
+|---|---|---:|---:|---:|---:|---:|
+| Qwen3-4B | Stock DFlash | 1.00× / 4.45 | 1.00× / 5.18 | 1.00× / 4.50 | 1.00× / 2.26 | 1.00× / 3.15 |
+|  | Hierarchy | 1.24× / 23.11 | 1.09× / 22.88 | 1.10× / 20.66 | 0.88× / 10.29 | 0.98× / 14.42 |
+| Qwen3-8B | Stock DFlash | 1.00× / 4.70 | 1.00× / 5.90 | 1.00× / 5.01 | 1.00× / 2.22 | 1.00× / 3.34 |
+|  | Hierarchy | 1.62× / 24.16 | 1.39× / 23.62 | 1.56× / 22.82 | 1.33× / 12.00 | **1.42×** / 16.83 |
+| Llama 3.1 8B | Stock DFlash | 1.00× / 3.13 | 1.00× / 2.85 | 1.00× / 2.58 | 1.00× / 2.80 | 1.00× / 2.90 |
+|  | Hierarchy | 1.49× / 16.92 | 1.56× / 17.71 | 1.48× / 14.63 | 1.19× / 12.20 | **1.34×** / 14.21 |
+| Gemma 4 12B | Stock DFlash | 1.00× / 4.99 | 1.00× / 5.54 | 1.00× / 5.06 | 1.00× / 2.11 | 1.00× / 3.31 |
+|  | Hierarchy | 1.38× / 27.90 | 1.17× / 23.89 | 1.30× / 23.16 | 0.81× / 11.09 | 0.96× / 16.80 |
+
+**Relaxed verification (δ=1)**
+
+| Model | Method | GSM8K | HumanEval | MBPP | MT-Bench | Overall |
+|---|---|---:|---:|---:|---:|---:|
+| Qwen3-4B | Tuned DFlash | 1.00× / 4.91 | 1.00× / 5.34 | 1.00× / 4.60 | 1.00× / 2.54 | 1.00× / 3.46 |
+|  | Hierarchy | 1.38× / 48.56 | 1.16× / 33.34 | 1.08× / 26.71 | 0.90× / 29.66 | 1.03× / 34.46 |
+| Qwen3-8B | Tuned DFlash | 1.00× / 5.48 | 1.00× / 6.08 | 1.00× / 5.26 | 1.00× / 2.58 | 1.00× / 3.80 |
+|  | Hierarchy | 1.74× / 52.43 | 1.54× / 37.22 | 1.59× / 31.39 | 1.68× / 46.64 | **1.68×** / 45.74 |
+| Llama 3.1 8B | Tuned DFlash | 1.00× / 3.80 | 1.00× / 3.23 | 1.00× / 3.01 | 1.00× / 3.33 | 1.00× / 3.45 |
+|  | Hierarchy | 1.96× / 49.53 | 1.85× / 35.53 | 1.87× / 28.70 | 1.66× / 47.44 | **1.80×** / 44.33 |
+| Gemma 4 12B | Tuned DFlash | 1.00× / 5.41 | 1.00× / 5.80 | 1.00× / 5.20 | 1.00× / 2.30 | 1.00× / 3.55 |
+|  | Hierarchy | 1.47× / 52.85 | 1.27× / 37.82 | 1.41× / 33.71 | 0.76× / 25.95 | 0.94× / 34.91 |
+
+The clearest overall gains were on Qwen3-8B and Llama. Exact hierarchy reached 1.42× (paired 95% CI 1.38–1.46) and 1.34× (1.29–1.39) versus stock DFlash, respectively. Against tuned exact DFlash those ratios were 1.32× and 1.24×. Relaxed hierarchy reached 1.68× (1.62–1.73) and 1.80× (1.71–1.89) versus tuned relaxed DFlash. Llama improved exact chat to 1.19× stock DFlash. Qwen3-4B and Gemma improved exact GSM8K to 1.24× and 1.38× respectively, while both remained near or below parity overall. Every timed hierarchy output was reproduced by its corresponding trace pass on all 464 prompts for all four models and both policies.
+
+![Four-model completion-time speed and hierarchy acceptance length](../../poster/exp1_four_models/fig_l40s_four_model.png)
+
+*Overall completion-time speedup and hierarchy acceptance length on L40S at batch size 1 on the 464-prompt Standard panel. Exact hierarchy uses stock exact DFlash as its baseline. Relaxed hierarchy uses tuned relaxed DFlash at the same one-nat threshold. Error bars show paired 95% intervals.*
+
+![Exact and relaxed hierarchy speedup by benchmark across four models](../../poster/exp1_four_models/fig_l40s_speedup_by_benchmark.png)
+
+*Completion-time speedup on L40S at batch size 1 on the 464-prompt Standard panel, with paired 95% intervals. The exact panel uses stock exact DFlash. The relaxed panel uses tuned relaxed DFlash at the same one-nat threshold.* [Vector figures and plotting data](../../poster/exp1_four_models/) · [Qwen3-4B](../four-model-l40s/fourmodel-tuned-v1-qwen3-4b-summary.json) · [Qwen3-8B](../four-model-l40s/fourmodel-tuned-v1-qwen3-8b-main-summary.json) · [Llama](../four-model-l40s/fourmodel-tuned-v1-llama31-8b-summary.json) · [Gemma](../four-model-l40s/fourmodel-tuned-v1-gemma4-12b-summary.json)
+
+### Matched-calibration follow-up on L40S
+
+We measured the original 32-sequence GPTQ middle replica and an NVFP4A16 GPTQ replica calibrated on the team's 276 prompts. Each target generated its own BF16 calibration sequences. For each model, we measured both replicas and the DFlash controls on one L40S, using the 464-prompt Standard panel and batch size 1. The calibration sets differ in both size and prompt mix.
+
+| Model | Exact vs. stock DFlash | Exact vs. tuned DFlash | Relaxed vs. tuned DFlash at δ = 1 |
+|---|---:|---:|---:|
+| Qwen3-4B | 0.99× → 1.07× | 0.92× → 1.00× | 1.02× → 1.15× |
+| Llama 3.1 8B | 1.33× → 1.40× | 1.24× → 1.30× | 1.79× → 1.85× |
+| Gemma 4 12B | 0.97× → 1.03× | 0.93× → 0.98× | 0.95× → 1.02× |
+
+Each cell shows the 32-sequence result followed by the 276-sequence result. All four trace passes per model reproduced the corresponding timed outputs on 464 of 464 requests. The team’s original Qwen3-8B reference already used q276. All three models finished faster with q276 under both policies in the point estimates. Gemma improved by 5.8% in exact completion-time speed and 7.0% under relaxed verification versus its 32-sequence replica. Against DFlash its overall intervals still included parity, and chat remained slower at 0.87× exact and 0.84× relaxed. [Qwen3-4B](../four-model-l40s/matched-calibration-qwen3-4b-summary.json) · [Llama](../four-model-l40s/matched-calibration-llama31-8b-summary.json) · [Gemma](../four-model-l40s/matched-calibration-gemma4-12b-summary.json)
+
+### Why Gemma speeds up math and slows down chat
+
+We profiled 16 GSM8K and 16 first-turn MT-Bench prompts sampled from the Standard panel at batch size 1 on one L40S. With exact verification, the tuned hierarchy achieved 1.34× completion-time speedup on GSM8K (paired 95% CI 1.24–1.49) and 0.80× on MT-Bench (0.73–0.95), relative to stock DFlash. These timings came from uninstrumented runs. Each instrumented pass reproduced all 32 token sequences from its own timing pass. [Phase profile and raw artifact locations](../four-model-l40s/gemma-l40s-phase-profile-v1-summary.json)
+
+| Benchmark | Method | Draft forward | Middle verify | BF16 verify | Other decode | Total decode |
+|---|---|---:|---:|---:|---:|---:|
+| GSM8K | Stock DFlash | 1.04 | — | 7.87 | 0.31 | 9.22 |
+| GSM8K | Tuned hierarchy | 0.35 | 4.01 | 1.77 | 0.67 | 6.80 |
+| MT-Bench | Stock DFlash | 1.71 | — | 13.04 | 0.51 | 15.25 |
+| MT-Bench | Tuned hierarchy | 1.03 | 12.09 | 3.64 | 1.91 | 18.67 |
+
+![Gemma decode phase timing on GSM8K and MT-Bench](../../poster/exp1_four_models/fig_gemma_decode_phases.png)
+
+*Gemma 4 12B decode time in milliseconds per generated token from synchronized replays on L40S at batch size 1 (16 prompts per benchmark). The phases exclude prompt prefill and include synchronization overhead. All phase values are pooled across prompts within each benchmark.*
+
+The hierarchy spent less time per token in final BF16 verification on both tasks. On GSM8K, the 4-bit middle verifier cost 4.01 ms per token, leaving room for a net gain. On MT-Bench, the middle verifier cost 12.09 ms per token, exceeding the 9.40 ms per token saved in final verification. The middle verifier ran about 2.9× as often per generated token on chat as on math, while its time per call was similar (19.4 vs. 18.6 ms). The hierarchy generated 2.1% more tokens on chat, and its token rate was still 0.82× stock DFlash. These measurements describe the sampled exact-verification setup.
+
+### Llama with concurrent requests
+
+We ran Llama 3.1 8B at batch sizes 1, 2, 4 and 8 on one L40S using the 256-prompt Standard batch subset, with 64 prompts each from GSM8K, HumanEval, MBPP and first-turn MT-Bench. Each hierarchy was paired with tuned DFlash at the same batch size and verification threshold. The fixed-round batch runner was used at all four sizes. It uses three inner rounds with a 48-token buffer in exact mode and four rounds with a 64-token buffer at one nat of slack. All eight traced hierarchy settings reached the intended concurrency and reproduced all 256 timed token sequences. [Paired batch report](../four-model-l40s/llama-l40s-batch-v1-summary.json)
+
+| Batch size | Exact speedup (paired 95% CI) | Relaxed speedup (paired 95% CI) | Exact accepted tokens/check, DFlash → hierarchy | Relaxed accepted tokens/check, DFlash → hierarchy |
+|---:|---:|---:|---:|---:|
+| 1 | 1.02× (0.99–1.05) | 1.29× (1.22–1.35) | 2.87 → 9.03 | 3.46 → 14.45 |
+| 2 | 1.06× (1.02–1.10) | 1.29× (1.23–1.37) | 2.81 → 9.01 | 3.40 → 14.47 |
+| 4 | 0.99× (0.94–1.04) | 1.31× (1.21–1.41) | 2.85 → 9.01 | 3.40 → 14.39 |
+| 8 | 0.89× (0.83–0.93) | 1.06× (0.99–1.14) | 2.82 → 9.12 | 3.40 → 14.49 |
+
+Speedup is the ratio of total batch completion times. Relaxed hierarchy reduced completion time and increased token throughput through batch size 4. At batch size 8, the relaxed interval included parity and exact hierarchy was slower. Acceptance length stayed nearly constant across batch sizes for each policy.
+
+![Llama batch-size scaling on L40S](../four-model-l40s/plots/fig_llama_batch_scaling.png)
+
+*Llama batch completion-time speedup versus tuned DFlash at the same batch size and threshold, and accepted draft tokens per BF16 check. Error bars are 95% intervals from paired resampling of matched prompt batches within each dataset.* [Vector figure](../four-model-l40s/plots/fig_llama_batch_scaling.pdf)
+
+### Llama answer quality on the Standard panel
+
+We scored the saved outputs from the five original batch-size-1 configurations. GSM8K uses numeric exact match, and HumanEval and MBPP use the manifest’s execution tests. The code ran in isolated CPU containers. Each benchmark has 128 prompts. [Paired quality report](../four-model-l40s/llama-l40s-standard-quality-v1.json)
+
+| Method | GSM8K correct | HumanEval passed | MBPP passed |
+|---|---:|---:|---:|
+| Stock DFlash, exact | 107 | 64 | 75 |
+| Tuned DFlash, exact | 107 | 64 | 75 |
+| Hierarchy, exact | 108 | 61 | 74 |
+| Tuned DFlash, relaxed | 113 | 63 | 72 |
+| Hierarchy, relaxed | 111 | 67 | 75 |
+
+Relative to tuned relaxed DFlash, relaxed hierarchy solved two fewer GSM8K problems and passed four more HumanEval and three more MBPP tasks. All three paired 95% intervals included zero. These grades describe the serial Standard run. The batched sweep above measures timing and acceptance on its 256-prompt subset.
+
+### Answer quality with matched q276 calibration
+
+We graded 128 prompts each from GSM8K, HumanEval and MBPP for Qwen3-4B, Llama 3.1 8B and Gemma 4 12B. Each q276 hierarchy and its tuned DFlash control use the same verification threshold and the saved batch-size-1 outputs from the Standard timing runs. The table shows the paired accuracy difference in percentage points (hierarchy minus tuned DFlash). [Qwen3-4B](../four-model-l40s/q276-standard-quality-qwen3-4b.json) · [Llama](../four-model-l40s/q276-standard-quality-llama31-8b.json) · [Gemma](../four-model-l40s/q276-standard-quality-gemma4-12b.json)
+
+| Model | Verification | GSM8K | HumanEval | MBPP |
+|---|---|---:|---:|---:|
+| Qwen3-4B | Exact | 0.0 | 0.0 | 0.0 |
+| Qwen3-4B | Relaxed | −1.6 | +0.8 | −0.8 |
+| Llama 3.1 8B | Exact | +0.8 | −2.3 | −0.8 |
+| Llama 3.1 8B | Relaxed | −2.3 | +0.8 | −1.6 |
+| Gemma 4 12B | Exact | 0.0 | 0.0 | 0.0 |
+| Gemma 4 12B | Relaxed | 0.0 | −0.8 | 0.0 |
+
+The largest observed drops were three answers out of 128, on Llama HumanEval in exact mode and Llama GSM8K in relaxed mode. The paired 95% bootstrap intervals include zero in all 18 comparisons. The sample leaves room for losses greater than one percentage point.
+
+### Llama transfer on the Untouched panel
+
+We ran Llama 3.1 8B with its q276 middle replica on one L40S at batch size 1. The team’s 320-prompt Untouched panel includes 128 SVAMP, 128 BigCodeBench, 32 translation and 32 first-turn chat prompts. None appear in q276 calibration. The chat prompts also appear in Standard, so the primary transfer estimate uses the 288 prompts absent from Standard. The hierarchy and tuned DFlash use the same verification threshold within each pair. Each hierarchy trace replay reproduced all 320 outputs from its own timing pass. [Verified benchmark summary](../four-model-l40s/llama-l40s-q276-ood-v1-summary.json)
+
+| Panel | Verification | Completion-time speedup (95% CI) | Token-rate speedup (95% CI) |
+|---|---|---:|---:|
+| Absent from Standard (288) | Exact | 1.46× (1.42–1.49) | 1.45× (1.42–1.48) |
+| Absent from Standard (288) | Relaxed | 1.95× (1.81–2.11) | 1.79× (1.68–1.90) |
+| Full Untouched panel (320) | Exact | 1.38× (1.34–1.41) | 1.38× (1.35–1.41) |
+| Full Untouched panel (320) | Relaxed | 1.88× (1.78–2.00) | 1.78× (1.69–1.86) |
+
+On the 288-prompt subset, the exact hierarchy also reached 1.57× completion-time speedup versus stock DFlash. Relaxed translation illustrates why we report both metrics. It finished 2.89× sooner and generated tokens 2.01× faster, with about 30% fewer output tokens than tuned DFlash. We did not grade answers on this panel. Across the full panel, the exact and relaxed hierarchies accepted 15.62 and 45.75 draft tokens per BF16 check, respectively.
+
 ## Implementation and experimental status · November 28
 
 The L40S SGLang BF16 server, an independent L40S Transformers run, and a real RTX A6000 Transformers run produced identical token IDs on all six smoke prompts (266 tokens). Each L40S SGLang token also matched the independent BF16 scorer at its own history. Slurm jobs `30778371`, `30778052` and `30779322` identify those runs. The rebuilt q276 checkpoint passed the six-method L40S gate in job `30784929`. All 266 exact-hierarchy tokens, including those after two rejections, had zero measured BF16 gap. One prompt chose a different tied token. The largest relaxed-hierarchy gap across 268 tokens was 0.25 nats. The traced and uninstrumented paths passed separately. The sections below audit upstream `767ec70`; the decoder and replay corrections are integrated directly in this repository (the standalone patch file was excluded from git). [Machine-readable validation](validation.json)
