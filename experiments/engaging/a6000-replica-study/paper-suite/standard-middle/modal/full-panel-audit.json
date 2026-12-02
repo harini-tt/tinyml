@@ -1,0 +1,178 @@
+{
+  "nvfp4_d0": {
+    "requests": 464,
+    "tokens": 77639,
+    "seconds": 390.262593335,
+    "tok_per_s": 198.94040916536153,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 4461,
+    "mean_round_ms": 11.138923230525844,
+    "bf16_argmax_agreement": 0.9710787600856605
+  },
+  "nvfp4_d1": {
+    "requests": 464,
+    "tokens": 78425,
+    "seconds": 289.9285842399913,
+    "tok_per_s": 270.4976475692473,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 1720,
+    "mean_round_ms": 11.031678747874066,
+    "bf16_argmax_agreement": 0.9710685846093216
+  },
+  "direct_stock_d0": {
+    "requests": 464,
+    "tokens": 77846,
+    "seconds": 550.6951730360006,
+    "tok_per_s": 141.35951032734215,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    }
+  },
+  "direct_d0": {
+    "requests": 464,
+    "tokens": 77846,
+    "seconds": 509.8762458770052,
+    "tok_per_s": 152.67626336681388,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    }
+  },
+  "direct_d1": {
+    "requests": 464,
+    "tokens": 79269,
+    "seconds": 471.68316907900953,
+    "tok_per_s": 168.05560426244932,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    }
+  },
+  "int8_d0": {
+    "requests": 464,
+    "tokens": 77639,
+    "seconds": 395.16405863504224,
+    "tok_per_s": 196.47282768624532,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 3636,
+    "mean_round_ms": 15.389257023880655,
+    "bf16_argmax_agreement": 0.9946126316593858
+  },
+  "int8_d1": {
+    "requests": 464,
+    "tokens": 77818,
+    "seconds": 329.6302405090055,
+    "tok_per_s": 236.07664114747388,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 1540,
+    "mean_round_ms": 15.278235733563761,
+    "bf16_argmax_agreement": 0.9945445613672208
+  },
+  "fp8_d0": {
+    "requests": 464,
+    "tokens": 77639,
+    "seconds": 405.54021453899895,
+    "tok_per_s": 191.44587199140472,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 3765,
+    "mean_round_ms": 15.253347980691183,
+    "bf16_argmax_agreement": 0.990195711559331
+  },
+  "fp8_d1": {
+    "requests": 464,
+    "tokens": 78991,
+    "seconds": 332.2833961350425,
+    "tok_per_s": 237.72177881526605,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 1567,
+    "mean_round_ms": 15.126269819815144,
+    "bf16_argmax_agreement": 0.9901090798138777
+  },
+  "bf16": {
+    "requests": 464,
+    "tokens": 78132,
+    "seconds": 1682.4249252109985,
+    "tok_per_s": 46.4401108359716,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    }
+  },
+  "int4_d0": {
+    "requests": 464,
+    "tokens": 77639,
+    "seconds": 420.9940674299887,
+    "tok_per_s": 184.41827571100242,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 5031,
+    "mean_round_ms": 10.589546420793544,
+    "bf16_argmax_agreement": 0.9570529067004594
+  },
+  "int4_d1": {
+    "requests": 464,
+    "tokens": 77855,
+    "seconds": 326.09350033600185,
+    "tok_per_s": 238.7505421597774,
+    "workloads": {
+      "gsm8k": 128,
+      "humaneval": 128,
+      "mbpp": 128,
+      "chat": 80
+    },
+    "traced_matches": 464,
+    "checks": 1945,
+    "mean_round_ms": 10.474059974661174,
+    "bf16_argmax_agreement": 0.9552619497015763
+  }
+}

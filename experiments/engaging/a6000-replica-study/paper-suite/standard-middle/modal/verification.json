@@ -1,0 +1,17 @@
+{
+  "job": "modal-7a3d41304d7b4703",
+  "gpu": {
+    "name": "NVIDIA L40S",
+    "uuid": "c05c9299-0dbb-9e30-80cf-e9e7bc852305",
+    "job": "modal-7a3d41304d7b4703",
+    "provider": "modal",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "aligned_ids": 464,
+  "trace_matches": 3712,
+  "rows": 40,
+  "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+  "native_summary_sha256": "73444c7ecbe21fd3ae6f2906e28659c207c5c808299128c2b72a69680e3c74fd",
+  "table_sha256": "c600a658a5fb6520070e27be0dbad6b42c585cec2eb26b7cbcbc518d8043ba54"
+}

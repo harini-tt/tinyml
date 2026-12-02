@@ -26,3 +26,9 @@ The launcher uses the recorded Modal runtime image and the existing `tinyml-expe
 Modal attempt `modal-7a3d41304d7b4703` passed all 12 six-prompt smoke configurations. Both four-prompt hierarchical pilots reproduced every timed token on the Modal L40S. Across providers, 72/72 smoke outputs and 16/16 full-length pilot outputs had identical token sequences. [Pilot review](pilot-review.json) · [Cross-site token comparison](cross-site-pilot-tokens.json)
 
 Engaging job `31199498` released its GPU after its completed configurations were recorded. Its separate partial result contains `direct_stock_d0`, `nvfp4_d0`, `int4_d1`, `direct_d0`, `fp8_d0`. All completed configurations have 464 requests. The paper sweep uses its own Modal baselines and timings. [Engaging audit](engaging-retained-audit.json) · [Retained records and traces](engaging-retained-records.tar.gz) · [Release receipt](engaging-cutover.json)
+
+## Full-panel results
+
+All 12 configurations completed. All 3,712 hierarchical token replays matched the timed outputs. [Per-benchmark figure and table](../../../../../../poster/middle_precision_standard/README.md) · [Native summary](standard-summary.json) · [Records and traces](standard-records.tar.gz) · [Checksums and counts](verification.json)
+
+To rebuild the table, extract the records, copy `standard-summary.json` into the extracted `study/` folder as `summary.json`, then run `python reduce_standard.py PATH_TO_STUDY OUTPUT_DIR`.
