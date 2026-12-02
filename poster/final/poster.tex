@@ -95,9 +95,9 @@
       \draw[flow] (12.31,-1.13) -- node[lab,below=0.09in] {commit} (9.825,-1.13);
       \draw[rule,line width=1pt] (0.05,-1.60) -- (9.65,-1.60);
       \node[note,anchor=north] at (4.85,-1.66)
-        {Inner loop: about 4.1 tokens per round, repeated until the buffer holds $K=64$};
+        {The inner loop accepts about 4.1 tokens per round until the buffer holds $K=64$};
       \draw[rule,line width=1pt] (10.1,-1.60) -- (15.9,-1.60);
-      \node[note,anchor=north] at (13.03,-1.66) {About 46 tokens per BF16 pass (DFlash: 4.8)};
+      \node[note,anchor=north] at (13.03,-1.66) {Each BF16 pass yields about 46 tokens (DFlash: 4.8)};
 
       % (b) One outer step with K = 6.
       \node[panel] at (0,-2.28) {(b) One outer step};
@@ -120,8 +120,8 @@
       \node[bf] at (5.75,-4.04) {$g$};
       \node[rownote] at (8.55,-3.02)
         {\textcolor{dflash}{DFlash drafts} kept by the replica, \textcolor{accent}{replica tokens}};
-      \node[rownote] at (8.55,-3.53) {First gap above $\delta$ at $d$; $e$ and $f$ are discarded};
-      \node[rownote] at (8.55,-4.04) {Keep $a\,b\,c$ and emit BF16's own token $g$};
+      \node[rownote] at (8.55,-3.53) {The first gap above $\delta$ is at $d$, so $e$ and $f$ are discarded};
+      \node[rownote] at (8.55,-4.04) {Keep $a\,b\,c$, then emit BF16's own token $g$};
     \end{tikzpicture}\par
   }
   \place{18.37in}{5.74in}{16.0in}{%
@@ -133,12 +133,11 @@
         \underbrace{\log p(g_i\mid h_i)-\log p(d_i\mid h_i)}_{\text{BF16 logit gap in nats}}
         \;\leq\; \delta$}
       \]\par}
-    \copytext{\noindent Exact mode requires $d_i=g_i$. Lossy mode also accepts proposals within $\delta$ when neither token is a stop token. At the first rejection, emit $g_i$ and discard the remaining draft.}
+    \copytext{\noindent Exact mode requires $d_i=g_i$. Lossy mode also accepts proposals within $\delta$ unless either token is a stop token, and at the first rejection it emits $g_i$ and discards the rest of the draft.}
   }
   \place{1.52in}{11.19in}{32.9in}{%
     {\sized{23}{29}\color{brand}\bfseries
-    The hierarchy finished the L40S Standard panel $1.68\times$ faster for Qwen3-8B and
-    $1.80\times$ faster for Llama 3.1 8B than tuned DFlash at one nat of slack.\par}
+    At one nat of slack on the L40S Standard panel, the hierarchy is $1.68\times$ faster than tuned DFlash for Qwen3-8B and $1.80\times$ for Llama 3.1 8B.\par}
   }
   \place{1.10in}{11.99in}{\col}{%
     \heading{Four-model transfer on L40S}
@@ -166,7 +165,7 @@
     \heading{Task accuracy stays close to BF16 on average}
     \setup{Qwen3-8B, L40S, batch size 1, five graded math and code benchmarks}
     \chart{5.25in}{readable-quality.pdf}
-    \copytext{At one nat, the hierarchy scores lower than BF16 on HumanEval and higher on BigCodeBench. The right panel shows mean first-disagreement gaps on Standard with both methods at one nat.}
+    \copytext{At one nat, the hierarchy scores below BF16 on HumanEval and above it on BigCodeBench (right panel: mean first-disagreement gaps on Standard, both methods at one nat).}
   }
   \place{1.10in}{20.65in}{\col}{%
     \heading{Speed and acceptance by benchmark}
@@ -185,27 +184,27 @@
     \heading{Baselines against greedy BF16}
     \setup{Qwen3-8B, L40S, Standard, batch size 1}
     \chart{5.54in}{readable-baselines.pdf}
-    \copytext{Dashed lines mark greedy BF16. At one nat, the hierarchy reaches $5.97\times$ while retaining the BF16 verifier.}
+    \copytext{Dashed lines mark greedy BF16, and at one nat the hierarchy reaches $5.97\times$ while keeping the BF16 verifier.}
   }
   \place{1.10in}{28.76in}{\col}{%
-    \heading{Slack raises acceptance with little change in output length}
+    \heading{Slack raises acceptance; output length barely moves}
     \setup{Qwen3-8B, L40S, Standard, batch size 1, $K=64$}
     \chart{5.18in}{readable-slack.pdf}
-    \copytext{One nat raises acceptance from 49\% to 91\% and speedup versus DFlash at the same threshold from $0.88\times$ to $1.62\times$. Mean hierarchy output length stays within 1\% of BF16 across the sweep.}
+    \copytext{One nat raises acceptance from 49\% to 91\%, while mean hierarchy output length stays within 1\% of BF16 across the sweep. Speedup versus DFlash at the same threshold moves from $0.88\times$ to $1.62\times$.}
   }
   \place{18.55in}{28.76in}{\col}{%
-    \heading{Buffer size interacts with verification}
+    \heading{Larger buffers need lossy verification}
     \setup{Qwen3-8B, L40S, Standard, batch size 1}
     \chart{5.18in}{readable-buffer.pdf}
-    \copytext{Lossy verification makes larger buffers viable. Exact checking slows down as buffers grow, and the risk cap avoids some of that loss.}
+    \copytext{Lossy verification makes larger buffers worth using. With exact checking, speed drops as the buffer grows, and the risk cap recovers part of that drop.}
   }
   \place{1.10in}{37.03in}{\col}{%
     \heading{Speedup narrows at higher batch sizes}
     \setup{Qwen3-8B, L40S, fixed-round hierarchy, 256 Standard prompts}
     \chart{5.54in}{readable-batch.pdf}
-    \copytext{With one nat of slack, the fixed-round gain falls from $1.21\times$ at batch 1 to $1.04\times$ at batch 8 versus tuned DFlash at the same batch size and threshold.}
+    \copytext{At one nat of slack, the speedup over tuned DFlash shrinks from $1.21\times$ at batch 1 to $1.04\times$ at batch 8.}
     \vspace{0.10in}
-    \copytext{At batch 8 on A6000 Untouched (192 prompts), speedups vs. stock DFlash were $0.77\times$ exact and $0.91\times$ lossy.}
+    \copytext{On A6000 at batch 8, the Untouched set (192 prompts) runs $0.77\times$ as fast as stock DFlash with exact verification and $0.91\times$ with lossy.}
   }
   \place{18.55in}{37.03in}{\col}{%
     \heading{Hardware transfer and replica precision}
@@ -223,10 +222,10 @@
       \bottomrule
     \end{tabular*}\par}
     \vspace{0.10in}
-    {\sized{19}{24}\color{muted}Speedup vs. tuned DFlash on the same GPU and at the same slack (95\% CI). Panels share 32 chat prompts.\par}
+    {\sized{19}{24}\color{muted}Speedup vs. tuned DFlash on the same GPU and at the same slack (95\% CI), with both panels sharing 32 chat prompts.\par}
     \vspace{0.14in}
     \chart{4.31in}{readable-precision.pdf}
-    \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.31\times$ exact and $1.63\times$ lossy. On L40S and A6000, 4-bit weights run through Marlin with BF16 arithmetic.}
+    \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.32\times$ exact and $1.68\times$ lossy. On L40S and A6000, 4-bit weights run through Marlin with BF16 arithmetic.}
   }
   \place{1.10in}{46.42in}{33.8in}{%
     {\color{brand}\hrule height 1.5pt}\vspace{0.20in}
