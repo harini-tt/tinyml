@@ -1,0 +1,194 @@
+{
+  "run": "fourmodel-tuned-v1-llama31-8b",
+  "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
+  "record_sha256": {
+    "direct_stock_d0": "d3b9f293f5db8d82480abade45a420dc33055f93533ffe7f3bad6d2a8ebe3c83",
+    "direct_d0": "42aac6f1aca5cd5e845922a0eb5e1b9a2164f63cb5c99ae211091d939a49d259",
+    "hier_d0": "6c464a705eed5199d0b36ec28a270b0ff7802b1416d2e46161bac5a6deca20cf",
+    "direct_d1": "87c35cfca771b8968a75b8cf95674f42654ed1de6a406edf219226fca474d117",
+    "hier_d1": "9272f6aafa87d87aa7a7cc98b0b878f83f0c2cb5ff1f50b94fd19b93ae04d6bf"
+  },
+  "graders": {
+    "gsm8k": "repository numeric exact match",
+    "code": "isolated manifest tests"
+  },
+  "scores": {
+    "direct_stock_d0": {
+      "gsm8k": {
+        "passed": 107,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 64,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 75,
+        "total": 128
+      }
+    },
+    "direct_d0": {
+      "gsm8k": {
+        "passed": 107,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 64,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 75,
+        "total": 128
+      }
+    },
+    "hier_d0": {
+      "gsm8k": {
+        "passed": 108,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 61,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 74,
+        "total": 128
+      }
+    },
+    "direct_d1": {
+      "gsm8k": {
+        "passed": 113,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 63,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 72,
+        "total": 128
+      }
+    },
+    "hier_d1": {
+      "gsm8k": {
+        "passed": 111,
+        "total": 128
+      },
+      "humaneval": {
+        "passed": 67,
+        "total": 128
+      },
+      "mbpp": {
+        "passed": 75,
+        "total": 128
+      }
+    }
+  },
+  "paired": {
+    "hier_d0_vs_direct_stock_d0": {
+      "gsm8k": {
+        "accuracy_difference": {
+          "estimate": 0.0078125,
+          "paired_95pct": [
+            -0.015625,
+            0.03125
+          ]
+        },
+        "wins": 2,
+        "losses": 1
+      },
+      "humaneval": {
+        "accuracy_difference": {
+          "estimate": -0.0234375,
+          "paired_95pct": [
+            -0.0546875,
+            0.0
+          ]
+        },
+        "wins": 0,
+        "losses": 3
+      },
+      "mbpp": {
+        "accuracy_difference": {
+          "estimate": -0.0078125,
+          "paired_95pct": [
+            -0.03144531249999999,
+            0.015625
+          ]
+        },
+        "wins": 1,
+        "losses": 2
+      }
+    },
+    "hier_d0_vs_direct_d0": {
+      "gsm8k": {
+        "accuracy_difference": {
+          "estimate": 0.0078125,
+          "paired_95pct": [
+            -0.015625,
+            0.03125
+          ]
+        },
+        "wins": 2,
+        "losses": 1
+      },
+      "humaneval": {
+        "accuracy_difference": {
+          "estimate": -0.0234375,
+          "paired_95pct": [
+            -0.0546875,
+            0.0
+          ]
+        },
+        "wins": 0,
+        "losses": 3
+      },
+      "mbpp": {
+        "accuracy_difference": {
+          "estimate": -0.0078125,
+          "paired_95pct": [
+            -0.03144531249999999,
+            0.015625
+          ]
+        },
+        "wins": 1,
+        "losses": 2
+      }
+    },
+    "hier_d1_vs_direct_d1": {
+      "gsm8k": {
+        "accuracy_difference": {
+          "estimate": -0.015625,
+          "paired_95pct": [
+            -0.078125,
+            0.046875
+          ]
+        },
+        "wins": 7,
+        "losses": 9
+      },
+      "humaneval": {
+        "accuracy_difference": {
+          "estimate": 0.03125,
+          "paired_95pct": [
+            -0.03925781249999999,
+            0.1015625
+          ]
+        },
+        "wins": 13,
+        "losses": 9
+      },
+      "mbpp": {
+        "accuracy_difference": {
+          "estimate": 0.0234375,
+          "paired_95pct": [
+            -0.0390625,
+            0.0859375
+          ]
+        },
+        "wins": 9,
+        "losses": 6
+      }
+    }
+  }
+}

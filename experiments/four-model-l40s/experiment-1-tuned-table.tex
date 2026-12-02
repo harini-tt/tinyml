@@ -1,0 +1,68 @@
+% Add \usepackage{booktabs} to the paper preamble and \input this file.
+% The preamble below is used only when previewing this file by itself.
+\newif\ifTinyMLTunedTableStandalone
+\expandafter\ifx\csname @classoptionslist\endcsname\relax
+  \TinyMLTunedTableStandalonetrue
+  \documentclass[twocolumn]{article}
+  \usepackage[letterpaper,textwidth=5.5in]{geometry}
+  \usepackage{booktabs}
+  \begin{document}
+\fi
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.3pt}
+\caption{Completion-time speedup ($\times$) and accepted draft tokens per BF16 check
+($\tau$) on the 464-prompt Standard panel (L40S, batch size 1).
+The exact baseline is stock DFlash. The relaxed baseline is tuned DFlash at
+the same threshold ($\delta=1$ nat). Overall pools times and counts across prompts.}
+\label{tab:l40s-four-model-tuned}
+\vspace{0.4em}
+\begin{tabular}{@{}ll*{10}{r}@{}}
+\toprule
+& & \multicolumn{2}{c}{Math} & \multicolumn{4}{c}{Code} &
+\multicolumn{2}{c}{Chat} & \multicolumn{2}{c}{Overall} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(lr){9-10}\cmidrule(l){11-12}
+& & \multicolumn{2}{c}{GSM8K} & \multicolumn{2}{c}{HumanEval} &
+\multicolumn{2}{c}{MBPP} & \multicolumn{2}{c}{MT-Bench} & & \\
+Model & Method & $\times$ & $\tau$ & $\times$ & $\tau$ & $\times$ & $\tau$ &
+$\times$ & $\tau$ & $\times$ & $\tau$ \\
+\midrule
+\multicolumn{12}{l}{\textit{Exact verification}} \\
+\addlinespace[1pt]
+Qwen3-4B & Stock DFlash & \(1.00\times\) & 4.45 & \(1.00\times\) & 5.18 & \(1.00\times\) & 4.50 & \(1.00\times\) & 2.26 & \(1.00\times\) & 3.15 \\
+ & Hierarchy & \(1.24\times\) & 23.11 & \(1.09\times\) & 22.88 & \(1.10\times\) & 20.66 & \(0.88\times\) & 10.29 & \(0.98\times\) & 14.42 \\
+\addlinespace[2pt]
+Qwen3-8B & Stock DFlash & \(1.00\times\) & 4.70 & \(1.00\times\) & 5.90 & \(1.00\times\) & 5.01 & \(1.00\times\) & 2.22 & \(1.00\times\) & 3.34 \\
+ & Hierarchy & \(1.62\times\) & 24.16 & \(1.39\times\) & 23.62 & \(1.56\times\) & 22.82 & \(1.33\times\) & 12.00 & \(\mathbf{1.42\times}\) & 16.83 \\
+\addlinespace[2pt]
+Llama 3.1 8B & Stock DFlash & \(1.00\times\) & 3.13 & \(1.00\times\) & 2.85 & \(1.00\times\) & 2.58 & \(1.00\times\) & 2.80 & \(1.00\times\) & 2.90 \\
+ & Hierarchy & \(1.49\times\) & 16.92 & \(1.56\times\) & 17.71 & \(1.48\times\) & 14.63 & \(1.19\times\) & 12.20 & \(\mathbf{1.34\times}\) & 14.21 \\
+\addlinespace[2pt]
+Gemma 4 12B & Stock DFlash & \(1.00\times\) & 4.99 & \(1.00\times\) & 5.54 & \(1.00\times\) & 5.06 & \(1.00\times\) & 2.11 & \(1.00\times\) & 3.31 \\
+ & Hierarchy & \(1.38\times\) & 27.90 & \(1.17\times\) & 23.89 & \(1.30\times\) & 23.16 & \(0.81\times\) & 11.09 & \(0.96\times\) & 16.80 \\
+\midrule
+\multicolumn{12}{l}{\textit{Relaxed verification ($\delta=1$)}} \\
+\addlinespace[1pt]
+Qwen3-4B & Tuned DFlash & \(1.00\times\) & 4.91 & \(1.00\times\) & 5.34 & \(1.00\times\) & 4.60 & \(1.00\times\) & 2.54 & \(1.00\times\) & 3.46 \\
+ & Hierarchy & \(1.38\times\) & 48.56 & \(1.16\times\) & 33.34 & \(1.08\times\) & 26.71 & \(0.90\times\) & 29.66 & \(1.03\times\) & 34.46 \\
+\addlinespace[2pt]
+Qwen3-8B & Tuned DFlash & \(1.00\times\) & 5.48 & \(1.00\times\) & 6.08 & \(1.00\times\) & 5.26 & \(1.00\times\) & 2.58 & \(1.00\times\) & 3.80 \\
+ & Hierarchy & \(1.74\times\) & 52.43 & \(1.54\times\) & 37.22 & \(1.59\times\) & 31.39 & \(1.68\times\) & 46.64 & \(\mathbf{1.68\times}\) & 45.74 \\
+\addlinespace[2pt]
+Llama 3.1 8B & Tuned DFlash & \(1.00\times\) & 3.80 & \(1.00\times\) & 3.23 & \(1.00\times\) & 3.01 & \(1.00\times\) & 3.33 & \(1.00\times\) & 3.45 \\
+ & Hierarchy & \(1.96\times\) & 49.53 & \(1.85\times\) & 35.53 & \(1.87\times\) & 28.70 & \(1.66\times\) & 47.44 & \(\mathbf{1.80\times}\) & 44.33 \\
+\addlinespace[2pt]
+Gemma 4 12B & Tuned DFlash & \(1.00\times\) & 5.41 & \(1.00\times\) & 5.80 & \(1.00\times\) & 5.20 & \(1.00\times\) & 2.30 & \(1.00\times\) & 3.55 \\
+ & Hierarchy & \(1.47\times\) & 52.85 & \(1.27\times\) & 37.82 & \(1.41\times\) & 33.71 & \(0.76\times\) & 25.95 & \(0.94\times\) & 34.91 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\ifTinyMLTunedTableStandalone
+  \def\TinyMLTunedTableEnd{\end{document}}
+\else
+  \let\TinyMLTunedTableEnd\relax
+\fi
+\TinyMLTunedTableEnd

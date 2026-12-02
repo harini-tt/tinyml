@@ -1,0 +1,232 @@
+--- a/sglang_engine/exp2_runner.py
++++ b/sglang_engine/exp2_runner.py
+@@ -16,7 +16,7 @@
+ import argparse
+ from collections import defaultdict
+ import copy
+-from dataclasses import asdict, dataclass
++from dataclasses import replace, asdict, dataclass
+ import hashlib
+ import json
+ import math
+@@ -396,7 +396,7 @@
+ ) -> tuple[dict, Trial]:
+     """Derive a clean, isolated study dict and Trial for one arm."""
+     study = copy.deepcopy(base_study)
+-    spec = study["models"][MODEL]
++    (model, spec), = study["models"].items()
+     sglang_opts = study.setdefault("sglang", {})
+     if arm.max_total_tokens is not None:
+         sglang_opts["max_total_tokens"] = int(arm.max_total_tokens)
+@@ -445,6 +445,8 @@
+             "TINYML_HIER_SHARED_PREFILL": "1" if arm.shared_prefill else "0",
+             "TINYML_HIER_PREFILL_GRAPH": "0",
+         })
++        if study.get("transfer_block_size") and spec["target"].startswith("google/gemma-4"):
++            extra_env["TINYML_HIER_TRITON_EXTEND_VERIFY"] = "1"
+         if spec.get("revision"):
+             extra_env["TINYML_HIER_TARGET_REVISION"] = spec["revision"]
+         if arm.shared_prefill:
+@@ -458,7 +460,7 @@
+     sglang_opts["extra_env"] = extra_env
+
+     # Experiment.delta stays 0.0 because relaxed verification runs inside the plugin hook.
+-    experiment = Experiment(MODEL, arm.mode, arm.head_precision, arm.replica_precision, delta=0.0)
++    experiment = Experiment(model, arm.mode, arm.head_precision, arm.replica_precision, delta=0.0)
+     trial = Trial(experiment, Schedule(arm.block_size, arm.buffer_cap), "smoke" if smoke else "evaluation")
+     return study, trial
+
+@@ -1271,7 +1273,7 @@
+
+
+ def run_table1(
+-    study_path: Path,
++    study_path: Path | dict,
+     manifest_path: Path,
+     output_dir: Path,
+     *,
+@@ -1280,10 +1282,15 @@
+ ) -> dict:
+     from tools.engaging_stats import comparison
+
+-    base_study = load_study(study_path)
++    base_study = study_path if isinstance(study_path, dict) else load_study(study_path)
+     manifest_rows = read_jsonl(manifest_path)
+     manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+     all_arms = table1_arms()
++    if "transfer_block_size" in base_study:
++        all_arms = {
++            name: replace(arm, block_size=base_study["transfer_block_size"])
++            for name, arm in all_arms.items()
++        }
+     arm_order = selected_arms or list(all_arms)
+     for name in arm_order:
+         if name not in all_arms:
+--- a/sglang_engine/gemma_replica.py
++++ b/sglang_engine/gemma_replica.py
+@@ -16,17 +16,17 @@
+     return result
+
+
+-def stage_replica(destination: Path) -> None:
++def stage_replica(destination: Path, export: Path = EXPORT) -> None:
+     from huggingface_hub import hf_hub_download
+
+     source_config = Path(hf_hub_download(REPO, "config.json", revision=REVISION))
+     processor = Path(hf_hub_download(REPO, "processor_config.json", revision=REVISION))
+     config = serving_config(
+-        json.loads((EXPORT / "config.json").read_text()),
++        json.loads((export / "config.json").read_text()),
+         json.loads(source_config.read_text()),
+     )
+     destination.mkdir()
+-    for file in EXPORT.iterdir():
++    for file in export.iterdir():
+         if file.name not in {"config.json", "processor_config.json"}:
+             (destination / file.name).symlink_to(file)
+     (destination / "config.json").write_text(json.dumps(config, indent=2))
+--- a/tools/engaging/head_variant.py
++++ b/tools/engaging/head_variant.py
+@@ -75,14 +75,19 @@
+                 shutil.copyfile(path, staging / path.name)
+         config_path = staging / "config.json"
+         cfg = json.loads((parent / config_path.name).read_text())
+-        tied = cfg.get("tie_word_embeddings", False)
++        text_cfg = cfg.get("text_config", cfg)
++        tied = text_cfg.get("tie_word_embeddings", False)
+         with safe_open(source, framework="pt", device="cpu") as f:
+             tensors = {name: f.get_tensor(name) for name in f.keys()}
+             if tied:
+-                w = tensors["model.embed_tokens.weight"]
++                (embedding_key,) = [
++                    key for key in tensors if key.endswith(".embed_tokens.weight")
++                ]
++                w = tensors[embedding_key]
+                 if "lm_head.weight" in tensors and not torch.equal(tensors.pop("lm_head.weight"), w):
+                     raise ValueError("Tied checkpoint stores two different vocabulary matrices")
+                 cfg["tie_word_embeddings"] = False
++                text_cfg["tie_word_embeddings"] = False
+             else:
+                 w = tensors.pop("lm_head.weight")
+             if w.ndim != 2 or w.dtype != torch.bfloat16:
+--- a/sglang_plugin/tinyml_sglang/draft_projection.py
++++ b/sglang_plugin/tinyml_sglang/draft_projection.py
+@@ -31,8 +31,13 @@
+             head = self._target_worker.model_runner.model.lm_head
+             w = head.weight
+             shard = getattr(head, "shard_indices", None)
+-            if w.dtype != torch.bfloat16 or tuple(w.shape) not in ((151936, 2560), (151936, 4096)):
+-                raise ValueError("Expected one complete BF16 Qwen3-4B or Qwen3-8B vocabulary projection")
++            supported_shapes = {
++                (151936, 2560), (151936, 4096),  # Qwen3
++                (128256, 4096),  # Llama 3.1
++                (262144, 3840),  # Gemma 4 Unified
++            }
++            if w.dtype != torch.bfloat16 or tuple(w.shape) not in supported_shapes:
++                raise ValueError("Expected a supported complete BF16 vocabulary projection")
+             if shard is not None and (shard.org_vocab_start_index or shard.num_added_elements or shard.num_org_elements != w.shape[0]):
+                 raise ValueError("Unexpected vocabulary sharding or padding")
+             with torch.inference_mode():
+--- a/sglang_plugin/tinyml_sglang/shared_prefill.py
++++ b/sglang_plugin/tinyml_sglang/shared_prefill.py
+@@ -25,9 +25,25 @@
+         or torch.unique(src).numel() != src.numel()
+     ):
+         raise ValueError("Repeated physical slots in a single prefill")
+-    for layer in range(
+-        source_pool.start_layer, source_pool.start_layer + source_pool.layer_num
+-    ):
++    source_routes = getattr(source_pool, "layers_mapping", None)
++    destination_routes = getattr(destination_pool, "layers_mapping", None)
++    if source_routes != destination_routes:
++        raise ValueError("Prompt KV pools use different attention layer routes")
++    layers = (source_routes if source_routes is not None else
++              range(source_pool.start_layer, source_pool.start_layer + source_pool.layer_num))
++    window_slots = None
++    if source_routes is not None and any(sliding for _, sliding in source_routes.values()):
++        window_slots = (
++            source_pool.translate_loc_from_full_to_swa(src).long(),
++            destination_pool.translate_loc_from_full_to_swa(dst).long(),
++        )
++        for slots in window_slots:
++            if not bool((slots > 0).all()) or torch.unique(slots).numel() != slots.numel():
++                raise ValueError("Sliding-window prompt KV rows are missing or repeated")
++    for layer in layers:
++        a_slots, b_slots = (
++            window_slots if window_slots is not None and source_routes[layer][1] else (src, dst)
++        )
+         for accessor in ("get_key_buffer", "get_value_buffer"):
+             a = getattr(source_pool, accessor)(layer)
+             b = getattr(destination_pool, accessor)(layer)
+@@ -43,9 +59,9 @@
+                 raise ValueError(
+                     "Expected independent dense, token-major BF16 KV buffers"
+                 )
+-            new = a.index_select(0, src)
+-            b.index_copy_(0, dst, new)
+-            if verify and not torch.equal(b.index_select(0, dst), new):
++            new = a.index_select(0, a_slots)
++            b.index_copy_(0, b_slots, new)
++            if verify and not torch.equal(b.index_select(0, b_slots), new):
+                 raise ValueError("Replica prompt KV differs from the copied BF16 rows")
+
+
+@@ -65,19 +81,26 @@
+         model = v.runner.model
+         replica = self.replica.model_runner
+         torch = v.module.torch
+-        layers = replica.model.model.layers_to_capture
++        architecture = type(model).__name__
++        if architecture != type(replica.model).__name__ or architecture not in {
++            "Qwen3ForCausalLM", "LlamaForCausalLM", "Gemma4UnifiedForConditionalGeneration",
++        }:
++            raise ValueError(f"Unsupported shared-prefill model pair: {architecture}")
++        body_name = "language_model" if architecture == "Gemma4UnifiedForConditionalGeneration" else "model"
++        target_body = getattr(model, body_name)
++        replica_body = getattr(replica.model, body_name)
++        text_config = getattr(replica.model.config, "text_config", replica.model.config)
++        layers = replica_body.layers_to_capture
+         if (
+             self.calls
+             or not layers
+             or len(batch.reqs) != 1
+             or not kwargs.get("return_iteration_ids")
+             or kwargs.get("capture_hidden_mode") != v.module.CaptureHiddenMode.FULL
+-            or type(model).__name__ != "Qwen3ForCausalLM"
+-            or type(replica.model).__name__ != "Qwen3ForCausalLM"
+             or getattr(v.runner, "prefill_cuda_graph_runner", None) is not None
+         ):
+             raise ValueError(
+-                "Shared prefill requires single-request Qwen3 eager prompt execution with full DFlash capture"
++                "Shared prefill requires single-request eager prompt execution with full DFlash capture"
+             )
+         self.calls += 1
+         # In this diagnostic only, materialize both models' prompt states before choosing
+@@ -89,15 +112,15 @@
+                 raise ValueError(f"Unknown prompt KV and hidden sources: {sources}")
+             with torch.inference_mode():
+                 replica_output = self.replica.forward_batch_generation(batch, **kwargs)
+-        previous = (model.capture_aux_hidden_states, model.model.layers_to_capture)
++        previous = (model.capture_aux_hidden_states, target_body.layers_to_capture)
+         with torch.inference_mode(), v._scope(width=False):
+             try:
+                 # Copy the resolved (post-offset) layer indices already used by this DFlash checkpoint.
+                 model.capture_aux_hidden_states = True
+-                model.model.layers_to_capture = list(layers)
++                target_body.layers_to_capture = list(layers)
+                 result = v.worker.forward_batch_generation(batch, **kwargs)
+             finally:
+-                model.capture_aux_hidden_states, model.model.layers_to_capture = (
++                model.capture_aux_hidden_states, target_body.layers_to_capture = (
+                     previous
+                 )
+             plan = result.iteration_ids
+@@ -113,7 +136,7 @@
+                 or hidden is None
+                 or hidden.ndim != 2
+                 or hidden.shape[0] < expected
+-                or hidden.shape[1] != len(layers) * replica.model.config.hidden_size
++                or hidden.shape[1] != len(layers) * text_config.hidden_size
+             ):
+                 raise ValueError(
+                     "BF16 prompt hidden states or newly allocated KV rows differ from the DFlash layout"

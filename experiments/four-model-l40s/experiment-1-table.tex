@@ -1,0 +1,50 @@
+% Add \usepackage{booktabs} to the paper preamble and \input this file.
+% The preamble below is used only when previewing this file by itself.
+\newif\ifTinyMLTableStandalone
+\expandafter\ifx\csname @classoptionslist\endcsname\relax
+  \TinyMLTableStandalonetrue
+  \documentclass[twocolumn]{article}
+  \usepackage{booktabs}
+  \begin{document}
+\fi
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Full-split decoding results on one NVIDIA L40S at batch size 1.
+Speedup is total DFlash completion time divided by total method completion
+time. Acceptance length ($\tau$) is the mean number of candidate tokens accepted
+per BF16 verification call, excluding correction and bonus tokens.
+The evaluation includes 1,319 GSM8K, 164 HumanEval, and 80 first-turn MT-Bench
+prompts. Overall speedup uses total time across all prompts.}
+\label{tab:l40s-four-model-full}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Math} & \multicolumn{2}{c}{Code}
+  & \multicolumn{2}{c}{Chat} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+& & \multicolumn{2}{c}{GSM8K} & \multicolumn{2}{c}{HumanEval}
+  & \multicolumn{2}{c}{MT-Bench (first turn)} & Overall \\
+Model & Method & Speedup & $\tau$ & Speedup & $\tau$ & Speedup & $\tau$ & Speedup \\
+\midrule
+Qwen3-4B & DFlash    & $1.00\times$ & 4.52  & $1.00\times$ & 5.20  & $1.00\times$ & 2.20  & $1.00\times$ \\
+         & Hierarchy & $0.89\times$ & 25.53 & $0.82\times$ & 21.10 & $0.44\times$ & 11.36 & $0.74\times$ \\
+\addlinespace
+Qwen3-8B & DFlash    & $1.00\times$ & 4.77  & $1.00\times$ & 5.94  & $1.00\times$ & 2.18  & $1.00\times$ \\
+         & Hierarchy & $1.19\times$ & 30.60 & $0.98\times$ & 23.15 & $0.69\times$ & 16.51 & $1.05\times$ \\
+\addlinespace
+Llama 3.1 8B & DFlash    & $1.00\times$ & 3.42  & $1.00\times$ & 2.80  & $1.00\times$ & 2.85  & $1.00\times$ \\
+             & Hierarchy & $1.07\times$ & 25.47 & $1.03\times$ & 19.22 & $0.66\times$ & 17.00 & $0.99\times$ \\
+\addlinespace
+Gemma 4 12B & DFlash    & $1.00\times$ & 4.87  & $1.00\times$ & 5.55  & $1.00\times$ & 2.12  & $1.00\times$ \\
+            & Hierarchy & $1.05\times$ & 30.53 & $0.95\times$ & 25.30 & $0.46\times$ & 12.23 & $0.87\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\ifTinyMLTableStandalone
+  \def\TinyMLTableEnd{\end{document}}
+\else
+  \let\TinyMLTableEnd\relax
+\fi
+\TinyMLTableEnd

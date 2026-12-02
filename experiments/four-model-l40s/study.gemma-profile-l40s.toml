@@ -1,0 +1,35 @@
+seed = 42
+hardware = "NVIDIA L40S"
+batch_size = 1
+thinking = false
+max_seq_len = 1024
+max_new_tokens = 1024
+timed_repetitions = 1
+warmup_repetitions = 1
+cache_dtype = "bfloat16"
+datasets = ["gsm8k", "chat"]
+bf16_reference = false
+calibration_per_dataset = 16
+evaluation_per_dataset = { gsm8k = 16, chat = 16 }
+
+[matrix]
+head_precisions = ["bf16", "int4"]
+replica_precisions = ["nvfp4"]
+deltas = [0.0]
+
+[sglang]
+nvfp4_activations = "bf16"
+max_block_size = 16
+mem_fraction_static = 0.9
+max_total_tokens = 4160
+live_servers_per_role = 1
+
+[sglang.checkpoints]
+"gemma4_12b/replica/nvfp4" = "/storage/checkpoints/sglang/gemma4_12b-replica-tuned-transfer-w8"
+"gemma4_12b/drafter/int4" = "/storage/checkpoints/sglang/tuned-transfer-v1/gemma4_12b-drafter-int4"
+
+[models.gemma4_12b]
+target = "google/gemma-4-12B-it"
+revision = "43c9d014b231474fa7212dbb48a762566c2b255d"
+head = "z-lab/gemma4-12B-it-DFlash"
+head_revision = "541d351de6dc9cd698fc348612bd5cdf03c636d0"

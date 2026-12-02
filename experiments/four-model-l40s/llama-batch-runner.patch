@@ -1,0 +1,59 @@
+--- a/sglang_engine/exp2_runner.py
++++ b/sglang_engine/exp2_runner.py
+@@ -16,7 +16,7 @@
+ import argparse
+ from collections import defaultdict
+ import copy
+-from dataclasses import asdict, dataclass
++from dataclasses import asdict, dataclass, replace
+ import hashlib
+ import json
+ import math
+@@ -396,7 +396,10 @@
+ ) -> tuple[dict, Trial]:
+     """Derive a clean, isolated study dict and Trial for one arm."""
+     study = copy.deepcopy(base_study)
+-    spec = study["models"][MODEL]
++    model = MODEL
++    if model not in study["models"]:
++        (model,) = study["models"]
++    spec = study["models"][model]
+     sglang_opts = study.setdefault("sglang", {})
+     if arm.max_total_tokens is not None:
+         sglang_opts["max_total_tokens"] = int(arm.max_total_tokens)
+@@ -458,7 +461,7 @@
+     sglang_opts["extra_env"] = extra_env
+
+     # Experiment.delta stays 0.0 because relaxed verification runs inside the plugin hook.
+-    experiment = Experiment(MODEL, arm.mode, arm.head_precision, arm.replica_precision, delta=0.0)
++    experiment = Experiment(model, arm.mode, arm.head_precision, arm.replica_precision, delta=0.0)
+     trial = Trial(experiment, Schedule(arm.block_size, arm.buffer_cap), "smoke" if smoke else "evaluation")
+     return study, trial
+
+@@ -1420,7 +1423,11 @@
+     base_study = load_study(study_path)
+     manifest_rows = read_jsonl(manifest_path)
+     manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+-    full_arms = batch_arms(batch_sizes, deltas)
++    block = base_study.get("sglang", {}).get("max_block_size", 16)
++    full_arms = {
++        name: replace(arm, block_size=block)
++        for name, arm in batch_arms(batch_sizes, deltas).items()
++    }
+     if selected_arms is not None:
+         for name in selected_arms:
+             if name not in full_arms:
+--- a/sglang_plugin/tinyml_sglang/draft_projection.py
++++ b/sglang_plugin/tinyml_sglang/draft_projection.py
+@@ -31,8 +31,9 @@
+             head = self._target_worker.model_runner.model.lm_head
+             w = head.weight
+             shard = getattr(head, "shard_indices", None)
+-            if w.dtype != torch.bfloat16 or tuple(w.shape) not in ((151936, 2560), (151936, 4096)):
+-                raise ValueError("Expected one complete BF16 Qwen3-4B or Qwen3-8B vocabulary projection")
++            supported_shapes = {(151936, 2560), (151936, 4096), (128256, 4096)}
++            if w.dtype != torch.bfloat16 or tuple(w.shape) not in supported_shapes:
++                raise ValueError("Expected a supported complete BF16 vocabulary projection")
+             if shard is not None and (shard.org_vocab_start_index or shard.num_added_elements or shard.num_org_elements != w.shape[0]):
+                 raise ValueError("Unexpected vocabulary sharding or padding")
+             with torch.inference_mode():
