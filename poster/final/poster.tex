@@ -227,18 +227,24 @@
     \chart{4.31in}{readable-precision.pdf}
     \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.32\times$ exact and $1.68\times$ lossy. On L40S and A6000, 4-bit weights run through Marlin with BF16 arithmetic.}
   }
-  \place{1.10in}{46.42in}{33.8in}{%
+  \place{1.10in}{46.34in}{33.8in}{%
     {\color{brand}\hrule height 1.5pt}\vspace{0.11in}
-    {\sized{21}{24}\bfseries\color{brand}Selected references\par}
+    {\sized{21}{24}\bfseries\color{brand}References\par}
     \vspace{0.035in}
-    {\sized{19}{23}\color{muted}
-    \begin{tabular}{@{}p{\col}@{\hspace{1.10in}}p{\col}@{}}
-      \href{https://proceedings.mlr.press/v202/leviathan23a.html}{Leviathan et al. (2023), \textit{Fast Inference from Transformers via Speculative Decoding}.}
-      & \href{https://arxiv.org/abs/2502.10424}{Tiwari et al. (2025), \textit{QuantSpec: Self-Speculative Decoding with Hierarchical Quantized KV Cache}.}\\
-      \href{https://arxiv.org/abs/2602.06036}{Chen et al. (2026), \textit{DFlash: Block Diffusion for Flash Speculative Decoding}.}
-      & \href{https://openreview.net/forum?id=tcbBPnfwxS}{Frantar et al. (2023), \textit{GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers}.}\\
-      \href{https://arxiv.org/abs/2404.11912}{Sun et al. (2024), \textit{TriForce: Lossless Acceleration of Long Sequence Generation with Hierarchical Speculative Decoding}.}
-      & \href{https://arxiv.org/abs/2408.11743}{Frantar et al. (2025), \textit{MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models}.}\\
+    {\sized{17}{22}\color{muted}
+    \begin{tabular}{@{}p{10.7in}@{\hspace{0.85in}}p{10.7in}@{\hspace{0.85in}}p{10.7in}@{}}
+      \href{https://arxiv.org/abs/2211.17192}{Leviathan et al. \textit{Fast Inference from Transformers via Speculative Decoding}. ICML 2023.}
+      & \href{https://arxiv.org/abs/2510.01336}{Kumar et al. \textit{HiSpec: Hierarchical Speculative Decoding for LLMs}. 2025.}
+      & \href{https://arxiv.org/abs/2610.23818}{Wang et al. \textit{Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding}. 2026.}\\
+      \href{https://arxiv.org/abs/2503.01840}{Li et al. \textit{EAGLE-3: Scaling up Inference Acceleration via Training-Time Test}. NeurIPS 2025.}
+      & \href{https://proceedings.mlr.press/v267/tiwari25b.html}{Tiwari et al. \textit{QuantSpec: Self-Speculative Decoding with Hierarchical Quantized KV Cache}. ICML 2025.}
+      & \href{https://huggingface.co/Qwen/Qwen3.5-9B}{Qwen Team. \textit{Qwen3.5-9B} model card. Architecture and generation configuration.}\\
+      \href{https://arxiv.org/abs/2602.06036}{Chen, Liang, and Liu. \textit{DFlash: Block Diffusion for Flash Speculative Decoding}. 2026.}
+      & \href{https://arxiv.org/abs/2505.22179}{Zhang et al. \textit{Speculative Decoding Meets Quantization}. 2025.}
+      & \href{https://huggingface.co/modal-labs/Qwen3.5-9B-DFlash}{Modal Labs. \textit{Qwen3.5-9B-DFlash} model card. Checkpoint and block-size benchmarks.}\\
+      \href{https://arxiv.org/abs/2404.11912}{Sun et al. \textit{TriForce: Hierarchical Speculative Decoding for Long Sequences}. COLM 2024.}
+      & \href{https://research.google/pubs/distillspec-improving-speculative-decoding-via-knowledge-distillation/}{Zhou et al. \textit{DistillSpec: Improving Speculative Decoding via Knowledge Distillation}. ICLR 2024.}
+      & \href{https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-DFlash-NVFP4}{NVIDIA. \textit{Nemotron-3.5-Bolt-E4B DFlash NVFP4} draft checkpoint. Model card, 2026.}\\
     \end{tabular}\par}
   }
 \end{tikzpicture}
