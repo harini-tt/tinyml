@@ -20,6 +20,6 @@ page.cropbox = crop
 page.trimbox = crop
 page.bleedbox = crop
 page.artbox = crop
-writer.add_metadata({"/Title": "From replica features to verified tokens"})
+writer.add_metadata({"/Title": "Two drafting stages, one BF16 pass"})
 with (root / "figures" / "decoder-token-diagram.pdf").open("wb") as stream:
     writer.write(stream)

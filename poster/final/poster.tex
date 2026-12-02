@@ -14,6 +14,7 @@
 \definecolor{teal}{HTML}{176C69}
 \definecolor{rule}{HTML}{CFC5CA}
 \definecolor{pale}{HTML}{F7F1EE}
+\definecolor{dflash}{HTML}{0072B2}
 \setbeamercolor{normal text}{fg=ink,bg=white}
 \title{Speculate Twice, Verify Once: Bandwidth-Aware Lossy Speculative Decoding}
 \author{Videet Mehta, Harini Thiagarajan, Anirudh Chari, Ben Volokh}
@@ -52,83 +53,68 @@
   \fill[pale] ([xshift=1.10in,yshift=-5.42in]current page.north west)
     rectangle ([xshift=-1.10in,yshift=-11.68in]current page.north east);
   \place{1.52in}{5.74in}{16.0in}{%
-    {\sized{34}{40}\bfseries From replica features to verified tokens\par}
-    \vspace{0.19in}
-    \begin{tikzpicture}[
-      tile/.style={anchor=center,minimum width=0.90in,minimum height=0.43in,
-        rounded corners=3pt,inner sep=0pt,line width=1pt,font=\sized{24}{27}},
-      feature/.style={fill=blue!19!white,draw=blue!34!muted,line width=0.9pt},
-      seed/.style={tile,minimum width=0.54in,fill=accent!23!white,draw=accent,font=\sized{18}{21}},
-      mask/.style={tile,minimum width=0.54in,fill=teal!12!white,draw=teal!50!white,
-        dashed,text=teal,font=\sized{17}{20}},
-      proposal/.style={tile,fill=blue!7!white,draw=blue!26!muted},
-      replica/.style={tile,fill=accent!7!white,draw=accent!42!white},
-      correction/.style={tile,fill=accent!23!white,draw=accent,text=accent},
-      keep/.style={tile,fill=teal!15!white,draw=teal!65!white},
-      reject/.style={tile,fill=red!10!white,draw=red!55!black,text=red!55!black},
-      discard/.style={tile,draw=rule,dashed,text=muted!78!white},
-      emit/.style={tile,fill=teal,draw=teal,text=white},
-      frame/.style={fill=white,draw=rule,line width=0.85pt,rounded corners=5pt},
-      label/.style={anchor=west,inner sep=0pt,font=\sized{19}{23}\bfseries,text=ink},
-      detail/.style={anchor=center,inner sep=0pt,font=\sized{17}{20},text=muted},
-      arrow/.style={-{Latex[length=0.13in]},draw=muted,line width=1.10pt}
+    {\sized{34}{40}\bfseries Two drafting stages, one BF16 pass\par}
+    \vspace{0.24in}
+    \begin{tikzpicture}[x=1in,y=1in,
+      model/.style={anchor=center,draw,line width=1.6pt,fill=white,minimum width=3.4in,minimum height=0.95in,
+        align=center,inner sep=0pt,font=\sized{27}{32}\bfseries,text=ink},
+      flow/.style={-{Latex[length=0.17in,width=0.13in]},line width=1.4pt,draw=muted},
+      lab/.style={font=\sized{22}{26},text=ink,inner sep=0pt},
+      note/.style={anchor=center,font=\sized{21}{25},text=muted,inner sep=0pt},
+      panel/.style={font=\sized{24}{28}\bfseries,text=ink,anchor=west,inner sep=0pt},
+      tok/.style={anchor=center,minimum width=0.72in,minimum height=0.42in,inner sep=0pt,line width=1.3pt,
+        font=\sized{26}{28}},
+      draft/.style={tok,draw=dflash,fill=white,text=ink},
+      own/.style={tok,draw=accent,fill=accent!22!white,text=ink},
+      keep/.style={tok,draw=ink,fill=white,text=ink},
+      reject/.style={tok,draw=red!60!black,fill=red!8!white,text=red!60!black},
+      drop/.style={tok,draw=rule,dashed,text=muted!70!white},
+      bf/.style={tok,draw=ink,fill=ink,text=white},
+      rowlab/.style={font=\sized{22}{26}\bfseries,anchor=west,inner sep=0pt,text=ink},
+      rownote/.style={font=\sized{21}{25},anchor=west,inner sep=0pt,text=ink}
     ]
-      \draw[frame] (0,0) rectangle (15.82in,-1.68in);
-      \node[label] at (0.22in,-0.27in) {Round 1};
-      \node[detail,anchor=west] at (0.22in,-0.70in) {Replica features};
-      \foreach \x in {2.15,2.67,3.19}
-        \draw[feature] (\x in,-0.60in) rectangle ++(0.38in,-0.20in);
-      \node[detail,anchor=west,font=\sized{15}{18}] at (0.22in,-1.26in) {Seed + masks};
-      \node[seed] at (1.92in,-1.26in) {$s$};
-      \foreach \x in {2.52,3.12,3.72}
-        \node[mask] at (\x in,-1.26in) {?};
+      % (a) The three models. The inner loop runs between the drafter and the replica;
+      % the BF16 target runs once per buffer.
+      \node[panel] at (0,0) {(a) Models and loops\quad{\mdseries\color{muted}Qwen3-8B, L40S, $\delta=1$}};
+      \node[model,draw=dflash] (D) at (1.7,-0.93)
+        {DFlash drafter\\{\sized{22}{26}\mdseries\color{muted}INT4, 16 tokens per pass}};
+      \node[model,draw=accent] (R) at (8.0,-0.93)
+        {4-bit replica\\{\sized{22}{26}\mdseries\color{muted}NVFP4 copy of the target}};
+      \node[model,draw=ink,line width=2.2pt] (T) at (14.26,-0.93)
+        {BF16 target\\{\sized{22}{26}\mdseries\color{muted}one pass per buffer}};
+      \draw[flow] (3.4,-0.75) -- node[lab,above=0.09in] {16-token block} (6.3,-0.75);
+      \draw[flow] (6.3,-1.13) -- node[lab,below=0.09in] {replica features} (3.4,-1.13);
+      \draw[flow] (9.7,-0.75) -- node[lab,above=0.09in] {$K$-token buffer} (12.56,-0.75);
+      \draw[flow] (12.56,-1.13) -- node[lab,below=0.09in] {commit} (9.7,-1.13);
+      \draw[rule,line width=1pt] (0.05,-1.60) -- (9.65,-1.60);
+      \node[note,anchor=north] at (4.85,-1.66)
+        {Inner loop: about 4.1 tokens per round, repeated until the buffer holds $K=64$};
+      \draw[rule,line width=1pt] (10.1,-1.60) -- (15.9,-1.60);
+      \node[note,anchor=north] at (13.03,-1.66) {About 46 tokens per BF16 pass (DFlash: 4.8)};
 
-      \draw[muted,line width=1.10pt] (3.67in,-0.70in) -- (4.12in,-0.70in)
-        -- (4.12in,-1.26in) -- (4.01in,-1.26in);
-      \draw[arrow] (4.12in,-0.93in) -- (4.57in,-0.93in);
-      \draw[fill=teal!10!white,draw=teal,line width=1.1pt,rounded corners=4pt]
-        (4.65in,-0.54in) rectangle (7.12in,-1.32in);
-      \node[detail,font=\sized{21}{24}\bfseries,text=ink] at (5.885in,-0.79in) {INT4 DFlash};
-      \node[detail] at (5.885in,-1.08in) {Drafts in parallel};
-      \draw[arrow] (7.20in,-0.93in) -- (7.86in,-0.93in);
-      \node[detail] at (9.39in,-0.51in) {Proposed block};
-      \foreach \x/\token in {8.39/a,9.39/b,10.39/x}
-        \node[proposal] at (\x in,-0.93in) {$\token$};
-      \draw[arrow] (10.92in,-0.93in) -- (12.17in,-0.93in);
-      \node[detail] at (13.70in,-0.51in) {4-bit replica checks and appends};
-      \node[replica] at (12.70in,-0.93in) {$a$};
-      \node[replica] at (13.70in,-0.93in) {$b$};
-      \node[correction] at (14.70in,-0.93in) {$c$};
-      \node[detail] at (13.70in,-1.43in) {Replica updates its context features};
-      \draw[arrow] (13.70in,-1.70in) -- (13.70in,-1.86in);
-
-      \draw[frame] (0,-1.89in) rectangle (15.82in,-2.46in);
-      \node[label] at (0.22in,-2.175in) {Round 2};
-      \node[detail,anchor=west] at (1.55in,-2.175in) {DFlash drafts again using updated replica features};
-      \foreach \x/\token in {8.39/d,9.39/e,10.39/y}
-        \node[proposal] at (\x in,-2.175in) {$\token$};
-      \draw[arrow] (10.92in,-2.175in) -- (12.17in,-2.175in);
-      \node[replica] at (12.70in,-2.175in) {$d$};
-      \node[replica] at (13.70in,-2.175in) {$e$};
-      \node[correction] at (14.70in,-2.175in) {$f$};
-      \draw[arrow] (13.70in,-2.48in) -- (13.70in,-2.64in);
-
-      \draw[frame] (0,-2.67in) rectangle (15.82in,-4.24in);
-      \node[label] at (0.22in,-2.93in) {Buffer after two rounds};
-      \node[label,font=\sized{17}{21}\bfseries] at (0.22in,-3.45in) {BF16 checks the full buffer in one pass};
-      \node[label] at (0.22in,-3.97in) {Commit and restart};
-      \draw[rule,line width=0.75pt] (0.22in,-3.19in) -- (15.60in,-3.19in);
-      \draw[rule,line width=0.75pt] (0.22in,-3.71in) -- (15.60in,-3.71in);
-      \foreach \x/\token in {5.88/a,7.51/b,9.14/c,10.77/d,12.40/e,14.03/f}
-        \node[replica] at (\x in,-2.93in) {$\token$};
-      \foreach \x/\token in {5.88/a,7.51/b,9.14/c} {
-        \node[keep] at (\x in,-3.45in) {$\token$};
-        \node[keep] at (\x in,-3.97in) {$\token$};
+      % (b) One outer step with K = 6.
+      \node[panel] at (0,-2.28) {(b) One outer step};
+      \node[note] at (3.85,-2.64) {round 1};
+      \node[note] at (6.60,-2.64) {round 2};
+      \node[rowlab] at (0,-3.02) {Buffer};
+      \node[rowlab] at (0,-3.53) {BF16 check};
+      \node[rowlab] at (0,-4.04) {Commit};
+      \foreach \x/\t in {3.00/a,3.85/b,5.75/d,6.60/e} \node[draft] at (\x,-3.02) {$\t$};
+      \node[own] at (4.70,-3.02) {$c$};
+      \node[own] at (7.45,-3.02) {$f$};
+      \draw[muted,line width=1pt,dashed] (5.225,-2.80) -- (5.225,-3.24);
+      \foreach \x/\t in {3.00/a,3.85/b,4.70/c} {
+        \node[keep] at (\x,-3.53) {$\t$};
+        \node[keep] at (\x,-4.04) {$\t$};
       }
-      \node[reject] at (10.77in,-3.45in) {$d^{\times}$};
-      \node[discard] at (12.40in,-3.45in) {$e$};
-      \node[discard] at (14.03in,-3.45in) {$f$};
-      \node[emit] at (10.77in,-3.97in) {$d_P$};
+      \node[reject] at (5.75,-3.53) {$d^{\times}$};
+      \node[drop] at (6.60,-3.53) {$e$};
+      \node[drop] at (7.45,-3.53) {$f$};
+      \node[bf] at (5.75,-4.04) {$g$};
+      \node[rownote] at (8.55,-3.02)
+        {\textcolor{dflash}{DFlash drafts} kept by the replica, \textcolor{accent}{replica tokens}};
+      \node[rownote] at (8.55,-3.53) {First gap above $\delta$ at $d$; $e$ and $f$ are discarded};
+      \node[rownote] at (8.55,-4.04) {Keep $a\,b\,c$ and emit BF16's own token $g$};
     \end{tikzpicture}\par
   }
   \place{18.37in}{5.74in}{16.0in}{%
@@ -141,23 +127,6 @@
         \;\leq\; \delta$}
       \]\par}
     \copytext{\noindent Exact mode requires $d_i=g_i$. Lossy mode also accepts proposals within $\delta$ when neither token is a stop token. At the first rejection, emit $g_i$ and discard the remaining draft.}
-  }
-  \place{1.52in}{10.72in}{16.0in}{%
-    \begin{tikzpicture}[
-      key swatch/.style={rounded corners=2pt,line width=0.9pt},
-      key label/.style={anchor=west,inner sep=0pt,font=\sized{16}{20},text=ink}
-    ]
-      \draw[key swatch,fill=accent!23!white,draw=accent] (0,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (0.37in,0.115in) {Replica correction};
-      \draw[key swatch,fill=teal!15!white,draw=teal!65!white] (3.54in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (3.91in,0.115in) {BF16 accepts};
-      \draw[key swatch,fill=red!10!white,draw=red!55!black] (6.46in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (6.83in,0.115in) {First rejection};
-      \draw[key swatch,draw=rule,dashed] (9.56in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (9.93in,0.115in) {Discarded};
-      \draw[key swatch,fill=teal,draw=teal] (12.05in,0) rectangle ++(0.27in,0.23in);
-      \node[key label] at (12.42in,0.115in) {BF16 replacement};
-    \end{tikzpicture}\par
   }
   \place{1.52in}{11.19in}{32.9in}{%
     {\sized{23}{29}\color{brand}\bfseries
