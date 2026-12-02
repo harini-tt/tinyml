@@ -1,0 +1,1110 @@
+{
+ "prompt_id": "gsm8k/0a2730fdc05ef2ed",
+ "prompt": "Dylan attended a wedding where there were 100 guests in the reception. Each guest brought a plate of 15 cookies. The bride decided to give 1/2 of the cookies to the church next door as a thank you for helping in the wedding reception. If each person in the church next door got 15 cookies, how many people were in the church next door?",
+ "model": "Qwen3-8B",
+ "gpu": "NVIDIA L40S",
+ "delta": 1.0,
+ "buffer": 64,
+ "source": "modal capture demo_stream_l40s, repetition 2 of 3",
+ "arms": {
+  "bf16": {
+   "latency_s": 3.591458868000018,
+   "tokens": 168,
+   "ttft_s": 0.031121865999921283,
+   "events": [
+    {
+     "t": 0.031121865999921283,
+     "text": "We",
+     "tokens": 1
+    },
+    {
+     "t": 0.05223694300002535,
+     "text": " are",
+     "tokens": 1
+    },
+    {
+     "t": 0.07354283299991948,
+     "text": " given",
+     "tokens": 1
+    },
+    {
+     "t": 0.09467231399992215,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.11595965399999386,
+     "text": " following",
+     "tokens": 1
+    },
+    {
+     "t": 0.13714880499992432,
+     "text": " information",
+     "tokens": 1
+    },
+    {
+     "t": 0.15844263500002853,
+     "text": ":\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.1799153459999161,
+     "text": "-",
+     "tokens": 1
+    },
+    {
+     "t": 0.20104169599994748,
+     "text": " There",
+     "tokens": 1
+    },
+    {
+     "t": 0.2223175279999623,
+     "text": " were",
+     "tokens": 1
+    },
+    {
+     "t": 0.24376881299997422,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 0.2648742079999238,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 0.286267716999987,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 0.30759371099998134,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 0.32873254999992696,
+     "text": " guests",
+     "tokens": 1
+    },
+    {
+     "t": 0.35017769099999896,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 0.3717571829999997,
+     "text": " at",
+     "tokens": 1
+    },
+    {
+     "t": 0.3926892439999392,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.4140564299999596,
+     "text": " wedding",
+     "tokens": 1
+    },
+    {
+     "t": 0.4353745099999742,
+     "text": ".\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.45662068899991937,
+     "text": "-",
+     "tokens": 1
+    },
+    {
+     "t": 0.47791525799993906,
+     "text": " Each",
+     "tokens": 1
+    },
+    {
+     "t": 0.49915797199992085,
+     "text": " guest",
+     "tokens": 1
+    },
+    {
+     "t": 0.520386814999938,
+     "text": " brought",
+     "tokens": 1
+    },
+    {
+     "t": 0.541782866999938,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 0.5630465159999858,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 0.5844465899999705,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 0.6059729720000178,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 0.6271108400000003,
+     "text": "**,",
+     "tokens": 1
+    },
+    {
+     "t": 0.6484574569999495,
+     "text": " so",
+     "tokens": 1
+    },
+    {
+     "t": 0.6696920159999991,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.6911041609999984,
+     "text": " total",
+     "tokens": 1
+    },
+    {
+     "t": 0.712281700999938,
+     "text": " number",
+     "tokens": 1
+    },
+    {
+     "t": 0.7335757309999735,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 0.7549346839999771,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 0.776147974999958,
+     "text": " is",
+     "tokens": 1
+    },
+    {
+     "t": 0.7975397199999179,
+     "text": ":\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.818854688999977,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 0.8401705709999305,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.8615070539999579,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 0.8828780769999867,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 0.904485056999988,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 0.9255294219999541,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 0.9468034619999344,
+     "text": "times",
+     "tokens": 1
+    },
+    {
+     "t": 0.9682110459999649,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 0.9894659540000248,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 1.0107278880000194,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 1.031960091999963,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 1.0534317389999615,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.074685412000008,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 1.0960005659999297,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 1.1173379939999677,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 1.138632748999953,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 1.1599434610000117,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 1.181266843000003,
+     "text": "text",
+     "tokens": 1
+    },
+    {
+     "t": 1.2026088579999623,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 1.2238297929999362,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 1.2452271729999893,
+     "text": "}\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.2664800779999723,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 1.2878947450000169,
+     "text": "\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.309099979999928,
+     "text": "-",
+     "tokens": 1
+    },
+    {
+     "t": 1.3305370949999542,
+     "text": " The",
+     "tokens": 1
+    },
+    {
+     "t": 1.3518135609999717,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 1.3731720419999647,
+     "text": "br",
+     "tokens": 1
+    },
+    {
+     "t": 1.3943795489999502,
+     "text": "ide",
+     "tokens": 1
+    },
+    {
+     "t": 1.4157683500000076,
+     "text": " gave",
+     "tokens": 1
+    },
+    {
+     "t": 1.4371217849999312,
+     "text": " half",
+     "tokens": 1
+    },
+    {
+     "t": 1.4584112840000216,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 1.479753598000002,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 1.5010268060000271,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 1.5223480659999495,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 1.5437587479999593,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 1.5649595769999678,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 1.5863346359999468,
+     "text": " church",
+     "tokens": 1
+    },
+    {
+     "t": 1.6077154569999266,
+     "text": ":\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.6289608339999404,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 1.6502648009999348,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.6715212000000292,
+     "text": "\\",
+     "tokens": 1
+    },
+    {
+     "t": 1.6929097969999702,
+     "text": "frac",
+     "tokens": 1
+    },
+    {
+     "t": 1.714156399999979,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 1.7354736269999194,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 1.756882236000024,
+     "text": "}{",
+     "tokens": 1
+    },
+    {
+     "t": 1.7781728200000089,
+     "text": "2",
+     "tokens": 1
+    },
+    {
+     "t": 1.7995423909999317,
+     "text": "}",
+     "tokens": 1
+    },
+    {
+     "t": 1.8208341299999802,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 1.8421634029999723,
+     "text": "times",
+     "tokens": 1
+    },
+    {
+     "t": 1.863476344999981,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.8847749029999932,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 1.9060135820000141,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 1.927424799999926,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 1.9486681610000005,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 1.9700718440000173,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 1.991428277999944,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 2.0127290619999485,
+     "text": "7",
+     "tokens": 1
+    },
+    {
+     "t": 2.0340625579999596,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 2.055308926999942,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 2.0766814190000105,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 2.09791674600001,
+     "text": "text",
+     "tokens": 1
+    },
+    {
+     "t": 2.119404314999997,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 2.1405868030000192,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 2.1620053809999717,
+     "text": "}\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.1833304689999977,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 2.2046119209999233,
+     "text": "\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.2259548969999514,
+     "text": "-",
+     "tokens": 1
+    },
+    {
+     "t": 2.2473041590000093,
+     "text": " Each",
+     "tokens": 1
+    },
+    {
+     "t": 2.268600478999929,
+     "text": " person",
+     "tokens": 1
+    },
+    {
+     "t": 2.289909813999998,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 2.311226486999999,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.3324672840000176,
+     "text": " church",
+     "tokens": 1
+    },
+    {
+     "t": 2.3538455259999864,
+     "text": " got",
+     "tokens": 1
+    },
+    {
+     "t": 2.375130755999976,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 2.396521259999986,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 2.4181533239999453,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 2.4392042029999175,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 2.4606070039999395,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 2.4819772889999285,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.5031432060000043,
+     "text": "To",
+     "tokens": 1
+    },
+    {
+     "t": 2.524520000999928,
+     "text": " find",
+     "tokens": 1
+    },
+    {
+     "t": 2.5457765139999537,
+     "text": " how",
+     "tokens": 1
+    },
+    {
+     "t": 2.567123175000006,
+     "text": " many",
+     "tokens": 1
+    },
+    {
+     "t": 2.5883536110000023,
+     "text": " people",
+     "tokens": 1
+    },
+    {
+     "t": 2.6097458469999992,
+     "text": " were",
+     "tokens": 1
+    },
+    {
+     "t": 2.6310437189999902,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 2.652328660999956,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.673706010999922,
+     "text": " church",
+     "tokens": 1
+    },
+    {
+     "t": 2.69505729399998,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.7163484100000233,
+     "text": " divide",
+     "tokens": 1
+    },
+    {
+     "t": 2.7377113259999533,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.758933719999959,
+     "text": " total",
+     "tokens": 1
+    },
+    {
+     "t": 2.7803824819999363,
+     "text": " number",
+     "tokens": 1
+    },
+    {
+     "t": 2.8015682389999483,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 2.822963905999927,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 2.8443106429999716,
+     "text": " given",
+     "tokens": 1
+    },
+    {
+     "t": 2.8656187409999347,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 2.8869240489999584,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.908168789000001,
+     "text": " church",
+     "tokens": 1
+    },
+    {
+     "t": 2.929615908999949,
+     "text": " by",
+     "tokens": 1
+    },
+    {
+     "t": 2.9508233599999585,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.9722293170000285,
+     "text": " number",
+     "tokens": 1
+    },
+    {
+     "t": 2.993528275000017,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 3.0149061139999276,
+     "text": " cookies",
+     "tokens": 1
+    },
+    {
+     "t": 3.0360963699999957,
+     "text": " per",
+     "tokens": 1
+    },
+    {
+     "t": 3.0575109229999953,
+     "text": " person",
+     "tokens": 1
+    },
+    {
+     "t": 3.0788049259999752,
+     "text": ":\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.10006212899998,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 3.1213952900000095,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.1427815079999846,
+     "text": "\\",
+     "tokens": 1
+    },
+    {
+     "t": 3.1641587279999612,
+     "text": "frac",
+     "tokens": 1
+    },
+    {
+     "t": 3.1853682249999338,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 3.206788332999963,
+     "text": "7",
+     "tokens": 1
+    },
+    {
+     "t": 3.228111042000023,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 3.249467053999979,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 3.2707962150000185,
+     "text": "}{",
+     "tokens": 1
+    },
+    {
+     "t": 3.292123984,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 3.3135140140000203,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 3.3348909320000075,
+     "text": "}",
+     "tokens": 1
+    },
+    {
+     "t": 3.3561012879999907,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 3.3775391749999244,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 3.3988646829999425,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 3.420118850999984,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 3.4414763679999396,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.4629313219999176,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 3.4841965570000184,
+     "text": "\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.50559900799999,
+     "text": "####",
+     "tokens": 1
+    },
+    {
+     "t": 3.526926286999924,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 3.5482009080000125,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 3.5696121439999615,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 3.591458868000018,
+     "text": "",
+     "tokens": 1
+    }
+   ]
+  },
+  "dflash": {
+   "latency_s": 1.10895221699991,
+   "tokens": 280,
+   "ttft_s": 0.03521675199999663,
+   "events": [
+    {
+     "t": 0.03521675199999663,
+     "text": "We",
+     "tokens": 1
+    },
+    {
+     "t": 0.06133552799997233,
+     "text": " are given",
+     "tokens": 2
+    },
+    {
+     "t": 0.08825858099999095,
+     "text": " the following information:\n\n- There were",
+     "tokens": 7
+    },
+    {
+     "t": 0.11492652999993425,
+     "text": " **100 guests** at the wedding",
+     "tokens": 9
+    },
+    {
+     "t": 0.14163118999999824,
+     "text": ".\n- Each guest brought a **plate of 15 cookies**.\n-",
+     "tokens": 16
+    },
+    {
+     "t": 0.16844415499997467,
+     "text": " The **br",
+     "tokens": 3
+    },
+    {
+     "t": 0.19528930199999195,
+     "text": "ide gave",
+     "tokens": 2
+    },
+    {
+     "t": 0.22187795399997867,
+     "text": " 1/2 of the cookies",
+     "tokens": 7
+    },
+    {
+     "t": 0.2487661750000143,
+     "text": "** to the **church",
+     "tokens": 5
+    },
+    {
+     "t": 0.27554526699998405,
+     "text": " next door**.\n",
+     "tokens": 4
+    },
+    {
+     "t": 0.302472449999982,
+     "text": "- Each person in the",
+     "tokens": 5
+    },
+    {
+     "t": 0.32929080099995645,
+     "text": " church got **15 cookies**.\n",
+     "tokens": 8
+    },
+    {
+     "t": 0.3560039599999527,
+     "text": "- We are to find how many **people",
+     "tokens": 9
+    },
+    {
+     "t": 0.3827430970000023,
+     "text": "** were",
+     "tokens": 2
+    },
+    {
+     "t": 0.4095680560000119,
+     "text": " in the church next door",
+     "tokens": 5
+    },
+    {
+     "t": 0.4364859659999638,
+     "text": ".\n\n---\n\n### Step 1: Total",
+     "tokens": 8
+    },
+    {
+     "t": 0.4630929359999527,
+     "text": " number of cookies\n\nEach",
+     "tokens": 5
+    },
+    {
+     "t": 0.48978870299993105,
+     "text": " guest brought 15 cookies",
+     "tokens": 6
+    },
+    {
+     "t": 0.5166105929999958,
+     "text": ", and there were",
+     "tokens": 4
+    },
+    {
+     "t": 0.5435270649999211,
+     "text": " 100 guests:\n\n$$\n\\text{Total cookies} = ",
+     "tokens": 16
+    },
+    {
+     "t": 0.5702971219999426,
+     "text": "100 \\times 15 = 1500 \\text",
+     "tokens": 16
+    },
+    {
+     "t": 0.5972602299999608,
+     "text": "{ cookies}\n$$\n\n---\n\n### Step 2: Cookies",
+     "tokens": 12
+    },
+    {
+     "t": 0.623911082999939,
+     "text": " given to the church",
+     "tokens": 4
+    },
+    {
+     "t": 0.6507193239999651,
+     "text": "\n\nThe bride gave **",
+     "tokens": 5
+    },
+    {
+     "t": 0.6777798269999948,
+     "text": "half",
+     "tokens": 1
+    },
+    {
+     "t": 0.7045571809999274,
+     "text": "** of the cookies to the church",
+     "tokens": 7
+    },
+    {
+     "t": 0.7314236070000106,
+     "text": ":\n\n$$\n\\text{Cookies given to the church",
+     "tokens": 11
+    },
+    {
+     "t": 0.7583832239999992,
+     "text": "} = \\frac{1}{2} \\times 15",
+     "tokens": 14
+    },
+    {
+     "t": 0.7852329579999378,
+     "text": "00 = 750 \\text{ cookies}\n$$\n\n---\n\n###",
+     "tokens": 16
+    },
+    {
+     "t": 0.8120006020000119,
+     "text": " Step 3: Number of people in",
+     "tokens": 8
+    },
+    {
+     "t": 0.8392970259999402,
+     "text": " the church\n\nEach person in the",
+     "tokens": 7
+    },
+    {
+     "t": 0.8660129719999077,
+     "text": " church received **15 cookies**. So",
+     "tokens": 9
+    },
+    {
+     "t": 0.8928590979999171,
+     "text": ", the",
+     "tokens": 2
+    },
+    {
+     "t": 0.9198082709999653,
+     "text": " number of people is",
+     "tokens": 4
+    },
+    {
+     "t": 0.946768135999946,
+     "text": ":\n\n$$\n\\text{Number of people",
+     "tokens": 9
+    },
+    {
+     "t": 0.9736106770000106,
+     "text": "} = \\frac{7",
+     "tokens": 6
+    },
+    {
+     "t": 1.000476181999943,
+     "text": "50}{15} = 5",
+     "tokens": 9
+    },
+    {
+     "t": 1.0273673589999817,
+     "text": "0\n$$\n\n---\n\n### \u2705",
+     "tokens": 8
+    },
+    {
+     "t": 1.0543384509999214,
+     "text": " Final Answer:\n\n####",
+     "tokens": 4
+    },
+    {
+     "t": 1.081308020999927,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.10895221699991,
+     "text": "50",
+     "tokens": 3
+    }
+   ]
+  },
+  "ours": {
+   "latency_s": 0.43871193999996194,
+   "tokens": 168,
+   "ttft_s": 0.03446712099992055,
+   "events": [
+    {
+     "t": 0.03446712099992055,
+     "text": "We",
+     "tokens": 1
+    },
+    {
+     "t": 0.16952555799991842,
+     "text": " are given the following information:\n\n- There were **100 guests** at the wedding.\n- Each guest brought **15 cookies**, so the total number of cookies is:\n\n$$\n100 \\times 15 = 1500 \\text{ cookies}\n$$\n\n- The **br",
+     "tokens": 63
+    },
+    {
+     "t": 0.3248565849999068,
+     "text": "ide gave half** of the cookies to the church:\n\n$$\n\\frac{1}{2} \\times 1500 = 750 \\text{ cookies}\n$$\n\n- Each person in the church got **15 cookies**.\n\nTo find how many people were in the church, divide",
+     "tokens": 63
+    },
+    {
+     "t": 0.43871193999996194,
+     "text": " the total number of cookies given to the church by the number of cookies per person:\n\n$$\n\\frac{750}{15} = 50\n$$\n\n#### 50",
+     "tokens": 41
+    }
+   ]
+  }
+ },
+ "median_of_reps": {
+  "bf16_s": 3.591458868000018,
+  "dflash_s": 1.1084915440000032,
+  "ours_s": 0.43871193999996194,
+  "reps": 3
+ },
+ "speedup_vs_dflash": 2.5266956354096477,
+ "speedup_vs_bf16": 8.186371376170728,
+ "pooled": {
+  "vs_dflash": 1.68,
+  "vs_bf16": 5.97,
+  "note": "Standard panel, 464 prompts, Qwen3-8B, L40S, batch size 1, delta = 1"
+ }
+}

@@ -1,0 +1,1055 @@
+{
+ "prompt_id": "gsm8k/7716dfeb1725b3fb",
+ "prompt": "John orders some pizzas to share with his friends.  There are 20 friends in total, and John wants to make sure each can have 4 slices.  Pizzas are only sold sliced into 8 portions.  How many Pizzas does John need to order?",
+ "model": "Qwen3-8B",
+ "gpu": "NVIDIA L40S",
+ "delta": 1.0,
+ "buffer": 64,
+ "source": "modal capture demo_stream_l40s, repetition 3 of 3",
+ "arms": {
+  "bf16": {
+   "latency_s": 3.5259962630000246,
+   "tokens": 165,
+   "ttft_s": 0.031000995999988845,
+   "events": [
+    {
+     "t": 0.031000995999988845,
+     "text": "To",
+     "tokens": 1
+    },
+    {
+     "t": 0.051820311000028596,
+     "text": " determine",
+     "tokens": 1
+    },
+    {
+     "t": 0.07308447299999443,
+     "text": " how",
+     "tokens": 1
+    },
+    {
+     "t": 0.09459375999995245,
+     "text": " many",
+     "tokens": 1
+    },
+    {
+     "t": 0.11575731799996447,
+     "text": " pizzas",
+     "tokens": 1
+    },
+    {
+     "t": 0.1371426519999659,
+     "text": " John",
+     "tokens": 1
+    },
+    {
+     "t": 0.15838486999996348,
+     "text": " needs",
+     "tokens": 1
+    },
+    {
+     "t": 0.1796389009999757,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 0.20081924500004789,
+     "text": " order",
+     "tokens": 1
+    },
+    {
+     "t": 0.22217346299999008,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 0.24353046399994582,
+     "text": " let",
+     "tokens": 1
+    },
+    {
+     "t": 0.2647682489999852,
+     "text": "'s",
+     "tokens": 1
+    },
+    {
+     "t": 0.28613058899998123,
+     "text": " break",
+     "tokens": 1
+    },
+    {
+     "t": 0.3072443009999688,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.32867779399998653,
+     "text": " problem",
+     "tokens": 1
+    },
+    {
+     "t": 0.3498013030000493,
+     "text": " down",
+     "tokens": 1
+    },
+    {
+     "t": 0.37128495700005715,
+     "text": " step",
+     "tokens": 1
+    },
+    {
+     "t": 0.3924954760000219,
+     "text": " by",
+     "tokens": 1
+    },
+    {
+     "t": 0.4137661429999753,
+     "text": " step",
+     "tokens": 1
+    },
+    {
+     "t": 0.43499183500000527,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.4563962869999614,
+     "text": "###",
+     "tokens": 1
+    },
+    {
+     "t": 0.4776550789999874,
+     "text": " Step",
+     "tokens": 1
+    },
+    {
+     "t": 0.4989504049999596,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 0.5202781860000414,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 0.5415070239999977,
+     "text": ":",
+     "tokens": 1
+    },
+    {
+     "t": 0.5626554680000027,
+     "text": " Total",
+     "tokens": 1
+    },
+    {
+     "t": 0.5839672050000217,
+     "text": " number",
+     "tokens": 1
+    },
+    {
+     "t": 0.6053829720000294,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 0.6265013390000149,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 0.6479860079999753,
+     "text": " needed",
+     "tokens": 1
+    },
+    {
+     "t": 0.6692411340000035,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.6904474760000312,
+     "text": "John",
+     "tokens": 1
+    },
+    {
+     "t": 0.7116176680000308,
+     "text": " has",
+     "tokens": 1
+    },
+    {
+     "t": 0.7329209719999881,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 0.7542897160000166,
+     "text": "2",
+     "tokens": 1
+    },
+    {
+     "t": 0.7755616020000389,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 0.796801602999949,
+     "text": " friends",
+     "tokens": 1
+    },
+    {
+     "t": 0.8180587189999642,
+     "text": "**,",
+     "tokens": 1
+    },
+    {
+     "t": 0.8394364020000467,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 0.8606638119999843,
+     "text": " each",
+     "tokens": 1
+    },
+    {
+     "t": 0.8820002899999508,
+     "text": " person",
+     "tokens": 1
+    },
+    {
+     "t": 0.9032107680000081,
+     "text": " should",
+     "tokens": 1
+    },
+    {
+     "t": 0.9246199899999965,
+     "text": " get",
+     "tokens": 1
+    },
+    {
+     "t": 0.945993078000015,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 0.9672269760000063,
+     "text": "4",
+     "tokens": 1
+    },
+    {
+     "t": 0.9884575380000342,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 1.0097510230000353,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 1.031105833999959,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.052418307000039,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 1.0737509450000289,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.0951954590000241,
+     "text": "\\",
+     "tokens": 1
+    },
+    {
+     "t": 1.1163470899999766,
+     "text": "text",
+     "tokens": 1
+    },
+    {
+     "t": 1.1376581030000352,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 1.1590467959999842,
+     "text": "Total",
+     "tokens": 1
+    },
+    {
+     "t": 1.180453142000033,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 1.201664662999974,
+     "text": " needed",
+     "tokens": 1
+    },
+    {
+     "t": 1.2228697960000545,
+     "text": "}",
+     "tokens": 1
+    },
+    {
+     "t": 1.2443045050000592,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 1.265539704000048,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.2869166350000114,
+     "text": "2",
+     "tokens": 1
+    },
+    {
+     "t": 1.3083490110000184,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 1.3295316960000036,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 1.3508615609999879,
+     "text": "times",
+     "tokens": 1
+    },
+    {
+     "t": 1.3720562350000591,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.3934466680000241,
+     "text": "4",
+     "tokens": 1
+    },
+    {
+     "t": 1.4147393219999458,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 1.4360378940000373,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.4573728110000275,
+     "text": "8",
+     "tokens": 1
+    },
+    {
+     "t": 1.4788672910000287,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 1.499995297000055,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 1.5214443520000032,
+     "text": "text",
+     "tokens": 1
+    },
+    {
+     "t": 1.5425693619999947,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 1.5639709470000298,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 1.5852863359999674,
+     "text": "}\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.606602706999979,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 1.6278591430000233,
+     "text": "\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.6491657349999969,
+     "text": "###",
+     "tokens": 1
+    },
+    {
+     "t": 1.6705505280000352,
+     "text": " Step",
+     "tokens": 1
+    },
+    {
+     "t": 1.6918688409999731,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 1.7131608549999555,
+     "text": "2",
+     "tokens": 1
+    },
+    {
+     "t": 1.734487405999971,
+     "text": ":",
+     "tokens": 1
+    },
+    {
+     "t": 1.7559726550000505,
+     "text": " S",
+     "tokens": 1
+    },
+    {
+     "t": 1.7771887569999762,
+     "text": "lices",
+     "tokens": 1
+    },
+    {
+     "t": 1.7983639000000267,
+     "text": " per",
+     "tokens": 1
+    },
+    {
+     "t": 1.8196646549999969,
+     "text": " pizza",
+     "tokens": 1
+    },
+    {
+     "t": 1.8411992490000557,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 1.8624652940000033,
+     "text": "Each",
+     "tokens": 1
+    },
+    {
+     "t": 1.883814990000019,
+     "text": " pizza",
+     "tokens": 1
+    },
+    {
+     "t": 1.9050360979999823,
+     "text": " is",
+     "tokens": 1
+    },
+    {
+     "t": 1.9265228609999667,
+     "text": " cut",
+     "tokens": 1
+    },
+    {
+     "t": 1.947664097000029,
+     "text": " into",
+     "tokens": 1
+    },
+    {
+     "t": 1.9689384609999934,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 1.9904233050000357,
+     "text": "8",
+     "tokens": 1
+    },
+    {
+     "t": 2.011585928000045,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 2.0330654440000444,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 2.054201703999979,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.075604103000046,
+     "text": "###",
+     "tokens": 1
+    },
+    {
+     "t": 2.09699703900003,
+     "text": " Step",
+     "tokens": 1
+    },
+    {
+     "t": 2.1182013650000044,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 2.139457837000009,
+     "text": "3",
+     "tokens": 1
+    },
+    {
+     "t": 2.160880347999978,
+     "text": ":",
+     "tokens": 1
+    },
+    {
+     "t": 2.182095917999959,
+     "text": " Number",
+     "tokens": 1
+    },
+    {
+     "t": 2.2034781600000315,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 2.22495574200002,
+     "text": " pizzas",
+     "tokens": 1
+    },
+    {
+     "t": 2.246203004999984,
+     "text": " needed",
+     "tokens": 1
+    },
+    {
+     "t": 2.267506002999994,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.2888285180000594,
+     "text": "To",
+     "tokens": 1
+    },
+    {
+     "t": 2.310071095000012,
+     "text": " find",
+     "tokens": 1
+    },
+    {
+     "t": 2.331454223000037,
+     "text": " out",
+     "tokens": 1
+    },
+    {
+     "t": 2.3526139589999957,
+     "text": " how",
+     "tokens": 1
+    },
+    {
+     "t": 2.3740774320000355,
+     "text": " many",
+     "tokens": 1
+    },
+    {
+     "t": 2.3952416219999577,
+     "text": " pizzas",
+     "tokens": 1
+    },
+    {
+     "t": 2.4167210640000576,
+     "text": " are",
+     "tokens": 1
+    },
+    {
+     "t": 2.437900728000045,
+     "text": " needed",
+     "tokens": 1
+    },
+    {
+     "t": 2.4592874270000493,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.480743293000046,
+     "text": " divide",
+     "tokens": 1
+    },
+    {
+     "t": 2.501908546999971,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.5231784479999533,
+     "text": " total",
+     "tokens": 1
+    },
+    {
+     "t": 2.5446450169999935,
+     "text": " number",
+     "tokens": 1
+    },
+    {
+     "t": 2.5661101859999462,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 2.587319684000022,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 2.608544144999996,
+     "text": " by",
+     "tokens": 1
+    },
+    {
+     "t": 2.6299087459999555,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.6512845920000245,
+     "text": " number",
+     "tokens": 1
+    },
+    {
+     "t": 2.6724603809999508,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 2.6938851630000045,
+     "text": " slices",
+     "tokens": 1
+    },
+    {
+     "t": 2.7151470930000414,
+     "text": " per",
+     "tokens": 1
+    },
+    {
+     "t": 2.7364302920000227,
+     "text": " pizza",
+     "tokens": 1
+    },
+    {
+     "t": 2.757771731000048,
+     "text": ":\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.7790700939999624,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 2.8004064660000267,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.8217938870000125,
+     "text": "\\",
+     "tokens": 1
+    },
+    {
+     "t": 2.843016919999968,
+     "text": "text",
+     "tokens": 1
+    },
+    {
+     "t": 2.8643838699999833,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 2.8856070650000447,
+     "text": "Number",
+     "tokens": 1
+    },
+    {
+     "t": 2.9069098749999966,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 2.928309936000005,
+     "text": " pizzas",
+     "tokens": 1
+    },
+    {
+     "t": 2.949646512999948,
+     "text": "}",
+     "tokens": 1
+    },
+    {
+     "t": 2.9710053879999805,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 2.9923004510000055,
+     "text": " \\",
+     "tokens": 1
+    },
+    {
+     "t": 3.013600213000018,
+     "text": "frac",
+     "tokens": 1
+    },
+    {
+     "t": 3.034844688000021,
+     "text": "{",
+     "tokens": 1
+    },
+    {
+     "t": 3.056227885999988,
+     "text": "8",
+     "tokens": 1
+    },
+    {
+     "t": 3.0776543040000206,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 3.0989139439999462,
+     "text": "}{",
+     "tokens": 1
+    },
+    {
+     "t": 3.120151170999975,
+     "text": "8",
+     "tokens": 1
+    },
+    {
+     "t": 3.141471258000024,
+     "text": "}",
+     "tokens": 1
+    },
+    {
+     "t": 3.1629224199999726,
+     "text": " =",
+     "tokens": 1
+    },
+    {
+     "t": 3.1842123799999626,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 3.2055435109999735,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 3.22718124000005,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 3.248259630000007,
+     "text": "\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.269436842999994,
+     "text": "$$",
+     "tokens": 1
+    },
+    {
+     "t": 3.2907675180000524,
+     "text": "\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.3122563790000186,
+     "text": "###",
+     "tokens": 1
+    },
+    {
+     "t": 3.3334356520000483,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 3.3549502719999964,
+     "text": "\u2705",
+     "tokens": 1
+    },
+    {
+     "t": 3.3761164369999506,
+     "text": " Final",
+     "tokens": 1
+    },
+    {
+     "t": 3.3973640320000413,
+     "text": " Answer",
+     "tokens": 1
+    },
+    {
+     "t": 3.418658362999963,
+     "text": ":\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.4399887880000506,
+     "text": "####",
+     "tokens": 1
+    },
+    {
+     "t": 3.4613522150000335,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 3.4826640810000526,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 3.5042345660000365,
+     "text": "0",
+     "tokens": 1
+    },
+    {
+     "t": 3.5259962630000246,
+     "text": "",
+     "tokens": 1
+    }
+   ]
+  },
+  "dflash": {
+   "latency_s": 0.8915840770000614,
+   "tokens": 177,
+   "ttft_s": 0.03441045900001427,
+   "events": [
+    {
+     "t": 0.03441045900001427,
+     "text": "To",
+     "tokens": 1
+    },
+    {
+     "t": 0.06061111200006053,
+     "text": " determine how",
+     "tokens": 2
+    },
+    {
+     "t": 0.08729768600005627,
+     "text": " many pizzas John needs to order, let",
+     "tokens": 8
+    },
+    {
+     "t": 0.11385184599998865,
+     "text": "'s break the",
+     "tokens": 3
+    },
+    {
+     "t": 0.14053582600001846,
+     "text": " problem down step",
+     "tokens": 3
+    },
+    {
+     "t": 0.16732573500007675,
+     "text": " by step.\n\n### Step ",
+     "tokens": 6
+    },
+    {
+     "t": 0.19420446600008745,
+     "text": "1: Total",
+     "tokens": 3
+    },
+    {
+     "t": 0.22115268700008528,
+     "text": " number of slices needed",
+     "tokens": 4
+    },
+    {
+     "t": 0.24777824000000237,
+     "text": "\nJohn",
+     "tokens": 2
+    },
+    {
+     "t": 0.2745734970000058,
+     "text": " has **20 friends** and wants",
+     "tokens": 8
+    },
+    {
+     "t": 0.30132716100001744,
+     "text": " each",
+     "tokens": 1
+    },
+    {
+     "t": 0.32811452600003577,
+     "text": " to have **4 slices**.\n\n",
+     "tokens": 7
+    },
+    {
+     "t": 0.35478746199999023,
+     "text": "$$\n\\text{Total slices",
+     "tokens": 7
+    },
+    {
+     "t": 0.38155519000008553,
+     "text": " needed} =",
+     "tokens": 3
+    },
+    {
+     "t": 0.40828091600008065,
+     "text": " 20 \\text{",
+     "tokens": 6
+    },
+    {
+     "t": 0.4352654890000167,
+     "text": " friends} \\times 4 \\text{ slices per",
+     "tokens": 11
+    },
+    {
+     "t": 0.4617950680000149,
+     "text": " friend} = 80 \\text{ slices}\n$$\n\n### Step ",
+     "tokens": 16
+    },
+    {
+     "t": 0.48863693300006616,
+     "text": "2: Number of",
+     "tokens": 4
+    },
+    {
+     "t": 0.5155826260000822,
+     "text": " slices per",
+     "tokens": 2
+    },
+    {
+     "t": 0.5423804270000119,
+     "text": " pizza\nEach pizza is cut",
+     "tokens": 6
+    },
+    {
+     "t": 0.5692191940000839,
+     "text": " into **8 slices",
+     "tokens": 4
+    },
+    {
+     "t": 0.5959018040000501,
+     "text": "**.\n\n###",
+     "tokens": 3
+    },
+    {
+     "t": 0.6225688800000171,
+     "text": " Step 3: Number",
+     "tokens": 5
+    },
+    {
+     "t": 0.6494419340000377,
+     "text": " of pizzas needed\nTo",
+     "tokens": 5
+    },
+    {
+     "t": 0.6762722710000162,
+     "text": " find the number",
+     "tokens": 3
+    },
+    {
+     "t": 0.7033846610000865,
+     "text": " of pizzas needed, divide the total number of",
+     "tokens": 9
+    },
+    {
+     "t": 0.7298762660000193,
+     "text": " slices by the number of slices per pizza:\n\n$$\n\\text",
+     "tokens": 13
+    },
+    {
+     "t": 0.7565802820000727,
+     "text": "{Number",
+     "tokens": 2
+    },
+    {
+     "t": 0.7835568240000157,
+     "text": " of pizzas} = \\frac{80}{8} = 1",
+     "tokens": 15
+    },
+    {
+     "t": 0.8104951420000361,
+     "text": "0\n$$\n\n### ",
+     "tokens": 6
+    },
+    {
+     "t": 0.8374432260000049,
+     "text": "\u2705 Final Answer:\n####",
+     "tokens": 5
+    },
+    {
+     "t": 0.8642227490000778,
+     "text": " ",
+     "tokens": 1
+    },
+    {
+     "t": 0.8915840770000614,
+     "text": "10",
+     "tokens": 3
+    }
+   ]
+  },
+  "ours": {
+   "latency_s": 0.47809849199995824,
+   "tokens": 163,
+   "ttft_s": 0.0318850730000122,
+   "events": [
+    {
+     "t": 0.0318850730000122,
+     "text": "To",
+     "tokens": 1
+    },
+    {
+     "t": 0.21913098599998193,
+     "text": " determine how many pizzas John needs to order, let's break the problem down step by step.\n\n### Step 1: Total number of slices needed\nJohn has **20 friends**, and each person should get **4 slices**.\n\n$$\n\\text{Total slices needed} = 20 \\times",
+     "tokens": 62
+    },
+    {
+     "t": 0.3746758620000037,
+     "text": " 4 = 80 \\text{ slices}\n$$\n\n### Step 2: Slices per pizza\nEach pizza is cut into **8 slices**.\n\n### Step 3: Number of pizzas needed\nTo find out how many pizzas are needed, divide the total number",
+     "tokens": 56
+    },
+    {
+     "t": 0.47809849199995824,
+     "text": " of slices by the number of slices per pizza:\n\n$$\n\\text{Number of pizzas} = \\frac{80}{8} = 10\n$$\n\n### Final Answer:\n#### 10",
+     "tokens": 44
+    }
+   ]
+  }
+ },
+ "median_of_reps": {
+  "bf16_s": 3.525957457000004,
+  "dflash_s": 0.8914200110000365,
+  "ours_s": 0.47809849199995824,
+  "reps": 3
+ },
+ "speedup_vs_dflash": 1.8645112375717645,
+ "speedup_vs_bf16": 7.37496042342738,
+ "pooled": {
+  "vs_dflash": 1.68,
+  "vs_bf16": 5.97,
+  "note": "Standard panel, 464 prompts, Qwen3-8B, L40S, batch size 1, delta = 1"
+ }
+}

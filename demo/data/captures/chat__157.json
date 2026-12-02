@@ -1,0 +1,2620 @@
+{
+ "prompt_id": "chat/157",
+ "prompt": "Describe five key principles in evaluating an argument in analytical writing.",
+ "model": "Qwen3-8B",
+ "gpu": "NVIDIA L40S",
+ "delta": 1.0,
+ "buffer": 64,
+ "source": "modal capture demo_stream_l40s, repetition 1 of 3",
+ "arms": {
+  "bf16": {
+   "latency_s": 7.491485852999972,
+   "tokens": 351,
+   "ttft_s": 0.028177702999983012,
+   "events": [
+    {
+     "t": 0.028177702999983012,
+     "text": "E",
+     "tokens": 1
+    },
+    {
+     "t": 0.048962567999979,
+     "text": "valu",
+     "tokens": 1
+    },
+    {
+     "t": 0.07006378399989899,
+     "text": "ating",
+     "tokens": 1
+    },
+    {
+     "t": 0.0914099429999169,
+     "text": " an",
+     "tokens": 1
+    },
+    {
+     "t": 0.11276860899999974,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 0.13399609299995063,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 0.15523825999991914,
+     "text": " analytical",
+     "tokens": 1
+    },
+    {
+     "t": 0.1765296829998988,
+     "text": " writing",
+     "tokens": 1
+    },
+    {
+     "t": 0.19765851599993312,
+     "text": " involves",
+     "tokens": 1
+    },
+    {
+     "t": 0.21886515599999257,
+     "text": " assessing",
+     "tokens": 1
+    },
+    {
+     "t": 0.24021591700000045,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.2616942329999574,
+     "text": " strength",
+     "tokens": 1
+    },
+    {
+     "t": 0.2827731339999673,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 0.3039796690000003,
+     "text": " validity",
+     "tokens": 1
+    },
+    {
+     "t": 0.3251566779999848,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 0.34655774299994846,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 0.3678824609999083,
+     "text": " persu",
+     "tokens": 1
+    },
+    {
+     "t": 0.38907175299993924,
+     "text": "as",
+     "tokens": 1
+    },
+    {
+     "t": 0.4102017689999684,
+     "text": "iveness",
+     "tokens": 1
+    },
+    {
+     "t": 0.43172001899995394,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 0.4528188819999741,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.4740879969999696,
+     "text": " reasoning",
+     "tokens": 1
+    },
+    {
+     "t": 0.4954486240000051,
+     "text": " presented",
+     "tokens": 1
+    },
+    {
+     "t": 0.5165865469999744,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 0.5380883599999606,
+     "text": " Here",
+     "tokens": 1
+    },
+    {
+     "t": 0.559169094999902,
+     "text": " are",
+     "tokens": 1
+    },
+    {
+     "t": 0.5804293019999704,
+     "text": " five",
+     "tokens": 1
+    },
+    {
+     "t": 0.6016579219999585,
+     "text": " key",
+     "tokens": 1
+    },
+    {
+     "t": 0.6228868569999122,
+     "text": " principles",
+     "tokens": 1
+    },
+    {
+     "t": 0.6441710069999544,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 0.665680062999968,
+     "text": " consider",
+     "tokens": 1
+    },
+    {
+     "t": 0.6869122370000014,
+     "text": " when",
+     "tokens": 1
+    },
+    {
+     "t": 0.7080203989999063,
+     "text": " evaluating",
+     "tokens": 1
+    },
+    {
+     "t": 0.7291737029999013,
+     "text": " an",
+     "tokens": 1
+    },
+    {
+     "t": 0.750483121000002,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 0.7716595929999812,
+     "text": ":\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 0.7932469899999433,
+     "text": "1",
+     "tokens": 1
+    },
+    {
+     "t": 0.8143293279999853,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 0.835546886999964,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 0.8567239099999142,
+     "text": "Cl",
+     "tokens": 1
+    },
+    {
+     "t": 0.8780501399999139,
+     "text": "arity",
+     "tokens": 1
+    },
+    {
+     "t": 0.8997126140000091,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 0.9207234419999395,
+     "text": " Precision",
+     "tokens": 1
+    },
+    {
+     "t": 0.9421993109999676,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 0.963380638999979,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 0.9845817069999612,
+     "text": " Claim",
+     "tokens": 1
+    },
+    {
+     "t": 1.0060294329999806,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 1.0271678309999288,
+     "text": "  \n",
+     "tokens": 1
+    },
+    {
+     "t": 1.0484032199999547,
+     "text": "  ",
+     "tokens": 1
+    },
+    {
+     "t": 1.0698667509999495,
+     "text": " A",
+     "tokens": 1
+    },
+    {
+     "t": 1.0910923919999505,
+     "text": " strong",
+     "tokens": 1
+    },
+    {
+     "t": 1.1123406579999937,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 1.1335096499999509,
+     "text": " begins",
+     "tokens": 1
+    },
+    {
+     "t": 1.1549402469998995,
+     "text": " with",
+     "tokens": 1
+    },
+    {
+     "t": 1.176158217999955,
+     "text": " a",
+     "tokens": 1
+    },
+    {
+     "t": 1.1973859869999615,
+     "text": " clear",
+     "tokens": 1
+    },
+    {
+     "t": 1.2188041219999377,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 1.239934160999951,
+     "text": " specific",
+     "tokens": 1
+    },
+    {
+     "t": 1.2613266939999903,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 1.282570304999922,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 1.3037396069998977,
+     "text": " well",
+     "tokens": 1
+    },
+    {
+     "t": 1.325146004999965,
+     "text": "-defined",
+     "tokens": 1
+    },
+    {
+     "t": 1.3467067209999186,
+     "text": " claim",
+     "tokens": 1
+    },
+    {
+     "t": 1.367799383999909,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 1.3891358689999151,
+     "text": " thesis",
+     "tokens": 1
+    },
+    {
+     "t": 1.410238364999941,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 1.431668990999924,
+     "text": " The",
+     "tokens": 1
+    },
+    {
+     "t": 1.4529151589999856,
+     "text": " claim",
+     "tokens": 1
+    },
+    {
+     "t": 1.4742809949999582,
+     "text": " should",
+     "tokens": 1
+    },
+    {
+     "t": 1.4955308429999832,
+     "text": " be",
+     "tokens": 1
+    },
+    {
+     "t": 1.5167635629999268,
+     "text": " un",
+     "tokens": 1
+    },
+    {
+     "t": 1.5380770239999038,
+     "text": "ambiguous",
+     "tokens": 1
+    },
+    {
+     "t": 1.5594013009999799,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 1.5805419380000103,
+     "text": " directly",
+     "tokens": 1
+    },
+    {
+     "t": 1.602059693000001,
+     "text": " address",
+     "tokens": 1
+    },
+    {
+     "t": 1.6232969709999452,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 1.6445876849999195,
+     "text": " topic",
+     "tokens": 1
+    },
+    {
+     "t": 1.6657600300000013,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 1.6871628549999969,
+     "text": " V",
+     "tokens": 1
+    },
+    {
+     "t": 1.708367616999908,
+     "text": "ague",
+     "tokens": 1
+    },
+    {
+     "t": 1.7295797109999285,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 1.750885614999902,
+     "text": " overly",
+     "tokens": 1
+    },
+    {
+     "t": 1.772378961999948,
+     "text": " broad",
+     "tokens": 1
+    },
+    {
+     "t": 1.7934928959999752,
+     "text": " statements",
+     "tokens": 1
+    },
+    {
+     "t": 1.814927119999993,
+     "text": " weaken",
+     "tokens": 1
+    },
+    {
+     "t": 1.8360919389999708,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 1.857476955999914,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 1.8787701079999124,
+     "text": " by",
+     "tokens": 1
+    },
+    {
+     "t": 1.9000274029999673,
+     "text": " making",
+     "tokens": 1
+    },
+    {
+     "t": 1.921239337999964,
+     "text": " it",
+     "tokens": 1
+    },
+    {
+     "t": 1.942654632999961,
+     "text": " difficult",
+     "tokens": 1
+    },
+    {
+     "t": 1.9639392359999874,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 1.9854876699999977,
+     "text": " assess",
+     "tokens": 1
+    },
+    {
+     "t": 2.006422387999919,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 2.0278393579999374,
+     "text": " refute",
+     "tokens": 1
+    },
+    {
+     "t": 2.0491590130000077,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 2.0705593909999607,
+     "text": "2",
+     "tokens": 1
+    },
+    {
+     "t": 2.0915686329999517,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 2.1130276909999566,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 2.134138456999949,
+     "text": "Re",
+     "tokens": 1
+    },
+    {
+     "t": 2.1554363199999216,
+     "text": "levance",
+     "tokens": 1
+    },
+    {
+     "t": 2.176707591999957,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 2.1982572959999516,
+     "text": " Suff",
+     "tokens": 1
+    },
+    {
+     "t": 2.2194598759999735,
+     "text": "iciency",
+     "tokens": 1
+    },
+    {
+     "t": 2.2406487909998987,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 2.262054098999897,
+     "text": " Evidence",
+     "tokens": 1
+    },
+    {
+     "t": 2.2834308199999214,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 2.3047404989999905,
+     "text": "  \n",
+     "tokens": 1
+    },
+    {
+     "t": 2.3260433199999397,
+     "text": "  ",
+     "tokens": 1
+    },
+    {
+     "t": 2.347227423999925,
+     "text": " The",
+     "tokens": 1
+    },
+    {
+     "t": 2.3688025939999307,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 2.390080487999967,
+     "text": " must",
+     "tokens": 1
+    },
+    {
+     "t": 2.4112800399999514,
+     "text": " be",
+     "tokens": 1
+    },
+    {
+     "t": 2.432623852000006,
+     "text": " supported",
+     "tokens": 1
+    },
+    {
+     "t": 2.454021078999972,
+     "text": " by",
+     "tokens": 1
+    },
+    {
+     "t": 2.4751507899999297,
+     "text": " relevant",
+     "tokens": 1
+    },
+    {
+     "t": 2.4965569479999203,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.5177627249998977,
+     "text": " credible",
+     "tokens": 1
+    },
+    {
+     "t": 2.539079271999981,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.5603282229999422,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 2.581643404999909,
+     "text": " sufficient",
+     "tokens": 1
+    },
+    {
+     "t": 2.6030972539999766,
+     "text": " evidence",
+     "tokens": 1
+    },
+    {
+     "t": 2.6244571639999776,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 2.6459512179999365,
+     "text": " This",
+     "tokens": 1
+    },
+    {
+     "t": 2.6670694379999986,
+     "text": " includes",
+     "tokens": 1
+    },
+    {
+     "t": 2.6884272409999994,
+     "text": " data",
+     "tokens": 1
+    },
+    {
+     "t": 2.709774465999999,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.731067823999979,
+     "text": " examples",
+     "tokens": 1
+    },
+    {
+     "t": 2.7524221679999528,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.77371871999992,
+     "text": " expert",
+     "tokens": 1
+    },
+    {
+     "t": 2.7949490419999847,
+     "text": " opinions",
+     "tokens": 1
+    },
+    {
+     "t": 2.8162264289999257,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 2.8377499109999462,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 2.858894037999903,
+     "text": " logical",
+     "tokens": 1
+    },
+    {
+     "t": 2.8802053359999036,
+     "text": " reasoning",
+     "tokens": 1
+    },
+    {
+     "t": 2.9015434689999893,
+     "text": " that",
+     "tokens": 1
+    },
+    {
+     "t": 2.923001425999928,
+     "text": " directly",
+     "tokens": 1
+    },
+    {
+     "t": 2.9442242369999576,
+     "text": " supports",
+     "tokens": 1
+    },
+    {
+     "t": 2.9656130229999462,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.986980661999951,
+     "text": " claim",
+     "tokens": 1
+    },
+    {
+     "t": 3.008328090999953,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 3.02952901499998,
+     "text": " Ir",
+     "tokens": 1
+    },
+    {
+     "t": 3.050924043000009,
+     "text": "relevant",
+     "tokens": 1
+    },
+    {
+     "t": 3.072504434999928,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 3.0935184100000015,
+     "text": " insufficient",
+     "tokens": 1
+    },
+    {
+     "t": 3.1149905459999445,
+     "text": " evidence",
+     "tokens": 1
+    },
+    {
+     "t": 3.136208912999905,
+     "text": " undermines",
+     "tokens": 1
+    },
+    {
+     "t": 3.1575502370000095,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 3.178929949999997,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 3.200187086999904,
+     "text": "'s",
+     "tokens": 1
+    },
+    {
+     "t": 3.221359553999946,
+     "text": " credibility",
+     "tokens": 1
+    },
+    {
+     "t": 3.2428570920000084,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 3.2641625100000056,
+     "text": "3",
+     "tokens": 1
+    },
+    {
+     "t": 3.285396584999944,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 3.3067353980000007,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 3.328263066999966,
+     "text": "Logical",
+     "tokens": 1
+    },
+    {
+     "t": 3.3494295969999257,
+     "text": " Structure",
+     "tokens": 1
+    },
+    {
+     "t": 3.370860190999906,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 3.39199938999991,
+     "text": " Valid",
+     "tokens": 1
+    },
+    {
+     "t": 3.413401707999924,
+     "text": "ity",
+     "tokens": 1
+    },
+    {
+     "t": 3.434723581999947,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 3.4560919949999516,
+     "text": "  \n",
+     "tokens": 1
+    },
+    {
+     "t": 3.477268016999915,
+     "text": "  ",
+     "tokens": 1
+    },
+    {
+     "t": 3.4986804339999935,
+     "text": " The",
+     "tokens": 1
+    },
+    {
+     "t": 3.520118853999975,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 3.541384151999978,
+     "text": " should",
+     "tokens": 1
+    },
+    {
+     "t": 3.562724002999971,
+     "text": " follow",
+     "tokens": 1
+    },
+    {
+     "t": 3.583925565999948,
+     "text": " a",
+     "tokens": 1
+    },
+    {
+     "t": 3.6053653159999612,
+     "text": " logical",
+     "tokens": 1
+    },
+    {
+     "t": 3.6266980229999035,
+     "text": " structure",
+     "tokens": 1
+    },
+    {
+     "t": 3.6479708370000026,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 3.669273997000005,
+     "text": " with",
+     "tokens": 1
+    },
+    {
+     "t": 3.690598733999991,
+     "text": " premises",
+     "tokens": 1
+    },
+    {
+     "t": 3.7120237599999655,
+     "text": " that",
+     "tokens": 1
+    },
+    {
+     "t": 3.7333301909999363,
+     "text": " logically",
+     "tokens": 1
+    },
+    {
+     "t": 3.7545966859999,
+     "text": " lead",
+     "tokens": 1
+    },
+    {
+     "t": 3.77587782899991,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 3.797354526999925,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 3.818631120999953,
+     "text": " conclusion",
+     "tokens": 1
+    },
+    {
+     "t": 3.8399214009999696,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 3.861177512999916,
+     "text": " It",
+     "tokens": 1
+    },
+    {
+     "t": 3.8825515169999107,
+     "text": " is",
+     "tokens": 1
+    },
+    {
+     "t": 3.90391415900001,
+     "text": " important",
+     "tokens": 1
+    },
+    {
+     "t": 3.925123757999927,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 3.9464492170000085,
+     "text": " assess",
+     "tokens": 1
+    },
+    {
+     "t": 3.9678895999999213,
+     "text": " whether",
+     "tokens": 1
+    },
+    {
+     "t": 3.989310421999903,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 4.010564201999955,
+     "text": " reasoning",
+     "tokens": 1
+    },
+    {
+     "t": 4.031887890000007,
+     "text": " is",
+     "tokens": 1
+    },
+    {
+     "t": 4.053468970999916,
+     "text": " valid",
+     "tokens": 1
+    },
+    {
+     "t": 4.074535502999993,
+     "text": " (",
+     "tokens": 1
+    },
+    {
+     "t": 4.095826450000004,
+     "text": "i",
+     "tokens": 1
+    },
+    {
+     "t": 4.11706187499999,
+     "text": ".e",
+     "tokens": 1
+    },
+    {
+     "t": 4.138432505999958,
+     "text": ".,",
+     "tokens": 1
+    },
+    {
+     "t": 4.159849275999932,
+     "text": " if",
+     "tokens": 1
+    },
+    {
+     "t": 4.181076434999909,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 4.20243480299996,
+     "text": " premises",
+     "tokens": 1
+    },
+    {
+     "t": 4.223909509999999,
+     "text": " are",
+     "tokens": 1
+    },
+    {
+     "t": 4.245045329999925,
+     "text": " true",
+     "tokens": 1
+    },
+    {
+     "t": 4.266505034999909,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 4.2876621759999125,
+     "text": " does",
+     "tokens": 1
+    },
+    {
+     "t": 4.30899043699992,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 4.330286712999964,
+     "text": " conclusion",
+     "tokens": 1
+    },
+    {
+     "t": 4.3516860080000015,
+     "text": " necessarily",
+     "tokens": 1
+    },
+    {
+     "t": 4.3730808789999855,
+     "text": " follow",
+     "tokens": 1
+    },
+    {
+     "t": 4.3943085679999285,
+     "text": "?)",
+     "tokens": 1
+    },
+    {
+     "t": 4.415587903999949,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 4.436921613999971,
+     "text": " whether",
+     "tokens": 1
+    },
+    {
+     "t": 4.458339152000008,
+     "text": " there",
+     "tokens": 1
+    },
+    {
+     "t": 4.479589661999967,
+     "text": " are",
+     "tokens": 1
+    },
+    {
+     "t": 4.500926426999968,
+     "text": " any",
+     "tokens": 1
+    },
+    {
+     "t": 4.522310223999966,
+     "text": " logical",
+     "tokens": 1
+    },
+    {
+     "t": 4.543767376999995,
+     "text": " fall",
+     "tokens": 1
+    },
+    {
+     "t": 4.564929068999959,
+     "text": "acies",
+     "tokens": 1
+    },
+    {
+     "t": 4.586278260999961,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 4.607593944999962,
+     "text": " gaps",
+     "tokens": 1
+    },
+    {
+     "t": 4.629009552999946,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 4.650254270999994,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 4.671602796000002,
+     "text": " reasoning",
+     "tokens": 1
+    },
+    {
+     "t": 4.692950444999951,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 4.714278160999925,
+     "text": "4",
+     "tokens": 1
+    },
+    {
+     "t": 4.735602593999943,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 4.756880096999907,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 4.778250035999918,
+     "text": "Consider",
+     "tokens": 1
+    },
+    {
+     "t": 4.799597713999901,
+     "text": "ation",
+     "tokens": 1
+    },
+    {
+     "t": 4.820941951000009,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 4.842430946999912,
+     "text": " Counter",
+     "tokens": 1
+    },
+    {
+     "t": 4.863647483999898,
+     "text": "arguments",
+     "tokens": 1
+    },
+    {
+     "t": 4.884840177000001,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 4.90624947799995,
+     "text": "  \n",
+     "tokens": 1
+    },
+    {
+     "t": 4.927609881999956,
+     "text": "  ",
+     "tokens": 1
+    },
+    {
+     "t": 4.948933314999977,
+     "text": " A",
+     "tokens": 1
+    },
+    {
+     "t": 4.9701508289999765,
+     "text": " strong",
+     "tokens": 1
+    },
+    {
+     "t": 4.991496907999931,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 5.012825803999931,
+     "text": " acknowledges",
+     "tokens": 1
+    },
+    {
+     "t": 5.034163444000001,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 5.055639582999902,
+     "text": " addresses",
+     "tokens": 1
+    },
+    {
+     "t": 5.076902410000002,
+     "text": " counter",
+     "tokens": 1
+    },
+    {
+     "t": 5.098296258000005,
+     "text": "arguments",
+     "tokens": 1
+    },
+    {
+     "t": 5.119549082999924,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 5.140974604999997,
+     "text": " This",
+     "tokens": 1
+    },
+    {
+     "t": 5.162398258999929,
+     "text": " demonstrates",
+     "tokens": 1
+    },
+    {
+     "t": 5.183630330999904,
+     "text": " that",
+     "tokens": 1
+    },
+    {
+     "t": 5.204982543999904,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 5.226388537999924,
+     "text": " writer",
+     "tokens": 1
+    },
+    {
+     "t": 5.247636771999964,
+     "text": " has",
+     "tokens": 1
+    },
+    {
+     "t": 5.269155221999995,
+     "text": " considered",
+     "tokens": 1
+    },
+    {
+     "t": 5.290417968999918,
+     "text": " alternative",
+     "tokens": 1
+    },
+    {
+     "t": 5.3116692059999195,
+     "text": " viewpoints",
+     "tokens": 1
+    },
+    {
+     "t": 5.333118019999915,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 5.3543983969999545,
+     "text": " has",
+     "tokens": 1
+    },
+    {
+     "t": 5.375781108999945,
+     "text": " thought",
+     "tokens": 1
+    },
+    {
+     "t": 5.397205787999951,
+     "text": "fully",
+     "tokens": 1
+    },
+    {
+     "t": 5.418530870999916,
+     "text": " responded",
+     "tokens": 1
+    },
+    {
+     "t": 5.439808934999974,
+     "text": " to",
+     "tokens": 1
+    },
+    {
+     "t": 5.461129648999986,
+     "text": " them",
+     "tokens": 1
+    },
+    {
+     "t": 5.482598005999989,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 5.504128520999984,
+     "text": " which",
+     "tokens": 1
+    },
+    {
+     "t": 5.5253767659999085,
+     "text": " strengthens",
+     "tokens": 1
+    },
+    {
+     "t": 5.546563035999952,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 5.567957637999939,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 5.589254589999996,
+     "text": "'s",
+     "tokens": 1
+    },
+    {
+     "t": 5.610616059999984,
+     "text": " persu",
+     "tokens": 1
+    },
+    {
+     "t": 5.63206401299999,
+     "text": "as",
+     "tokens": 1
+    },
+    {
+     "t": 5.653396864999991,
+     "text": "iveness",
+     "tokens": 1
+    },
+    {
+     "t": 5.674653248999903,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 5.696251617999906,
+     "text": " depth",
+     "tokens": 1
+    },
+    {
+     "t": 5.717545244000007,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 5.738935828999956,
+     "text": "5",
+     "tokens": 1
+    },
+    {
+     "t": 5.760161205999907,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 5.781420433999983,
+     "text": " **",
+     "tokens": 1
+    },
+    {
+     "t": 5.802811066000004,
+     "text": "Eth",
+     "tokens": 1
+    },
+    {
+     "t": 5.824380601999906,
+     "text": "ical",
+     "tokens": 1
+    },
+    {
+     "t": 5.845656121999923,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 5.867088515999967,
+     "text": " Context",
+     "tokens": 1
+    },
+    {
+     "t": 5.888419389999967,
+     "text": "ual",
+     "tokens": 1
+    },
+    {
+     "t": 5.909798550000005,
+     "text": " Appropri",
+     "tokens": 1
+    },
+    {
+     "t": 5.931168560999936,
+     "text": "aten",
+     "tokens": 1
+    },
+    {
+     "t": 5.952474774999928,
+     "text": "ess",
+     "tokens": 1
+    },
+    {
+     "t": 5.973817720999932,
+     "text": "**",
+     "tokens": 1
+    },
+    {
+     "t": 5.995133434999957,
+     "text": "  \n",
+     "tokens": 1
+    },
+    {
+     "t": 6.016572760999907,
+     "text": "  ",
+     "tokens": 1
+    },
+    {
+     "t": 6.037811007999949,
+     "text": " The",
+     "tokens": 1
+    },
+    {
+     "t": 6.0592007219999005,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 6.0805104190000066,
+     "text": " should",
+     "tokens": 1
+    },
+    {
+     "t": 6.101941087,
+     "text": " be",
+     "tokens": 1
+    },
+    {
+     "t": 6.123182715999974,
+     "text": " evaluated",
+     "tokens": 1
+    },
+    {
+     "t": 6.144493030999911,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 6.166059557999915,
+     "text": " terms",
+     "tokens": 1
+    },
+    {
+     "t": 6.187316540999973,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 6.208608390999984,
+     "text": " its",
+     "tokens": 1
+    },
+    {
+     "t": 6.230096924000009,
+     "text": " ethical",
+     "tokens": 1
+    },
+    {
+     "t": 6.251284191999957,
+     "text": " implications",
+     "tokens": 1
+    },
+    {
+     "t": 6.272797419999961,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 6.294230494999965,
+     "text": " contextual",
+     "tokens": 1
+    },
+    {
+     "t": 6.315487331999975,
+     "text": " relevance",
+     "tokens": 1
+    },
+    {
+     "t": 6.336719639999956,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 6.358291845999929,
+     "text": " This",
+     "tokens": 1
+    },
+    {
+     "t": 6.379593656999987,
+     "text": " includes",
+     "tokens": 1
+    },
+    {
+     "t": 6.401035396999987,
+     "text": " considering",
+     "tokens": 1
+    },
+    {
+     "t": 6.422362788999976,
+     "text": " whether",
+     "tokens": 1
+    },
+    {
+     "t": 6.443591119999951,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 6.4650973389999535,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 6.486408912999991,
+     "text": " respects",
+     "tokens": 1
+    },
+    {
+     "t": 6.507694356000002,
+     "text": " different",
+     "tokens": 1
+    },
+    {
+     "t": 6.529150003999916,
+     "text": " perspectives",
+     "tokens": 1
+    },
+    {
+     "t": 6.550491776999934,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 6.571779790999926,
+     "text": " avoids",
+     "tokens": 1
+    },
+    {
+     "t": 6.593254932999912,
+     "text": " bias",
+     "tokens": 1
+    },
+    {
+     "t": 6.614597484000001,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 6.635980511999946,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 6.657289667999976,
+     "text": " is",
+     "tokens": 1
+    },
+    {
+     "t": 6.678639810999925,
+     "text": " appropriate",
+     "tokens": 1
+    },
+    {
+     "t": 6.700107913000011,
+     "text": " for",
+     "tokens": 1
+    },
+    {
+     "t": 6.721386682000002,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 6.743007546999934,
+     "text": " audience",
+     "tokens": 1
+    },
+    {
+     "t": 6.764270541999963,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 6.785512332999929,
+     "text": " context",
+     "tokens": 1
+    },
+    {
+     "t": 6.807080871999915,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 6.828454818999944,
+     "text": " which",
+     "tokens": 1
+    },
+    {
+     "t": 6.849640219999969,
+     "text": " it",
+     "tokens": 1
+    },
+    {
+     "t": 6.871222024999952,
+     "text": " is",
+     "tokens": 1
+    },
+    {
+     "t": 6.892559990999985,
+     "text": " presented",
+     "tokens": 1
+    },
+    {
+     "t": 6.913966254000002,
+     "text": ".\n\n",
+     "tokens": 1
+    },
+    {
+     "t": 6.935323482999934,
+     "text": "By",
+     "tokens": 1
+    },
+    {
+     "t": 6.956559390999928,
+     "text": " applying",
+     "tokens": 1
+    },
+    {
+     "t": 6.977999479000005,
+     "text": " these",
+     "tokens": 1
+    },
+    {
+     "t": 6.999464654000008,
+     "text": " five",
+     "tokens": 1
+    },
+    {
+     "t": 7.0208368549999705,
+     "text": " principles",
+     "tokens": 1
+    },
+    {
+     "t": 7.042129572999897,
+     "text": ",",
+     "tokens": 1
+    },
+    {
+     "t": 7.063487529999975,
+     "text": " writers",
+     "tokens": 1
+    },
+    {
+     "t": 7.084834806999993,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 7.106330985999989,
+     "text": " readers",
+     "tokens": 1
+    },
+    {
+     "t": 7.127659605999952,
+     "text": " can",
+     "tokens": 1
+    },
+    {
+     "t": 7.149039584999969,
+     "text": " more",
+     "tokens": 1
+    },
+    {
+     "t": 7.1702758440000025,
+     "text": " effectively",
+     "tokens": 1
+    },
+    {
+     "t": 7.191813754000009,
+     "text": " analyze",
+     "tokens": 1
+    },
+    {
+     "t": 7.213005323999937,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 7.23435094499996,
+     "text": " evaluate",
+     "tokens": 1
+    },
+    {
+     "t": 7.255915838999954,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 7.277179776999901,
+     "text": " strength",
+     "tokens": 1
+    },
+    {
+     "t": 7.298560810999902,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 7.31997670599992,
+     "text": " quality",
+     "tokens": 1
+    },
+    {
+     "t": 7.341246008999974,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 7.362678639999899,
+     "text": " an",
+     "tokens": 1
+    },
+    {
+     "t": 7.383964896999942,
+     "text": " argument",
+     "tokens": 1
+    },
+    {
+     "t": 7.405404515999976,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 7.4269099939999705,
+     "text": " analytical",
+     "tokens": 1
+    },
+    {
+     "t": 7.448097978999954,
+     "text": " writing",
+     "tokens": 1
+    },
+    {
+     "t": 7.469547927999997,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 7.491485852999972,
+     "text": "",
+     "tokens": 1
+    }
+   ]
+  },
+  "dflash": {
+   "latency_s": 4.161720897999999,
+   "tokens": 386,
+   "ttft_s": 0.03136879200008025,
+   "events": [
+    {
+     "t": 0.03136879200008025,
+     "text": "E",
+     "tokens": 1
+    },
+    {
+     "t": 0.0577316480000718,
+     "text": "valuating an",
+     "tokens": 3
+    },
+    {
+     "t": 0.08417434900002263,
+     "text": " argument in analytical writing involves",
+     "tokens": 5
+    },
+    {
+     "t": 0.11083478400007607,
+     "text": " assessing",
+     "tokens": 1
+    },
+    {
+     "t": 0.13763027499999225,
+     "text": " the strength",
+     "tokens": 2
+    },
+    {
+     "t": 0.1642887470000005,
+     "text": ", validity, and persu",
+     "tokens": 5
+    },
+    {
+     "t": 0.19090360900008818,
+     "text": "asiveness of the reasoning",
+     "tokens": 5
+    },
+    {
+     "t": 0.21760775400002785,
+     "text": " presented.",
+     "tokens": 2
+    },
+    {
+     "t": 0.24419193100004577,
+     "text": " Here are five",
+     "tokens": 3
+    },
+    {
+     "t": 0.27095638399998734,
+     "text": " key principles to",
+     "tokens": 3
+    },
+    {
+     "t": 0.2975557800000388,
+     "text": " consider",
+     "tokens": 1
+    },
+    {
+     "t": 0.32438107500001934,
+     "text": " when evaluating an argument",
+     "tokens": 4
+    },
+    {
+     "t": 0.35110805800002254,
+     "text": ":\n\n1. **Clarity and",
+     "tokens": 7
+    },
+    {
+     "t": 0.3778190049999921,
+     "text": " Precision",
+     "tokens": 1
+    },
+    {
+     "t": 0.40454541700000846,
+     "text": " of",
+     "tokens": 1
+    },
+    {
+     "t": 0.4313322340000241,
+     "text": " the Claim",
+     "tokens": 2
+    },
+    {
+     "t": 0.45794582500002434,
+     "text": "**  \n   A",
+     "tokens": 4
+    },
+    {
+     "t": 0.48473973099999057,
+     "text": " strong",
+     "tokens": 1
+    },
+    {
+     "t": 0.5113768460000756,
+     "text": " argument begins",
+     "tokens": 2
+    },
+    {
+     "t": 0.538066079000032,
+     "text": " with a clear, specific",
+     "tokens": 5
+    },
+    {
+     "t": 0.5647990070000333,
+     "text": ", and",
+     "tokens": 2
+    },
+    {
+     "t": 0.5914495060000036,
+     "text": " well-defined",
+     "tokens": 2
+    },
+    {
+     "t": 0.6182353700000931,
+     "text": " claim. The",
+     "tokens": 3
+    },
+    {
+     "t": 0.6448397139999997,
+     "text": " thesis",
+     "tokens": 1
+    },
+    {
+     "t": 0.6716549220000161,
+     "text": " or",
+     "tokens": 1
+    },
+    {
+     "t": 0.6983651290000807,
+     "text": " main",
+     "tokens": 1
+    },
+    {
+     "t": 0.7250450500000625,
+     "text": " point",
+     "tokens": 1
+    },
+    {
+     "t": 0.7518086470000753,
+     "text": " should be un",
+     "tokens": 3
+    },
+    {
+     "t": 0.7784721450000234,
+     "text": "ambiguous and",
+     "tokens": 2
+    },
+    {
+     "t": 0.8051758180000661,
+     "text": " directly",
+     "tokens": 1
+    },
+    {
+     "t": 0.8320135290000508,
+     "text": " address",
+     "tokens": 1
+    },
+    {
+     "t": 0.8585973110000396,
+     "text": " the topic",
+     "tokens": 2
+    },
+    {
+     "t": 0.8853870660000212,
+     "text": ".",
+     "tokens": 1
+    },
+    {
+     "t": 0.9120413059999919,
+     "text": " V",
+     "tokens": 1
+    },
+    {
+     "t": 0.938836095000056,
+     "text": "ague or",
+     "tokens": 2
+    },
+    {
+     "t": 0.9654565370000228,
+     "text": " overly",
+     "tokens": 1
+    },
+    {
+     "t": 0.9921888290000425,
+     "text": " broad claims can weaken",
+     "tokens": 4
+    },
+    {
+     "t": 1.0188721030000352,
+     "text": " the argument by",
+     "tokens": 3
+    },
+    {
+     "t": 1.0457569680000915,
+     "text": " making it difficult",
+     "tokens": 3
+    },
+    {
+     "t": 1.072323926000081,
+     "text": " to assess",
+     "tokens": 2
+    },
+    {
+     "t": 1.0990991900000608,
+     "text": " or refute",
+     "tokens": 2
+    },
+    {
+     "t": 1.1259733320000578,
+     "text": ".\n\n2. **Re",
+     "tokens": 5
+    },
+    {
+     "t": 1.152711904000057,
+     "text": "levance and Suff",
+     "tokens": 3
+    },
+    {
+     "t": 1.1793633110000883,
+     "text": "iciency of Evidence",
+     "tokens": 3
+    },
+    {
+     "t": 1.2062880340000675,
+     "text": "**  \n   The argument must be supported",
+     "tokens": 8
+    },
+    {
+     "t": 1.233235329000081,
+     "text": " by relevant",
+     "tokens": 2
+    },
+    {
+     "t": 1.259749505000059,
+     "text": ", credible",
+     "tokens": 2
+    },
+    {
+     "t": 1.2864773770000966,
+     "text": ", and sufficient",
+     "tokens": 3
+    },
+    {
+     "t": 1.3132636330000196,
+     "text": " evidence. This",
+     "tokens": 3
+    },
+    {
+     "t": 1.340329061000034,
+     "text": " includes data",
+     "tokens": 2
+    },
+    {
+     "t": 1.3669920060000322,
+     "text": ", examples",
+     "tokens": 2
+    },
+    {
+     "t": 1.3937964620000685,
+     "text": ", expert",
+     "tokens": 2
+    },
+    {
+     "t": 1.4206243120000863,
+     "text": " opinions",
+     "tokens": 1
+    },
+    {
+     "t": 1.4472150390000706,
+     "text": ", or logical",
+     "tokens": 3
+    },
+    {
+     "t": 1.4740409610000142,
+     "text": " reasoning. The evidence",
+     "tokens": 4
+    },
+    {
+     "t": 1.500856446000057,
+     "text": " should",
+     "tokens": 1
+    },
+    {
+     "t": 1.527655262000053,
+     "text": " directly",
+     "tokens": 1
+    },
+    {
+     "t": 1.5542925900000455,
+     "text": " support the claim",
+     "tokens": 3
+    },
+    {
+     "t": 1.5811347460000889,
+     "text": " and be appropriate",
+     "tokens": 3
+    },
+    {
+     "t": 1.6078877820000343,
+     "text": " for",
+     "tokens": 1
+    },
+    {
+     "t": 1.6348565450000478,
+     "text": " the context and",
+     "tokens": 3
+    },
+    {
+     "t": 1.661601279000024,
+     "text": " audience.",
+     "tokens": 2
+    },
+    {
+     "t": 1.6882692560000123,
+     "text": " Ir",
+     "tokens": 1
+    },
+    {
+     "t": 1.7150941830000193,
+     "text": "relevant",
+     "tokens": 1
+    },
+    {
+     "t": 1.741831267000066,
+     "text": " or insufficient evidence can undermine",
+     "tokens": 5
+    },
+    {
+     "t": 1.7685542320000422,
+     "text": " the argument",
+     "tokens": 2
+    },
+    {
+     "t": 1.7953430130000925,
+     "text": "'s credibility.\n\n3. **Logical Structure",
+     "tokens": 8
+    },
+    {
+     "t": 1.8224269309999954,
+     "text": " and Coherence",
+     "tokens": 3
+    },
+    {
+     "t": 1.8490656520000357,
+     "text": "**  \n   The argument should follow",
+     "tokens": 7
+    },
+    {
+     "t": 1.876267604000077,
+     "text": " a logical structure",
+     "tokens": 3
+    },
+    {
+     "t": 1.902763076000042,
+     "text": ", with premises",
+     "tokens": 3
+    },
+    {
+     "t": 1.9295374110000694,
+     "text": " that",
+     "tokens": 1
+    },
+    {
+     "t": 1.9564656520000199,
+     "text": " logically lead",
+     "tokens": 2
+    },
+    {
+     "t": 1.9831967730000315,
+     "text": " to the conclusion. The",
+     "tokens": 5
+    },
+    {
+     "t": 2.0099509510000644,
+     "text": " flow of",
+     "tokens": 2
+    },
+    {
+     "t": 2.0369770780000636,
+     "text": " ideas should be clear and",
+     "tokens": 5
+    },
+    {
+     "t": 2.063723020999987,
+     "text": " coherent",
+     "tokens": 1
+    },
+    {
+     "t": 2.0903961349999918,
+     "text": ", with transitions",
+     "tokens": 3
+    },
+    {
+     "t": 2.117115195999986,
+     "text": " that",
+     "tokens": 1
+    },
+    {
+     "t": 2.144032060000086,
+     "text": " help the reader",
+     "tokens": 3
+    },
+    {
+     "t": 2.1706735650000155,
+     "text": " follow",
+     "tokens": 1
+    },
+    {
+     "t": 2.197575969000013,
+     "text": " the reasoning",
+     "tokens": 2
+    },
+    {
+     "t": 2.224248044000092,
+     "text": ". Poor",
+     "tokens": 2
+    },
+    {
+     "t": 2.2511088570000766,
+     "text": "ly structured",
+     "tokens": 2
+    },
+    {
+     "t": 2.2778744900000447,
+     "text": " or disjoint",
+     "tokens": 2
+    },
+    {
+     "t": 2.304662922000034,
+     "text": "ed arguments can confuse",
+     "tokens": 4
+    },
+    {
+     "t": 2.33154227,
+     "text": " the",
+     "tokens": 1
+    },
+    {
+     "t": 2.3583743950000553,
+     "text": " reader and weaken",
+     "tokens": 3
+    },
+    {
+     "t": 2.3851825430000417,
+     "text": " the persuas",
+     "tokens": 3
+    },
+    {
+     "t": 2.4120445490000293,
+     "text": "iveness of",
+     "tokens": 2
+    },
+    {
+     "t": 2.4391108390000227,
+     "text": " the claim",
+     "tokens": 2
+    },
+    {
+     "t": 2.4658589169999914,
+     "text": ".\n\n4. **Identification",
+     "tokens": 5
+    },
+    {
+     "t": 2.492743676000032,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 2.5194884060000504,
+     "text": " Evaluation",
+     "tokens": 1
+    },
+    {
+     "t": 2.5461715570000933,
+     "text": " of Counter",
+     "tokens": 2
+    },
+    {
+     "t": 2.5729968970000527,
+     "text": "arguments**  \n   A",
+     "tokens": 5
+    },
+    {
+     "t": 2.5998362889999953,
+     "text": " strong argument acknowledges",
+     "tokens": 3
+    },
+    {
+     "t": 2.626819367000053,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 2.653655566999987,
+     "text": " addresses",
+     "tokens": 1
+    },
+    {
+     "t": 2.680540497000038,
+     "text": " counter",
+     "tokens": 1
+    },
+    {
+     "t": 2.7075663440000426,
+     "text": "arguments. This demonstrates",
+     "tokens": 4
+    },
+    {
+     "t": 2.7344401970000263,
+     "text": " that the writer",
+     "tokens": 3
+    },
+    {
+     "t": 2.7612612579999904,
+     "text": " has considered",
+     "tokens": 2
+    },
+    {
+     "t": 2.7880915570000298,
+     "text": " alternative",
+     "tokens": 1
+    },
+    {
+     "t": 2.8149219210000638,
+     "text": " viewpoints",
+     "tokens": 1
+    },
+    {
+     "t": 2.841882692000013,
+     "text": " and can",
+     "tokens": 2
+    },
+    {
+     "t": 2.8685039430000643,
+     "text": " refute",
+     "tokens": 1
+    },
+    {
+     "t": 2.8953049520000604,
+     "text": " them effectively",
+     "tokens": 2
+    },
+    {
+     "t": 2.922231785000008,
+     "text": ". F",
+     "tokens": 2
+    },
+    {
+     "t": 2.949161299000025,
+     "text": "ailing to address counter",
+     "tokens": 4
+    },
+    {
+     "t": 2.9761927250000326,
+     "text": "arguments can make",
+     "tokens": 3
+    },
+    {
+     "t": 3.003150581,
+     "text": " the argument appear",
+     "tokens": 3
+    },
+    {
+     "t": 3.0299005080000825,
+     "text": " one",
+     "tokens": 1
+    },
+    {
+     "t": 3.0567090609999923,
+     "text": "-sided or biased",
+     "tokens": 3
+    },
+    {
+     "t": 3.0838484390000076,
+     "text": ".\n\n5. **Use",
+     "tokens": 5
+    },
+    {
+     "t": 3.110684471000013,
+     "text": " of Sound",
+     "tokens": 2
+    },
+    {
+     "t": 3.137564171000008,
+     "text": " Reason",
+     "tokens": 1
+    },
+    {
+     "t": 3.1643388950000144,
+     "text": "ing and Avoid",
+     "tokens": 3
+    },
+    {
+     "t": 3.1912949380000555,
+     "text": "ance",
+     "tokens": 1
+    },
+    {
+     "t": 3.218224254000006,
+     "text": " of Fallacies",
+     "tokens": 3
+    },
+    {
+     "t": 3.2453646660000004,
+     "text": "**  \n   The argument should rely",
+     "tokens": 7
+    },
+    {
+     "t": 3.272256725000034,
+     "text": " on valid",
+     "tokens": 2
+    },
+    {
+     "t": 3.299141855000016,
+     "text": " reasoning and",
+     "tokens": 2
+    },
+    {
+     "t": 3.3260477630000196,
+     "text": " avoid logical fall",
+     "tokens": 3
+    },
+    {
+     "t": 3.3530428080000547,
+     "text": "acies\u2014",
+     "tokens": 2
+    },
+    {
+     "t": 3.3801396680000835,
+     "text": "errors",
+     "tokens": 1
+    },
+    {
+     "t": 3.406858441000054,
+     "text": " in",
+     "tokens": 1
+    },
+    {
+     "t": 3.4337682920000816,
+     "text": " reasoning that can mis",
+     "tokens": 4
+    },
+    {
+     "t": 3.4606660890000285,
+     "text": "lead the reader",
+     "tokens": 3
+    },
+    {
+     "t": 3.487570161000008,
+     "text": ". Common",
+     "tokens": 2
+    },
+    {
+     "t": 3.514434182000059,
+     "text": " fallacies",
+     "tokens": 2
+    },
+    {
+     "t": 3.5412767910000866,
+     "text": " include ad",
+     "tokens": 2
+    },
+    {
+     "t": 3.5682732380000743,
+     "text": " hominem",
+     "tokens": 2
+    },
+    {
+     "t": 3.595271169000057,
+     "text": " attacks",
+     "tokens": 1
+    },
+    {
+     "t": 3.6222642239999914,
+     "text": ", straw man",
+     "tokens": 3
+    },
+    {
+     "t": 3.649389410000026,
+     "text": " arguments",
+     "tokens": 1
+    },
+    {
+     "t": 3.6760665560000234,
+     "text": ", and false",
+     "tokens": 3
+    },
+    {
+     "t": 3.7029866990000073,
+     "text": " dile",
+     "tokens": 1
+    },
+    {
+     "t": 3.729858694000086,
+     "text": "mmas",
+     "tokens": 1
+    },
+    {
+     "t": 3.756727270000056,
+     "text": ". A",
+     "tokens": 2
+    },
+    {
+     "t": 3.78372919800006,
+     "text": " well-re",
+     "tokens": 2
+    },
+    {
+     "t": 3.810677761000079,
+     "text": "asoned argument uses",
+     "tokens": 4
+    },
+    {
+     "t": 3.8376237429999946,
+     "text": " logical principles",
+     "tokens": 2
+    },
+    {
+     "t": 3.8647416160000603,
+     "text": " and avoids misleading",
+     "tokens": 3
+    },
+    {
+     "t": 3.891447871000082,
+     "text": " or il",
+     "tokens": 2
+    },
+    {
+     "t": 3.918394969000019,
+     "text": "logical reasoning.\n\nBy",
+     "tokens": 4
+    },
+    {
+     "t": 3.9454676070000687,
+     "text": " applying these principles, writers",
+     "tokens": 5
+    },
+    {
+     "t": 3.9723628240000153,
+     "text": " and",
+     "tokens": 1
+    },
+    {
+     "t": 3.9992767749999985,
+     "text": " readers",
+     "tokens": 1
+    },
+    {
+     "t": 4.026191089000008,
+     "text": " can more",
+     "tokens": 2
+    },
+    {
+     "t": 4.0532796920000465,
+     "text": " effectively assess the",
+     "tokens": 3
+    },
+    {
+     "t": 4.079983634000087,
+     "text": " strength",
+     "tokens": 1
+    },
+    {
+     "t": 4.1068189790000815,
+     "text": " and validity",
+     "tokens": 2
+    },
+    {
+     "t": 4.1339011580000715,
+     "text": " of an argument in",
+     "tokens": 4
+    },
+    {
+     "t": 4.161720897999999,
+     "text": " analytical writing.",
+     "tokens": 4
+    }
+   ]
+  },
+  "ours": {
+   "latency_s": 2.0738699539999743,
+   "tokens": 374,
+   "ttft_s": 0.02982289999999921,
+   "events": [
+    {
+     "t": 0.02982289999999921,
+     "text": "E",
+     "tokens": 1
+    },
+    {
+     "t": 0.2683021819999567,
+     "text": "valuating an argument in analytical writing involves assessing the strength, validity, and persuasiveness of the reasoning presented. Here are five key principles to consider when evaluating an argument:\n\n1. **Clarity and Precision of the Claim**  \n   The argument should present a clear, specific, and well",
+     "tokens": 59
+    },
+    {
+     "t": 0.6026757060000136,
+     "text": "-defined claim or thesis. A vague or ambiguous claim weakens the argument and makes it difficult for the reader to follow or assess the reasoning. The claim should be precise enough to be evaluated and supported by evidence.\n\n2. **Relevance and Sufficiency of Evidence**  \n   The argument must be supported",
+     "tokens": 60
+    },
+    {
+     "t": 0.8851262309999584,
+     "text": " by relevant and sufficient evidence. This includes data, examples, expert opinions, or logical reasoning that",
+     "tokens": 19
+    },
+    {
+     "t": 1.125481323000031,
+     "text": " directly supports the claim. The evidence should be credible, up-to-date, and appropriate for the topic. Insufficient or irrelevant evidence weakens the argument's persuasiveness.\n\n3. **Logical Structure and Validity**  \n   The argument should follow a logical structure, with premises",
+     "tokens": 56
+    },
+    {
+     "t": 1.3876205279999567,
+     "text": " that logically lead to the conclusion. It is important to assess whether the reasoning is valid (i.e., the conclusion follows logically from the premises) and whether there are any logical fallacies or gaps in the reasoning.\n\n4. **Consideration of Counterarguments**  \n   A strong argument acknowledges",
+     "tokens": 58
+    },
+    {
+     "t": 1.6520506609999757,
+     "text": " and addresses counterarguments. This demonstrates that the writer has considered alternative viewpoints and has thoughtfully responded to them. Failing to address counterarguments can make the argument appear one-sided or biased.\n\n5. **Use of Appropriate Language and Tone**  \n   The language used in the argument should be appropriate for",
+     "tokens": 61
+    },
+    {
+     "t": 1.9162313460000178,
+     "text": " the audience and purpose. It should be clear, concise, and free from bias or emotional manipulation. Effective arguments use language that supports the reasoning and",
+     "tokens": 29
+    },
+    {
+     "t": 2.0738699539999743,
+     "text": " enhances the credibility of the claim.\n\nBy applying these principles, writers and readers can more effectively evaluate the strength and validity of an argument in analytical writing.",
+     "tokens": 31
+    }
+   ]
+  }
+ },
+ "median_of_reps": {
+  "bf16_s": 7.491385300000047,
+  "dflash_s": 4.161917741000025,
+  "ours_s": 2.075763319000089,
+  "reps": 3
+ },
+ "speedup_vs_dflash": 2.0050059189815785,
+ "speedup_vs_bf16": 3.6089785533009153,
+ "pooled": {
+  "vs_dflash": 1.68,
+  "vs_bf16": 5.97,
+  "note": "Standard panel, 464 prompts, Qwen3-8B, L40S, batch size 1, delta = 1"
+ }
+}

@@ -173,7 +173,7 @@ def execute(command: str):
             and arguments[1] in {
                 "sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
                 "sglang_engine.divergence", "sglang_engine.gemm_bench",
-                "sglang_engine.exp2_runner", "tools.engaging.head_variant",
+                "sglang_engine.exp2_runner", "sglang_engine.demo_stream", "tools.engaging.head_variant",
             })
     ):
         raise ValueError(
