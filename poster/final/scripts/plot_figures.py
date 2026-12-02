@@ -88,7 +88,7 @@ legend(fig,ax,5); save(fig,'readable-quality',top=.85)
 
 # Baseline tradeoff. Keep the high speed of the unchecked replica visible.
 arms=[
-    ('quantspec_g8','QuantSpec', '#008B6F'),('direct_stock_d0','Stock DFlash','#56B4E9'),
+    ('direct_stock_d0','Stock DFlash','#56B4E9'),
     ('direct_d0','Tuned DFlash, exact',blue),('direct_d1','Tuned DFlash, δ = 1',blue),
     ('hier_d0','Hierarchy, exact',peach),('hier_d05','Hierarchy, δ = 0.5','#AE592B'),
     ('hier_d1','Hierarchy, δ = 1',orange),('replica_dflash','4-bit final verifier','#B16B9E')]
@@ -99,11 +99,11 @@ colors=[c for _,_,c in arms]
 ax.barh(y,speed,color=colors,height=.56,xerr=ci,error_kw={'elinewidth':.75,'ecolor':ink,'capsize':1.5})
 tt.barh(y,values(seq,'mean_ttft_ms'),color=colors,height=.56)
 ax.set(yticks=y,yticklabels=[label for _,label,_ in arms],xlim=(0,9))
-ax.invert_yaxis(); tt.set(xlim=(0,150))
+ax.invert_yaxis(); tt.set(xlim=(0,70))
 parity(ax,axis='x')
 parity(tt,float(std['bf16']['mean_ttft_ms']),'x')
 for a0 in (ax,tt): grid(a0,'x')
-note(ax,6.42,6,'5.97×',orange,offset=(4,-2.5),ha='left')
+note(ax,6.42,[k for k,_,_ in arms].index('hier_d1'),'5.97×',orange,offset=(4,-2.5),ha='left')
 title(ax,'Speedup vs. greedy BF16 (×)')
 title(tt,'Time to first token (ms)')
 save(fig,'readable-baselines')
