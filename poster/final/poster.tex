@@ -63,7 +63,7 @@
     {\sized{34}{40}\bfseries Two drafting stages, one BF16 pass\par}
     \vspace{0.24in}
     \begin{tikzpicture}[x=1in,y=1in,
-      model/.style={anchor=center,draw,line width=1.6pt,fill=white,minimum width=3.4in,minimum height=0.95in,
+      model/.style={anchor=center,draw,line width=1.6pt,fill=white,minimum width=3.65in,minimum height=0.95in,
         align=center,inner sep=0pt,font=\sized{27}{32}\bfseries,text=ink},
       flow/.style={-{Latex[length=0.17in,width=0.13in]},line width=1.4pt,draw=muted},
       lab/.style={font=\sized{22}{26},text=ink,inner sep=0pt},
@@ -83,16 +83,16 @@
       % (a) The three models. The inner loop runs between the drafter and the replica;
       % the BF16 target runs once per buffer.
       \node[panel] at (0,0) {(a) Models and loops\quad{\mdseries\color{muted}Qwen3-8B, L40S, $\delta=1$}};
-      \node[model,draw=dflash] (D) at (1.7,-0.93)
+      \node[model,draw=dflash] (D) at (1.825,-0.93)
         {DFlash drafter\\{\sized{22}{26}\mdseries\color{muted}INT4, 16 tokens per pass}};
       \node[model,draw=accent] (R) at (8.0,-0.93)
-        {4-bit replica\\{\sized{22}{26}\mdseries\color{muted}NVFP4 copy of the target}};
-      \node[model,draw=ink,line width=2.2pt] (T) at (14.26,-0.93)
+        {4-bit replica\\{\sized{22}{26}\mdseries\color{muted}NVFP4 weights, BF16 math}};
+      \node[model,draw=ink,line width=2.2pt] (T) at (14.135,-0.93)
         {BF16 target\\{\sized{22}{26}\mdseries\color{muted}one pass per buffer}};
-      \draw[flow] (3.4,-0.75) -- node[lab,above=0.09in] {16-token block} (6.3,-0.75);
-      \draw[flow] (6.3,-1.13) -- node[lab,below=0.09in] {replica features} (3.4,-1.13);
-      \draw[flow] (9.7,-0.75) -- node[lab,above=0.09in] {$K$-token buffer} (12.56,-0.75);
-      \draw[flow] (12.56,-1.13) -- node[lab,below=0.09in] {commit} (9.7,-1.13);
+      \draw[flow] (3.65,-0.75) -- node[lab,above=0.09in] {16-token block} (6.175,-0.75);
+      \draw[flow] (6.175,-1.13) -- node[lab,below=0.09in] {replica features} (3.65,-1.13);
+      \draw[flow] (9.825,-0.75) -- node[lab,above=0.09in] {$K$-token buffer} (12.31,-0.75);
+      \draw[flow] (12.31,-1.13) -- node[lab,below=0.09in] {commit} (9.825,-1.13);
       \draw[rule,line width=1pt] (0.05,-1.60) -- (9.65,-1.60);
       \node[note,anchor=north] at (4.85,-1.66)
         {Inner loop: about 4.1 tokens per round, repeated until the buffer holds $K=64$};
@@ -226,7 +226,7 @@
     {\sized{19}{24}\color{muted}Speedup vs. tuned DFlash on the same GPU and at the same slack (95\% CI). Panels share 32 chat prompts.\par}
     \vspace{0.14in}
     \chart{4.31in}{readable-precision.pdf}
-    \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.31\times$ exact and $1.63\times$ lossy.}
+    \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.31\times$ exact and $1.63\times$ lossy. On L40S and A6000, 4-bit weights run through Marlin with BF16 arithmetic.}
   }
   \place{1.10in}{46.42in}{33.8in}{%
     {\color{brand}\hrule height 1.5pt}\vspace{0.20in}
