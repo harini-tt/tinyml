@@ -228,8 +228,18 @@
     \copytext{On L40S Standard, NVFP4 had the highest pooled speedups at $1.32\times$ exact and $1.68\times$ lossy. On L40S and A6000, 4-bit weights run through Marlin with BF16 arithmetic.}
   }
   \place{1.10in}{46.42in}{33.8in}{%
-    {\color{brand}\hrule height 1.5pt}\vspace{0.20in}
-    {\sized{21}{26}\hfill \href{https://github.com/harini-tt/tinyml}{\color{brand}\textbf{github.com/harini-tt/tinyml}}\par}
+    {\color{brand}\hrule height 1.5pt}\vspace{0.11in}
+    {\sized{21}{24}\bfseries\color{brand}Selected references\par}
+    \vspace{0.035in}
+    {\sized{19}{23}\color{muted}
+    \begin{tabular}{@{}p{\col}@{\hspace{1.10in}}p{\col}@{}}
+      \href{https://proceedings.mlr.press/v202/leviathan23a.html}{Leviathan et al. (2023), \textit{Fast Inference from Transformers via Speculative Decoding}.}
+      & \href{https://arxiv.org/abs/2502.10424}{Tiwari et al. (2025), \textit{QuantSpec: Self-Speculative Decoding with Hierarchical Quantized KV Cache}.}\\
+      \href{https://arxiv.org/abs/2602.06036}{Chen et al. (2026), \textit{DFlash: Block Diffusion for Flash Speculative Decoding}.}
+      & \href{https://openreview.net/forum?id=tcbBPnfwxS}{Frantar et al. (2023), \textit{GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers}.}\\
+      \href{https://arxiv.org/abs/2404.11912}{Sun et al. (2024), \textit{TriForce: Lossless Acceleration of Long Sequence Generation with Hierarchical Speculative Decoding}.}
+      & \href{https://arxiv.org/abs/2408.11743}{Frantar et al. (2025), \textit{MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models}.}\\
+    \end{tabular}\par}
   }
 \end{tikzpicture}
 \end{frame}
