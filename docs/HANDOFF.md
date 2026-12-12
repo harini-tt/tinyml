@@ -1,27 +1,30 @@
-# Handoff: Hierarchical Speculative Decoding (MLSys Paper Suite)
+# Hierarchical Speculative Decoding: MLSys experiment record
+
+This document records the paper experiments and their status at the time of the study.
+For a fresh checkout, use the [release instructions](../README.md).
 
 Three-tier speculative decoding in a **single SGLang process**: a quantized DFlash block drafter (`INT4`, 16 tokens/pass) proposes candidate blocks to an on-GPU 4-bit target replica (`NVFP4A16` with an `INT8` draft-side `lm_head`), which filters and extends proposals across multiple inner rounds before the `BF16` target verifies the accumulated buffer in one wide forward pass. In the production one-server stack (`sglang_plugin/`), the hierarchy reuses `BF16`'s prompt prefill KV cache (`TINYML_HIER_SHARED_PREFILL=1`), triggers early verification via cumulative replica uncertainty (`TINYML_HIER_RISK_CAP`) for exact/tie-preserving decoding (`B = 1`), and supports stop-token-protected exact (`r3`) and lossy (`r4`, $\delta > 0$) batched verification across `BSZ = 1, 2, 4, 8`.
 
-- **Chronological experiment ledger (77 entries):** [`experiments/LOG.md`](experiments/LOG.md) (generated from [`tools/ledger.py`](tools/ledger.py))
-- **Compact paper CSV tables (`Qwen3-8B`, L40S):** [`experiments/tables/exp2_mlsys/`](experiments/tables/exp2_mlsys/)
+- **Chronological experiment ledger (77 entries):** [`experiments/LOG.md`](../experiments/LOG.md) (generated from [`tools/ledger.py`](../tools/ledger.py))
+- **Compact paper CSV tables (`Qwen3-8B`, L40S):** [`experiments/tables/exp2_mlsys/`](../experiments/tables/exp2_mlsys/)
 - **How to draw paper figures (sizes, colours per method, captions):** [`FIGURES.md`](FIGURES.md)
-- **Cross-GPU hardware & correctness audit (`RTX A6000`, `L40S`, `L4`, `A100`, `H200`, `B200`):** [`experiments/engaging/handoff.md`](experiments/engaging/handoff.md) · [`experiments/engaging/technical-report.md`](experiments/engaging/technical-report.md) · [`experiments/engaging/validation.json`](experiments/engaging/validation.json)
+- **Cross-GPU hardware & correctness audit (`RTX A6000`, `L40S`, `L4`, `A100`, `H200`, `B200`):** [`experiments/engaging/handoff.md`](../experiments/engaging/handoff.md) · [`experiments/engaging/technical-report.md`](../experiments/engaging/technical-report.md) · [`experiments/engaging/validation.json`](../experiments/engaging/validation.json)
 
 ---
 
-## 1. Final MLSys Paper Goals & Team Roadmap (`L40S` + `RTX A6000`)
+## 1. MLSys experiment coverage (`L40S` + `RTX A6000`)
 
-The table below tracks the **9-item final paper experiment suite** so anyone picking up a task can immediately see what is locked and completed vs. what remains open.
+“Remaining” identifies work outside the reported measurements, not steps required to reproduce them.
 
 | Item | Paper Deliverable | Status | Completed Scope & Key Result | Remaining Scope |
 | --- | --- | --- | --- | --- |
-| **#1** | **4 Models on NVIDIA L40S** | **Complete (four models, batch size 1)** | Qwen3-4B, Qwen3-8B, Llama 3.1 8B and Gemma 4 12B evaluated on the same 464-prompt Standard panel with matched DFlash controls. The matched q276 follow-up covers the three transferred models. [Results and supporting experiments](experiments/engaging/technical-report.md#four-model-evaluation-on-l40s) · [Paper table](experiments/four-model-l40s/experiment-1-tuned-table.tex) · [Poster figures](poster/exp1_four_models/) | The full 12-arm, eight-benchmark and batch-size sweep is available for Qwen3-8B through items #2, #5 and #7. |
+| **#1** | **4 Models on NVIDIA L40S** | **Complete (four models, batch size 1)** | Qwen3-4B, Qwen3-8B, Llama 3.1 8B and Gemma 4 12B evaluated on the same 464-prompt Standard panel with matched DFlash controls. The matched q276 follow-up covers the three transferred models. [Results and supporting experiments](../experiments/engaging/technical-report.md#four-model-evaluation-on-l40s) · [Paper table](../experiments/four-model-l40s/experiment-1-tuned-table.tex) · [Poster figures](../poster/exp1_four_models/) | The full 12-arm, eight-benchmark and batch-size sweep is available for Qwen3-8B through items #2, #5 and #7. |
 | **#2** | **Lossy-spec speedup & acceptance length across math, code, chat, translation** | **DONE (`Qwen3-8B`, L40S)** | Evaluated across **8 benchmarks / 912 prompts** in 3 SHA-locked manifests (`standard_v1.jsonl` 464 held-out `[0% in q276]`; `untouched_v1.jsonl` 320 OOD `[0% in q276]`; `quantcal_eval128.jsonl` 128 `[100% in q276]`). Exact `hier_d0` reaches **`1.318×`** (`4.36×` BF16, $\tau_{\text{outer}}=17.27$) on Standard and **`1.333×`** (`4.11×` BF16, $\tau_{\text{outer}}=17.99$) on OOD; lossy `hier_d1` reaches **`1.676×`** (`5.97×` BF16, $\tau_{\text{outer}}=45.88$) and **`1.682×`** (`5.61×` BF16, $\tau_{\text{outer}}=43.67$). | Extend to remaining models in Item #1 and A6000 in Item #6. |
 | **#3** | **Acceptance rate vs. lossy threshold $\delta$ fine curve** | **Remaining** | Coarse grid $\delta \in \{0, 10^{-4}, 0.5, 1.0\}$ completed end-to-end on GPU (`B = 1`) and $\delta \in \{0, 0.5, 1.0\}$ across `BSZ = 1..8` (plus offline trace replay across $\delta \in [0, 2.0]$ in Study 3). | Run fine GPU sweep points (e.g., $\delta \in \{0.1, 0.25, 2.0\}$) on the locked one-server stack (`hier` + matched `direct`). |
 | **#4** | **Acceptance length & speedup across outer buffer sizes $K$** | **Remaining** | Production defaults validated at $K=48$ (`B=1`, $\delta \le 10^{-4}$), $K=64$ (`B=1`, $\delta \in \{0.5, 1.0\}$), and $K=48/64$ batched (`r3`/`r4`). Earlier two-server/prototype $K \in \{16..160\}$ sweeps in LOG 22 / Study 12. | Sweep $K \in \{16, 32, 48, 64, 96, 128\}$ on the final `W8`+`INT4`+shared-prefill one-server stack (with and without `early_risk`). |
 | **#5a** | **Generative task quality + BF16 logit fidelity across $\delta$** | **DONE (`δ ∈ {0, 10⁻⁴, 0.5, 1.0}`)** | Exact numeric / isolated sandbox `pass@1` across **5 benchmarks** (`GSM8K`, `SVAMP`, `HumanEval`, `MBPP`, `BigCodeBench`) + teacher-forced BF16 NLL divergence (`≤0.25 nat` rate & mean/max $\Delta\text{NLL}$) across **all 8 benchmarks**. | *Optional follow-up:* push $\delta \ge 2.0$ to locate quality breakdown point, or add `lm_eval` CLI / LLM-as-judge on MT-Bench if desired. |
 | **#5b** | **Speedup across batch sizes (`BSZ = 1, 2, 4, 8`)** | **DONE (`Qwen3-8B`, L40S)** | Completed on both **Standard (256 prompts)** and **Untouched OOD (192 prompts)** across $\delta \in \{0, 0.5, 1.0\}$ (`r3_hier` / `r4_hier` vs. matched `direct_w8_int8`, `bf16`, and `replica_dflash`). Exact wins through `BSZ = 4`; lossy ($\delta = 0.5, 1.0$) wins through `BSZ = 8` (`514–542 tok/s`). | Replicate on RTX A6000 (Item #6) if needed for multi-GPU batch comparison. |
-| **#6** | **RTX A6000 evaluation** | **Remaining** | Baseline & partial component runs on A6000 (`1.13×` plain exact, `1.21×–1.30×` `W8`/`INT4` exact, `1.33×–1.44×` relaxed; see [`experiments/engaging/handoff.md`](experiments/engaging/handoff.md)). | Run unified `exp2_runner.py` stack (`W8` replica + `INT4` drafter + shared prefill, 12-arm `table1` + `batch`) on **RTX A6000**. |
+| **#6** | **RTX A6000 evaluation** | **Remaining** | Baseline & partial component runs on A6000 (`1.13×` plain exact, `1.21×–1.30×` `W8`/`INT4` exact, `1.33×–1.44×` relaxed; see [`experiments/engaging/handoff.md`](../experiments/engaging/handoff.md)). | Run unified `exp2_runner.py` stack (`W8` replica + `INT4` drafter + shared prefill, 12-arm `table1` + `batch`) on **RTX A6000**. |
 | **#7** | **Complete Baselines** | **DONE (`Qwen3-8B`, L40S)** | All **12 matched arms** measured on identical GPU allocations: `BF16 AR`, `Stock BF16 DFlash`, `Tuned W8/INT8 DFlash`, `DFlash + Lossy (δ=0.5, 1.0)`, **both** definitions of *"quantizing the verifier"* (`Unchecked 4-bit + DFlash` **and** exact `QuantSpec γ=8` 4-bit AR $\rightarrow$ BF16), and `Ours` ($\delta \in \{0, 10^{-4}, 0.5, 1.0\}$). | Mirror key baseline subset on additional models (Item #1) and A6000 (Item #6). |
 | **#8** | **Middle-drafter (replica) quantization sweep** | **Remaining** | `NVFP4A16` (Marlin weight-only 4-bit + `W8` `lm_head`) established as primary L40S replica; `NVFP4` W4A4 tested on B200 (`LOG 8, 42`). | Sweep middle-model precision across **`NVFP4A16`, `INT4` (`W4A16`), `INT8`, and `FP8`** on L40S (`Qwen3-8B`) comparing round latency, BF16 agreement, and end-to-end tok/s. |
 
@@ -51,7 +54,7 @@ Earlier prototype runs in this repository used a two-server HTTP harness, a 32-p
 
 ## 3. Consolidated Paper Results (`Qwen3-8B` · NVIDIA L40S & Hardware Regime)
 
-Machine-readable CSVs for Tables 3.1–3.4 are tracked in [`experiments/tables/exp2_mlsys/`](experiments/tables/exp2_mlsys/) and regenerated from raw run folders by `python tools/plot_exp2_mlsys.py`. Every speedup is paired against the `BF16` and matched `Direct` runs executed on the **same physical GPU** with 2,000-sample stratified bootstrap 95% confidence intervals, and every traced hierarchical run (`hier_d0`, `hier_ties`, `hier_d05`, `hier_d1`) matched its uninstrumented timed run bit-for-bit (`464/464` Standard, `320/320` OOD, `128/128` CalCheck).
+Machine-readable CSVs for Tables 3.1–3.4 are tracked in [`experiments/tables/exp2_mlsys/`](../experiments/tables/exp2_mlsys/) and regenerated from raw run folders by `python -m tools.plot_exp2_mlsys`. Every speedup is paired against the `BF16` and matched `Direct` runs executed on the **same physical GPU** with 2,000-sample stratified bootstrap 95% confidence intervals, and every traced hierarchical run (`hier_d0`, `hier_ties`, `hier_d05`, `hier_d1`) matched its uninstrumented timed run bit-for-bit (`464/464` Standard, `320/320` OOD, `128/128` CalCheck).
 
 ### 3.1 Standard Held-Out Suite (`standard_v1.jsonl`, 464 prompts, `[0% in q276]`, `B = 1`)
 
@@ -216,7 +219,7 @@ Measured on `evaluation.jsonl` (255 held-out GSM8K + HumanEval prompts after dro
 
 ### 3.6 Multi-GPU Hardware & Model Regime Summary (GDDR vs. HBM)
 
-Cross-validated across Modal and cluster runs (`LOG 17, 50, 55, 73` and [`experiments/engaging/handoff.md`](experiments/engaging/handoff.md)):
+Cross-validated across Modal and cluster runs (`LOG 17, 50, 55, 73` and [`experiments/engaging/handoff.md`](../experiments/engaging/handoff.md)):
 
 | GPU | Memory Type | Model | 4-bit Replica vs BF16 | Exact Hier vs DFlash | Lossy ($\delta=1.0$) vs DFlash | Regime Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -580,11 +583,11 @@ Runs: `trace32b`, `traceL2_q276`.
 | `sglang_engine/` | Checkpoint preparation (`prepare.py`), teacher-forced BF16 tie/NLL scorer (`divergence.py`), GEMM benchmark (`gemm_bench.py`), and legacy two-server runtime |
 | `tools/build_standard.py` | Deterministically builds & SHA-locks `standard_v1.jsonl` (`464` held-out prompts, `[0% in q276]`) and `quantcal_eval128.jsonl` (`128` in-`q276` calibration check prompts) |
 | `tools/build_untouched.py` | Deterministically builds & SHA-locks `untouched_v1.jsonl` (`320` OOD prompts: SVAMP, stdlib BigCodeBench pre-gated in sandbox, unseen Spec-Bench Chat & Translation; 0% overlap with all prior splits) |
-| `tools/plot_exp2_mlsys.py` | Consolidates runs, grades code tasks via `modal_b200.py::grade_humaneval`, computes stratified paired bootstrap 95% CIs, and renders paper figures (`fig_bsz_scaling`, `fig_multibench_baselines`, `fig_quality_pareto`) + CSV/Markdown tables |
+| `tools/plot_exp2_mlsys.py` | Consolidates runs, grades code tasks via `scripts/modal_b200.py::grade_humaneval`, computes stratified paired bootstrap 95% CIs, and renders paper figures (`fig_bsz_scaling`, `fig_multibench_baselines`, `fig_quality_pareto`) + CSV/Markdown tables |
 | `experiments/studies/study.exp2.l40s.toml` | Locked L40S study config pinning `Qwen/Qwen3-8B`, `z-lab/Qwen3-8B-DFlash-b16`, `W8` replica, and `INT8`/`INT4` drafters |
 | `experiments/tables/exp2_mlsys/` | Compact paper-ready CSV summaries (`table_standard_12arms.csv`, `table_ood_12arms.csv`, `table_q276_calcheck.csv`, `table_bsz_standard.csv`, `table_bsz_ood.csv`) |
 | `experiments/LOG.md` & `tools/ledger.py` | Chronological 77-entry experiment log (`python tools/ledger.py > experiments/LOG.md`) |
-| `modal_b200.py` | Modal GPU execution (`serve`, `quantize`) and network-isolated CPU sandbox grading (`grade_humaneval`) |
+| `scripts/modal_b200.py` | Modal GPU execution (`serve`, `quantize`) and network-isolated CPU sandbox grading (`grade_humaneval`) |
 | `tests/` | CPU unit test suite (`uv run --locked python -m pytest -q`) |
 
 ### Shared Modal Volume Checkpoints (`tinyml-experiments`, env `main`)
@@ -608,7 +611,10 @@ Mounted at `/storage` inside Modal containers (resolved via `checkpoints/sglang/
 
 ---
 
-## 7. Reproducing Results & Running Remaining Paper Experiments
+## 7. Original paper workflow
+
+The commands below assume an authenticated Modal workspace with a `main` environment.
+Building the Untouched panel, grading code and running GPU jobs incur charges.
 
 ### 7.1 Environment & Unit Tests
 
@@ -628,26 +634,31 @@ uv run --locked python -m tools.build_standard
 
 ### 7.3 Run the 12-Arm `B = 1` & `BSZ = 1..8` Suites (`exp2_runner.py`)
 
+Prepare the [L40S checkpoints and Standard manifest](../README.md) in your own
+`tinyml-experiments` volume first. For the OOD runs, also upload
+`data/manifests/untouched_v1.jsonl` to `/data/manifests/untouched_v1.jsonl`.
+Run the jobs sequentially and choose fresh output paths when repeating them.
+
 Every arm runs in a clean child subprocess inside the **same** GPU container so `Engine.shutdown()` and `TINYML_HIER_*` variables never leak across arms while keeping all speedups strictly same-GPU:
 
 ```bash
 # 1. Fast upfront smoke gate (verifies plugin activation proofs, shared prefill KV copy,
 #    QuantSpec STANDALONE, relaxed stop-token protection, and 8-lane batched graph capture):
-TINYML_GPU=L40S uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+TINYML_GPU=L40S uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command \
   "-m sglang_engine.exp2_runner smoke_gate --study experiments/studies/study.exp2.l40s.toml --manifest data/manifests/standard_v1.jsonl --output runs/exp2_phase2_smoke"
 
 # 2. Full 12-arm Table 1 suite (B = 1) + companion traces + BF16 teacher-forced divergence:
-TINYML_GPU=L40S uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+TINYML_GPU=L40S uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command \
   "-m sglang_engine.exp2_runner table1 --study experiments/studies/study.exp2.l40s.toml --manifest data/manifests/standard_v1.jsonl --output runs/exp2_std_table1"
 
-TINYML_GPU=L40S uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+TINYML_GPU=L40S uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command \
   "-m sglang_engine.exp2_runner table1 --study experiments/studies/study.exp2.l40s.toml --manifest data/manifests/untouched_v1.jsonl --output runs/exp2_table1"
 
 # 3. Batch scaling sweep across BSZ = 1, 2, 4, 8 and delta in {0, 0.5, 1.0}:
-TINYML_GPU=L40S uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+TINYML_GPU=L40S uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command \
   "-m sglang_engine.exp2_runner batch --study experiments/studies/study.exp2.l40s.toml --manifest data/manifests/standard_v1.jsonl --batches 1,2,4,8 --deltas 0.0,0.5,1.0 --output runs/exp2_std_batch1248"
 
-TINYML_GPU=L40S uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+TINYML_GPU=L40S uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command \
   "-m sglang_engine.exp2_runner batch --study experiments/studies/study.exp2.l40s.toml --manifest data/manifests/untouched_v1.jsonl --batches 1,2,4,8 --deltas 0.0,0.5,1.0 --output runs/exp2_ood_batch1248"
 ```
 
@@ -661,16 +672,16 @@ uv run --locked python -m tools.plot_exp2_mlsys --grade-run .results/exp2_table1
 uv run --locked python -m tools.plot_exp2_mlsys
 ```
 
-### 7.5 Preparing Checkpoints for Remaining Roadmap Items (#1 & #8)
+### 7.5 Checkpoint variants for model and precision studies (#1 & #8)
 
 To bring up a new model pair for **Item #1** (`Qwen3-4B`, `Llama-3.1-8B-Instruct` [`block_size=10`], or `gemma-4-12B-it`) or new middle-model quantizations for **Item #8** (`INT4`, `INT8`, `FP8`):
 
 1. **Generate BF16 calibration rollouts (`q276`) and build on-policy GPTQ replica:**
    ```bash
    # Rollouts -> token IDs -> weight-only replica:
-   TINYML_GPU=B200 uv run --locked modal run --detach --env main modal_b200.py::serve --command \
+   TINYML_GPU=B200 uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command \
      "-m sglang_engine.prepare --study <STUDY.toml> rollouts --model <MODEL_KEY> --records runs/<BF16_RUN>/records.jsonl --manifest data/manifests/quantcal.jsonl --output runs/onpolicy/<MODEL_KEY>_q276.jsonl"
-   TINYML_GPU=B200 uv run --locked modal run --detach --env main modal_b200.py::quantize --command \
+   TINYML_GPU=B200 uv run --locked modal run --detach --env main scripts/modal_b200.py::quantize --command \
      "-m sglang_engine.prepare --study <STUDY.toml> replica --model <MODEL_KEY> --precision nvfp4 --nvfp4-activations bf16 --calibration runs/onpolicy/<MODEL_KEY>_q276.jsonl --samples 276 --tag q276"
    ```
 2. **Quantize DFlash drafter (`int8` for Direct, `int4` for Hierarchy) and attach `W8` `lm_head`:**
@@ -687,5 +698,4 @@ To bring up a new model pair for **Item #1** (`Qwen3-4B`, `Llama-3.1-8B-Instruct
 4. **Separate `TINYML_HIER_TRACE` from timed runs.** Writing per-cycle JSON traces syncs device scalars every outer check; `exp2_runner.py` runs uninstrumented timed passes first and companion traced passes afterward, asserting bit-exact token match (`compare_trace_to_timed`).
 5. **`quantspec_g8` requires the standard `BF16` `lm_head` replica (`q276-rebuilt`), not `lmhead-w8`.** SGLang's `STANDALONE` speculative worker expects standard vocabulary projection weights; `DraftProjectionWorker` (`draft-w8`) is only for the replica/drafter server roles.
 6. **On-policy GPTQ calibration is mandatory for `NVFP4A16`.** Data-free RTN loses `~0.8` percentage points of BF16 agreement (`commit 8c48f90`); `276` calibration prompts (`q276`) eliminate calibration overfitting (`<0.1%` gap to held-out and OOD).
-7. **Never execute model-generated code outside the isolated container.** Code completions (`HumanEval`, `MBPP`, `BigCodeBench`) are only executed via `modal_b200.py::grade_humaneval` in a CPU container with no GPU, Volume, secrets, or network access.
-
+7. **Never execute model-generated code outside the isolated container.** Code completions (`HumanEval`, `MBPP`, `BigCodeBench`) are only executed via `scripts/modal_b200.py::grade_humaneval` in a CPU container with no GPU, Volume, secrets, or network access.

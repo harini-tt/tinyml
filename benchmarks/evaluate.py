@@ -1,4 +1,4 @@
-"""Run the experiments: python run.py --help."""
+"""Run the experiments: python -m benchmarks.evaluate --help."""
 
 import argparse
 import copy
@@ -10,8 +10,8 @@ from itertools import groupby
 from pathlib import Path
 from time import perf_counter
 
-from analysis import lock_schedules, summarize
-from config import (
+from benchmarks.metrics import lock_schedules, summarize
+from steve.config import (
     MODES,
     OUTER_MODES,
     Experiment,
@@ -23,18 +23,16 @@ from config import (
     load_study,
     split_counts,
 )
-from data import (
+from benchmarks.datasets import (
     export_humaneval,
     format_prompt,
     grade,
     import_humaneval,
     prepare,
-    read_jsonl,
-    write_json,
-    write_jsonl,
 )
-from decoding import greedy
-from models import load_models
+from steve.utils import read_jsonl, write_json, write_jsonl
+from steve.verification import greedy
+from steve.models import load_models
 
 
 def first_divergence(tokens, reference) -> int | None:
@@ -268,7 +266,7 @@ def run(plan, prompts, study, backend: str, output: str) -> dict:
 
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
-    root.add_argument("--study", default="study.toml")
+    root.add_argument("--study", default="configs/study.toml")
     commands = root.add_subparsers(dest="command", required=True)
 
     plan = commands.add_parser("plan", help="Expand a study without loading any models")
@@ -367,7 +365,7 @@ def main(argv=None):
     elif args.command == "import-humaneval":
         import_humaneval(args.records, args.grades, args.output)
     elif args.command == "onpolicy":
-        from onpolicy import run_onpolicy, table
+        from steve.onpolicy import run_onpolicy, table
 
         if Path(args.output).exists():  # Fail before the GPU work, not after it.
             raise SystemExit(f"{args.output} already exists; choose a fresh --output path.")

@@ -12,7 +12,7 @@ import modal
 # One GPU of this type per job. Read on the launching machine, so another Modal GPU type
 # is `TINYML_GPU=L40S modal run ...`; the default stays the B200 the study targets.
 GPU = os.environ.get("TINYML_GPU", "B200")
-LOCAL = Path(__file__).resolve().parent
+LOCAL = Path(__file__).resolve().parents[1]
 REMOTE = Path("/root/tinyml")
 STORAGE = Path("/storage")
 volume = modal.Volume.from_name("tinyml-experiments", create_if_missing=True)
@@ -26,14 +26,14 @@ quant_app = modal.App("tinyml-quantize")
 
 def with_source(image):
     # Upload code/config only. Environments, credentials, datasets and weights stay out.
-    files = (
-        "analysis.py", "config.py", "data.py", "decoding.py", "models.py", "onpolicy.py",
-        "quant.py", "run.py", "torch_backend.py",
-        *sorted(path.name for path in LOCAL.glob("study*.toml")),
-    )
-    for name in files:
-        image = image.add_local_file(LOCAL / name, str(REMOTE / name))
-    for name in ("sglang_engine", "sglang_plugin", "tools"):
+    for name in ("configs", "experiments/studies"):
+        image = image.add_local_dir(
+            LOCAL / name, str(REMOTE / name), ignore=lambda path: not path.match("study*.toml")
+        )
+    # Old, locally staged study variants are still accepted by archived commands.
+    for path in sorted(LOCAL.glob("study*.toml")):
+        image = image.add_local_file(path, str(REMOTE / path.name))
+    for name in ("steve", "benchmarks", "sglang_engine", "sglang_plugin", "tools"):
         image = image.add_local_dir(
             LOCAL / name, str(REMOTE / name),
             # Also below the top level: a test run rewrites nested __pycache__ files,
@@ -111,12 +111,13 @@ def install_sglang_plugin():
 def set_aside_interrupted(arguments: list[str], root: Path) -> Path | None:
     """Move an unfinished run directory out of the way so the run can start again.
 
-    Modal restarts a preempted container with the same input, and run.py refuses an
+    Modal restarts a preempted container with the same input, and the evaluator refuses an
     output directory that exists. A directory without summary.json is a run that never
     finished; it is renamed to NAME.interrupted-N (kept, never deleted). A finished run
     is left alone, so the usual refusal still protects it.
     """
-    if not arguments or arguments[0] != "run.py" or "--output" not in arguments[:-1]:
+    evaluator = arguments[:2] == ["-m", "benchmarks.evaluate"] or arguments[:1] == ["run.py"]
+    if not evaluator or "--output" not in arguments[:-1]:
         return None
     output = root / arguments[arguments.index("--output") + 1]
     if not output.is_dir() or (output / "summary.json").exists():
@@ -167,19 +168,15 @@ def console_log(arguments: list[str], root: Path) -> Path | None:
 def execute(command: str):
     """Run a Python script/module, preserving artifacts even if the command fails."""
     arguments = shlex.split(command)
-    if not arguments or not (
-        arguments[0] == "run.py"
-        or (arguments[0] == "-m" and len(arguments) > 1
-            and arguments[1] in {
-                "sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
-                "sglang_engine.divergence", "sglang_engine.gemm_bench",
-                "sglang_engine.exp2_runner", "sglang_engine.demo_stream", "tools.engaging.head_variant",
-            })
-    ):
-        raise ValueError(
-            "Use 'run.py ...' or '-m {sglang_engine.{prepare,profile,runtime,divergence,"
-            "gemm_bench,exp2_runner},tools.engaging.head_variant} ...'"
-        )
+    if arguments[:1] == ["run.py"]:
+        arguments[:1] = ["-m", "benchmarks.evaluate"]
+    if len(arguments) < 2 or arguments[0] != "-m" or arguments[1] not in {
+        "benchmarks.evaluate",
+        "sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
+        "sglang_engine.divergence", "sglang_engine.gemm_bench",
+        "sglang_engine.exp2_runner", "sglang_engine.demo_stream", "tools.engaging.head_variant",
+    }:
+        raise ValueError("Use '-m benchmarks.evaluate ...' or an allowed GPU module")
     volume.reload()
     for name in ("data", "checkpoints", "runs", "results"):
         directory = STORAGE / name
@@ -283,7 +280,7 @@ def execute_humaneval(samples: list[dict], problems: list[dict], limit_s: float 
 
 @grade_app.local_entrypoint()
 def grade_humaneval(export: str, output: str):
-    """Grade `run.py export-humaneval` directories: --export DIR[,DIR...] --output FILE."""
+    """Grade `benchmarks.evaluate export-humaneval` directories: --export DIR[,DIR...] --output FILE."""
     import json
 
     samples, problems = [], {}

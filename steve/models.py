@@ -1,44 +1,10 @@
 """Model interfaces, synthetic smoke models, and the BF16 reference loader."""
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
 
-Tokens = tuple[int, ...]
-
-
-Logits = list[list[float]]
-
-
-class Verifier(Protocol):
-    eos_token_ids: frozenset[int]
-
-    def score(self, prefix: Tokens, candidates: Tokens) -> Logits:
-        """Return len(candidates)+1 causal rows, including the full-match bonus row.
-
-        Row i predicts the next token at prefix + candidates[:i]. A production
-        backend must obtain these in one causal verification pass.
-        """
-        ...
-
-    def features(self, prefix: Tokens) -> Any:
-        """Return fresh model-specific features for the learned draft adapter."""
-        ...
-
-    def restore(self, prefix: Tokens) -> None:
-        """Restore ALL state to this prefix, including KV, recurrent and convolutional state.
-
-        This can roll back to a divergent branch and include a correction/bonus
-        token not previously consumed. A KV-only crop is insufficient for Qwen3.5.
-        """
-        ...
-
-
-class DraftHead(Protocol):
-    def propose(self, prefix: Tokens, verifier: Verifier, max_tokens: int) -> Tokens:
-        """Use the supplied verifier's features, never stale features from another branch."""
-        ...
-
-    def restore(self, prefix: Tokens) -> None: ...
+from steve.drafter import DraftHead, ToyHead
+from steve.utils import Tokens
+from steve.verification import Verifier
 
 
 @dataclass
@@ -56,7 +22,7 @@ class Runtime:
 
     def generate(self, experiment, prefix, schedule, max_new_tokens):
         """Override with a validated device-resident loop for performance experiments."""
-        from decoding import generate
+        from steve.decoding import generate
 
         return generate(self, experiment, prefix, schedule, max_new_tokens)
 
@@ -97,28 +63,6 @@ class ToyVerifier:
 
     def features(self, prefix):
         return self.next_logits(prefix)
-
-    def restore(self, prefix):
-        self.restored_prefix = prefix
-
-
-class ToyHead:
-    def __init__(self, error_period=4):
-        self.error_period = error_period
-        self.restored_prefix = ()
-
-    def propose(self, prefix, verifier, max_tokens):
-        from decoding import greedy
-
-        proposed = ()
-        for i in range(max_tokens):
-            token = greedy(verifier.features(prefix + proposed))
-            if token and (len(prefix) + i) % self.error_period == 0:
-                token = 1 + token % 6
-            proposed += (token,)
-            if token in verifier.eos_token_ids:
-                break
-        return proposed
 
     def restore(self, prefix):
         self.restored_prefix = prefix
@@ -213,7 +157,7 @@ def huggingface_runtime(experiment, study):
     if experiment.mode != "bf16_ar":
         raise NotImplementedError(
             "The Hugging Face reference adapter only supports bf16_ar. "
-            "Implement a DFlash/quantization adapter using models.py."
+            "Implement a DFlash/quantization adapter using steve/models.py."
         )
     import torch
     import transformers
@@ -262,7 +206,7 @@ def load_models(experiment, study, backend):
     if backend == "huggingface":
         return huggingface_runtime(experiment, study)
     if backend == "torch":
-        from torch_backend import torch_runtime
+        from steve.replica import torch_runtime
 
         return torch_runtime(experiment, study)
     if backend == "sglang":

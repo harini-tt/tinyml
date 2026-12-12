@@ -8,7 +8,8 @@ import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from data import format_prompt, grade, read_jsonl, write_json
+from benchmarks.datasets import format_prompt, grade
+from steve.utils import read_jsonl, write_json
 from tools.engaging_bench import check_records, configuration, digest, identity, panel
 
 def load_studies():

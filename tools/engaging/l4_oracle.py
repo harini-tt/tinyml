@@ -7,7 +7,8 @@ from pathlib import Path
 
 import torch
 import transformers
-from data import format_prompt,read_jsonl,write_json
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from tools.engaging.fidelity import score_logits,summarize_row
 from tools.engaging_bench import TARGET,check_records,digest,panel

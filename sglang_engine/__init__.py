@@ -4,7 +4,7 @@
     support.py   which precision runs on which kernel, and what is refused
     launch.py    server settings for the inner engine and the BF16 verifier
     client.py    request construction, response parsing, transports
-    cycle.py     the hierarchical cycle; acceptance is `decoding.verify`
+    cycle.py     the hierarchical cycle; acceptance is `steve.verification.verify`
     runtime.py   `sglang_runtime(experiment, study) -> models.Runtime`
     profile.py   latency-vs-width measurements on the live servers
     buffer.py    pure selection of the buffer cap / block size from those measurements

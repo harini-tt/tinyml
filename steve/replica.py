@@ -15,8 +15,9 @@ import torch
 import transformers
 from transformers.cache_utils import DynamicCache, DynamicLayer
 
-from config import HEAD_MODES
-from models import Logits, Runtime, Tokens
+from steve.config import HEAD_MODES
+from steve.utils import Logits, Tokens
+from steve.models import Runtime
 
 
 def quantize_kv(x: torch.Tensor, scheme: str) -> torch.Tensor:
@@ -25,7 +26,7 @@ def quantize_kv(x: torch.Tensor, scheme: str) -> torch.Tensor:
     A scale shared by a whole pass would make cached values depend on how tokens were
     chunked into passes; per token it is quant's power-of-two rule and append-only.
     """
-    import quant
+    from steve import quant
 
     spec = quant.SCHEMES[scheme]
     if spec.scale != "e4m3":
@@ -224,7 +225,7 @@ def make_replica(model, precision: str, calibration=None, trainable: bool = Fals
     quantized, so an inference replica shares those tensors with the target. A trainable
     replica is a full float32 copy whose quant.QuantLinear layers hold latent weights.
     """
-    import quant
+    from steve import quant
 
     untouched = (model.get_input_embeddings().weight, model.get_output_embeddings().weight)
     replica = copy.deepcopy(model, {} if trainable else {id(p): p for p in untouched})
@@ -243,7 +244,7 @@ def packed_weight_bytes(replica, report: dict) -> int:
 
 def save_replica(replica, path: str | Path, record: dict) -> dict:
     """Write quant's packed safetensors checkpoint with a JSON record in its header."""
-    import quant
+    from steve import quant
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     return quant.save_packed(replica, path, record)
@@ -251,7 +252,7 @@ def save_replica(replica, path: str | Path, record: dict) -> dict:
 
 def load_replica(model, path: str | Path):
     """Rebuild a replica of this target from a packed checkpoint; returns (replica, record)."""
-    import quant
+    from steve import quant
 
     packed, rest, record = quant.read_packed(path)
     state = model.state_dict()
@@ -302,7 +303,7 @@ def build_runtime(model, tokenizer, experiment, study, calibration=None) -> Torc
         cache_precision = study.get("replica_cache", {}).get(precision, "bf16")
         directory = study.get("torch", {}).get("replica_dir", "checkpoints/replicas")
         checkpoint = Path(directory) / f"{experiment.model}-{precision}.safetensors"
-        if checkpoint.exists():  # Calibrated or distilled by `run.py onpolicy --save`.
+        if checkpoint.exists():  # Calibrated or distilled by `benchmarks.evaluate onpolicy --save`.
             quantized, record = load_replica(model, checkpoint)
             source = {"source": str(checkpoint), "variant": record["variant"]}
             report = record["quantization"]

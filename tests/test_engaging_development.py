@@ -172,11 +172,12 @@ def test_nvfp4_head_packing_preserves_group_scales_and_nibble_order():
     assert reference[0].count_nonzero() == 0
 
 
-def test_scheduler_controls_change_only_reserve_and_overlap(tmp_path):
+def test_scheduler_controls_change_only_reserve_and_overlap(tmp_path, monkeypatch):
     from tools.engaging.scheduler_control import CONDITIONS, configure
     from sglang_engine.runtime import SGLangRuntime
     from sglang_engine import launch
 
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
     reference=None
     for case,(disabled,length) in CONDITIONS.items():
         study,trial=configure("dflash","confirmation",case,"stock",tmp_path,"L40S",tmp_path)
@@ -255,11 +256,12 @@ def test_native_fp4_vocab_metadata_and_loaded_projection(monkeypatch):
     assert layer.quant_config is original_config
 
 
-def test_promoted_risk_arm_keeps_matched_scheduler(tmp_path):
+def test_promoted_risk_arm_keeps_matched_scheduler(tmp_path, monkeypatch):
     import pytest
     from tools.engaging.scheduler_control import configure
     from tools.engaging_pilot import POLICIES
 
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
     args = ("w8", tmp_path, "fixture", tmp_path)
     fixed, _ = configure("hier-exact", "confirmation", "matched", *args)
     risk, _ = configure("hier-exact", "confirmation", "matched-risk", *args)
@@ -276,6 +278,7 @@ def test_prefill_arm_is_declared_in_server_options(monkeypatch, tmp_path):
     import pytest
     from tools.engaging_bench import configuration
 
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
     for arm, values in (("ordinary", ("0", "0")), ("seeded-checked", ("1", "1")), ("seeded", ("1", "0"))):
         monkeypatch.setenv("TINYML_PREFILL_STUDY_ARM", arm)
         study, _ = configuration("hier-exact", "smoke", tmp_path, "fixture", tmp_path)

@@ -4,11 +4,12 @@ from dataclasses import replace
 
 import pytest
 
-from analysis import lock_schedules, paired_comparison, summarize
-from config import Experiment, Schedule, Trial, build_plan, load_study
-from data import export_humaneval, import_humaneval, read_jsonl, write_jsonl
-from models import ToyRuntime, ToyVerifier, toy_runtime
-from run import _profile, first_divergence, run
+from benchmarks.metrics import lock_schedules, paired_comparison, summarize
+from steve.config import Experiment, Schedule, Trial, build_plan, load_study
+from benchmarks.datasets import export_humaneval, import_humaneval
+from steve.utils import read_jsonl, write_jsonl
+from steve.models import ToyRuntime, ToyVerifier, toy_runtime
+from benchmarks.evaluate import _profile, first_divergence, run
 
 
 def prompts(split):
@@ -92,7 +93,7 @@ def test_preparation_failure_stays_in_denominator(tmp_path, monkeypatch):
         return ToyRuntime(target=BrokenVerifier(), metadata={"speedup_eligible": False})
 
     monkeypatch.setattr(
-        "run.load_models", lambda experiment, study, backend: factory(experiment, study)
+        "benchmarks.evaluate.load_models", lambda experiment, study, backend: factory(experiment, study)
     )
     study = load_study()
     study.update(timed_repetitions=3, warmup_repetitions=1)
@@ -127,7 +128,7 @@ def test_exact_mode_mismatch_is_a_diagnostic_not_an_error(tmp_path, monkeypatch)
         return result
 
     runtime.generate = generate
-    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    monkeypatch.setattr("benchmarks.evaluate.load_models", lambda *args: runtime)
     trial = Trial(experiment, Schedule(block_size=2), "tune")
     calibration = prompts("calibration")
     counts = run([trial], calibration, study, "toy", tmp_path / "mismatch")
@@ -154,7 +155,7 @@ def test_bf16_reference_can_be_skipped_when_a_second_target_does_not_fit(tmp_pat
         return original_generate(condition, prefix, schedule, budget)
 
     runtime.generate = generate
-    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    monkeypatch.setattr("benchmarks.evaluate.load_models", lambda *args: runtime)
     trial = Trial(experiment, Schedule(block_size=2), "tune")
     counts = run([trial], prompts("calibration"), study, "toy", tmp_path / "noref")
     rows = read_jsonl(tmp_path / "noref/records.jsonl")
@@ -185,7 +186,7 @@ def test_sequence_limit_applies_to_references_warmups_and_timed_runs(
         return original_generate(condition, prefix, schedule, budget)
 
     runtime.generate = generate
-    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    monkeypatch.setattr("benchmarks.evaluate.load_models", lambda *args: runtime)
     counts = run(
         [Trial(experiment, Schedule(), "smoke")], prompts("smoke"),
         study, "toy", tmp_path / "limited",
@@ -222,7 +223,7 @@ def test_runtime_generation_errors_are_recorded(tmp_path, monkeypatch):
     experiment = Experiment("toy", "direct", "bf16")
     runtime = toy_runtime(experiment, study)
     runtime.head.propose = lambda *args: ()  # Invalid draft fails during the timed run.
-    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    monkeypatch.setattr("benchmarks.evaluate.load_models", lambda *args: runtime)
     counts = run(
         [Trial(experiment, Schedule(), "smoke")],
         prompts("smoke"),

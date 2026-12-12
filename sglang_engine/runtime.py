@@ -27,8 +27,9 @@ import json
 import os
 from typing import Callable
 
-from config import HEAD_MODES, REPLICA_MODES, Experiment, Schedule, generation_budget
-from models import Runtime, Tokens
+from steve.config import HEAD_MODES, REPLICA_MODES, Experiment, Schedule, generation_budget
+from steve.models import Runtime
+from steve.utils import Tokens
 
 from . import SOURCES, cycle, launch, support
 from .client import HttpTransport, SGLangClient
@@ -38,7 +39,7 @@ from .prepare import checkpoint_dir
 UNTESTED = (
     "Exact modes: BF16 one-pass verification (prefill kernels, CUDA-graph padding to "
     "token buckets) must pick the same argmax as BF16 AR decoding (decode kernels). "
-    "Near-ties on the BF16 logit grid can differ between the two paths; run.py's "
+    "Near-ties on the BF16 logit grid can differ between the two paths; benchmarks.evaluate's "
     "exact-match check is the test, counters['bf16_tie_ambiguous_rows'] the symptom.",
     "Quantized DFlash drafter: compressed-tensors layers inside SGLang's DFlashDraftModel "
     "(prefix-less layers, BF16 fc, fused q/k/v and gate/up shards) are read from source, "
@@ -95,7 +96,7 @@ MODE_ENGINES = {
 class SparseRow:
     """A logits row known only at a few token ids; everything else sits far below.
 
-    Lets the generic `Verifier.score` contract (and `decoding.greedy`, `run.py`'s
+    Lets the generic `Verifier.score` contract (and `steve.verification.greedy`, `benchmarks.evaluate`'s
     width profile, the reference loop) work without shipping vocabulary-sized rows.
     Indexing is exact for the known ids. Iteration yields the known values plus the
     floor once, which is all `max()` and the NaN check need.
@@ -318,7 +319,7 @@ class SGLangRuntime(Runtime):
             self._servers[spec.key] = self._servers.pop(spec.key)  # Most recently used.
             return self._servers[spec.key][2]
         if spec.key in self._launch_failures:
-            # A launch loads the weights before it can fail. run.py records an error per
+            # A launch loads the weights before it can fail. benchmarks.evaluate records an error per
             # row and carries on, so never repeat a failed launch for every prompt.
             raise RuntimeError(self._launch_failures[spec.key])
         same_role = [key for key, (other, _, _) in self._servers.items() if other.role == role]
@@ -492,7 +493,7 @@ def sglang_runtime(experiment: Experiment, study: dict) -> SGLangRuntime:
     """Entry point for `models.load_models(..., backend="sglang")`.
 
     Raises NotImplementedError, with the reason, for precisions without a native kernel
-    (int2, int1), unsupported cache settings and missing checkpoints, so `run.py`
+    (int2, int1), unsupported cache settings and missing checkpoints, so `benchmarks.evaluate`
     records them in availability.jsonl instead of timing something emulated.
     """
     return SGLangRuntime(experiment, study)
@@ -515,10 +516,10 @@ def describe(experiment: Experiment, study: dict, block_size: int) -> dict:
 
 
 def main(argv=None):
-    from config import load_study
+    from steve.config import load_study
 
     parser = argparse.ArgumentParser(description="Print the SGLang launch plan for one experiment")
-    parser.add_argument("--study", default="study.toml")
+    parser.add_argument("--study", default="configs/study.toml")
     parser.add_argument("--model", required=True)
     parser.add_argument("--mode", required=True, choices=sorted(MODE_ENGINES))
     parser.add_argument("--head")

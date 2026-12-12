@@ -282,7 +282,7 @@ def read_token_ids(path: str | Path, limit: int | None = None) -> list[list[int]
 def rollouts_from_records(
     records: list[dict], prompts: list[dict], encode, model: str
 ) -> list[dict]:
-    """On-policy calibration rows from a BF16 AR run of `run.py` (any backend).
+    """On-policy calibration rows from a BF16 AR run of `benchmarks.evaluate` (any backend).
 
     `records.jsonl` stores completion token IDs only; the prompt IDs are rebuilt with
     the same `encode(prompt_text)` the run used. One row per prompt (first repetition).
@@ -401,15 +401,7 @@ def run_drafter(plan: Plan) -> None:  # UNTESTED: needs llmcompressor.
     _write_provenance(plan, {"llmcompressor": llmcompressor.__version__})
 
 
-def main(argv=None):
-    from config import load_study
-
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--study", default="study.toml")
-    parser.add_argument("--root", default="checkpoints/sglang")
-    parser.add_argument("--dry-run", action="store_true", help="Print the plan only")
-    commands = parser.add_subparsers(dest="command", required=True)
-    replica = commands.add_parser("replica", help="Quantize the target into a replica")
+def add_replica_arguments(replica):
     replica.add_argument("--model", required=True)
     replica.add_argument("--precision", required=True)
     replica.add_argument("--nvfp4-activations", choices=["fp4", "bf16"], default="fp4")
@@ -424,6 +416,45 @@ def main(argv=None):
         "activations in an otherwise NVFP4 W4A4 replica; needs --tag",
     )
     replica.add_argument("--tag", help="Directory suffix: mix-<tag> for a mixed replica, -<tag> for another build of a plain one")
+
+
+def plan_from_args(args, study):
+    return replica_plan(
+        study["models"][args.model], args.model, args.precision, args.root,
+        nvfp4_activations=args.nvfp4_activations,
+        calibration=args.calibration,
+        samples=args.samples,
+        max_seq_length=(
+            args.max_seq_length
+            if args.max_seq_length is not None
+            else study.get("max_seq_len", 2048)
+        ),
+        algorithm=args.algorithm,
+        a16_modules=tuple(filter(None, (args.mixed_a16 or "").split(","))),
+        tag=args.tag,
+        dampening=args.dampening,
+    )
+
+
+def export_checkpoint(plan, *, dry_run):
+    print(json.dumps(plan.to_dict(), indent=2))
+    if not dry_run:
+        Path(plan.output).mkdir(parents=True, exist_ok=False)
+        (run_replica if plan.role == "replica" else run_drafter)(plan)
+        print(f"Wrote {plan.output}; serve with {plan.serve_flag}")
+    return plan
+
+
+def main(argv=None):
+    from steve.config import load_study
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--study", default="configs/study.toml")
+    parser.add_argument("--root", default="checkpoints/sglang")
+    parser.add_argument("--dry-run", action="store_true", help="Print the plan only")
+    commands = parser.add_subparsers(dest="command", required=True)
+    replica = commands.add_parser("replica", help="Quantize the target into a replica")
+    add_replica_arguments(replica)
     drafter = commands.add_parser("drafter", help="Quantize a DFlash drafter (data-free)")
     drafter.add_argument("--model", required=True)
     drafter.add_argument("--precision", required=True)
@@ -441,7 +472,8 @@ def main(argv=None):
     if args.command == "rollouts":  # UNTESTED end to end: needs the target tokenizer.
         import transformers
 
-        from data import format_prompt, read_jsonl, write_jsonl
+        from benchmarks.datasets import format_prompt
+        from steve.utils import read_jsonl, write_jsonl
 
         tokenizer = transformers.AutoTokenizer.from_pretrained(
             spec["target"], revision=spec.get("revision")
@@ -463,35 +495,12 @@ def main(argv=None):
         print(f"Wrote {len(rows)} on-policy sequences to {args.output}")
         return rows
     if args.command == "replica":
-        plan = replica_plan(
-            spec,
-            args.model,
-            args.precision,
-            args.root,
-            nvfp4_activations=args.nvfp4_activations,
-            calibration=args.calibration,
-            samples=args.samples,
-            max_seq_length=(
-                args.max_seq_length
-                if args.max_seq_length is not None
-                else study.get("max_seq_len", 2048)
-            ),
-            algorithm=args.algorithm,
-            a16_modules=tuple(filter(None, (args.mixed_a16 or "").split(","))),
-            tag=args.tag,
-            dampening=args.dampening,
-        )
+        plan = plan_from_args(args, study)
     else:
         plan = drafter_plan(
             spec, args.model, args.precision, args.root, quantize_qkv=args.quantize_qkv
         )
-    print(json.dumps(plan.to_dict(), indent=2))
-    if args.dry_run:
-        return plan
-    Path(plan.output).mkdir(parents=True, exist_ok=False)
-    (run_replica if plan.role == "replica" else run_drafter)(plan)
-    print(f"Wrote {plan.output}; serve with {plan.serve_flag}")
-    return plan
+    return export_checkpoint(plan, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

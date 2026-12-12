@@ -22,7 +22,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from models import Tokens
+from steve.utils import Tokens
 
 from .cycle import TOP_K, Fill, Score, ScoreRow
 

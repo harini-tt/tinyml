@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 import transformers
-from data import read_jsonl, write_json, write_jsonl
+from steve.utils import read_jsonl, write_json, write_jsonl
 from sglang_engine import CHECKPOINTS
 from tools.engaging.fidelity import load_reference, score_logits, summarize_row
 from tools.engaging_bench import MAN, TARGET, panel, check_records, digest

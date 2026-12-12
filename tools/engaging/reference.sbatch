@@ -15,8 +15,9 @@ import os
 from pathlib import Path
 import torch, transformers
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from config import generation_budget
-from data import format_prompt, write_json
+from steve.config import generation_budget
+from benchmarks.datasets import format_prompt
+from steve.utils import write_json
 from tools.engaging_bench import panel
 from sglang_engine import CHECKPOINTS
 from sglang_engine.divergence import NEAR_TIE

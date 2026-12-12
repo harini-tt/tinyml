@@ -44,8 +44,8 @@ To capture new timings on a Modal L40S (about 16 GPU minutes for 8 prompts × 3 
 
 ```
 MODAL_PROFILE=amongus TINYML_GPU=L40S uv run --locked modal run --detach --env main \
-  modal_b200.py::serve --command "-m sglang_engine.demo_stream run \
-  --study study.hc.exp2.l40s.toml --manifest data/manifests/standard_v1.jsonl \
+  scripts/modal_b200.py::serve --command "-m sglang_engine.demo_stream run \
+  --study experiments/studies/study.exp2.l40s.toml --manifest data/manifests/standard_v1.jsonl \
   --prompts HumanEval/124 --reps 3 --output runs/demo_stream_l40s"
 MODAL_PROFILE=amongus tools/sync.sh demo_stream_l40s
 uv run --locked python -m sglang_engine.demo_stream assemble --run .results/demo_stream_l40s \

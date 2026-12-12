@@ -160,8 +160,22 @@ class Trial:
         )
 
 
-def load_study(path: str | Path = "study.toml") -> dict:
-    with Path(path).open("rb") as stream:
+def study_path(path: str | Path) -> Path:
+    """Resolve a supplied path or a legacy study basename, without staging copies."""
+    path = Path(path)
+    if path.is_absolute() or path.exists():
+        return path
+    root = Path(__file__).resolve().parents[1]
+    if path.parent == Path("."):
+        for folder in ("configs", "experiments/studies"):
+            candidate = root / folder / path
+            if candidate.is_file():
+                return candidate
+    return root / path
+
+
+def load_study(path: str | Path = "configs/study.toml") -> dict:
+    with study_path(path).open("rb") as stream:
         study = tomllib.load(stream)
     if study["batch_size"] != 1:
         raise ValueError("This study and reference engine require batch size one")

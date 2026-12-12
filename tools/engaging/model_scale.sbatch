@@ -17,7 +17,7 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 from sglang_engine import CHECKPOINTS
 from tools.engaging_bench import MODEL,TARGET,BASE,digest
-from config import load_study
+from steve.config import load_study
 assert MODEL=="qwen3_4b"
 f=Path(sys.argv[1])/"assets.json"
 data={}

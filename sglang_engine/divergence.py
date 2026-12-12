@@ -6,7 +6,7 @@ looks different, because BF16 then clearly prefers its own token. For every prom
 tokens differ, this asks the BF16 server how far the other mode's token was below
 BF16's best at the first differing position.
 
-    python -m sglang_engine.divergence --study study.sglang.toml --model qwen3_8b \
+    python -m sglang_engine.divergence --study configs/study.sglang.toml --model qwen3_8b \
         --records runs/NAME/records.jsonl --manifest data/manifests/calibration.jsonl \
         --output runs/NAME/divergence.json
 """
@@ -66,13 +66,14 @@ def summarize(entries: list[dict]) -> dict:
 
 
 def main(argv=None):  # UNTESTED: launches a real server.
-    from config import Experiment, load_study
-    from data import format_prompt, read_jsonl
+    from steve.config import Experiment, load_study
+    from benchmarks.datasets import format_prompt
+    from steve.utils import read_jsonl
 
     from .runtime import sglang_runtime
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--study", default="study.toml")
+    parser.add_argument("--study", default="configs/study.toml")
     parser.add_argument("--model", required=True)
     parser.add_argument("--records", required=True)
     parser.add_argument("--manifest", required=True)

@@ -1,4 +1,4 @@
-# TinyML handoff
+# Engaging GPU replication results
 
 **The RTX A6000 prediction held at batch one.** On 128 GSM8K and 128 HumanEval questions, the hierarchy delivered **1.11× exact and 1.34× relaxed token throughput** over direct DFlash. Math accounted for most of the gain. Exact HumanEval alone reached 0.99×. Across repeated allocations, the measured times put 1.10× exact at 33–35% math requests and 1.30× relaxed at 40–44%, with HumanEval making up the rest.
 
@@ -52,8 +52,10 @@ On B200, direct DFlash finished the panel in 30.6 s. Even the 4-bit replica with
 - **Test a deployment policy on held-out traffic.** On A6000, compare always-direct, always-hierarchy and a rule that uses hierarchy only for isolated requests. Include model residency, switching time, throughput and p95 response latency. The observed burst results put the unresolved crossover around a half service time between arrivals.
 - **Separate interactive latency from full-document throughput.** On the same 16 documents in two request orders, shared hierarchy versus direct reached 0.88× (0.69–1.09) with a 96-token cap and 0.79× (0.72–0.86) with a 512-token cap. Direct won clearly at the longer cap. A larger sample of short responses would resolve whether the small first-token gain can improve total latency there.
 
-## Reproduce
+## Reproduce the cluster experiments
 
-All decoder, replay, and benchmark changes from the Engaging validation work are integrated directly in this repository (the standalone patch, raw evidence tarball, and full per-task `engaging-results.json` dump were excluded from git due to size and privacy). A clean checkout regenerates the five locked panels and passes the full test suite. Large checkpoints live on cluster scratch storage. [Technical report](technical-report.md) · [Validation JSON](validation.json)
-
-Last scheduler check was 2026-11-28 22:06 UTC. [Job IDs, states and decision criteria](technical-report.md#overnight-experiment-queue)
+Follow the [Engaging instructions](../../tools/engaging/README.md) to rebuild the five
+locked panels and prepare checkpoints in your own scratch directory. The standalone
+patch, raw evidence archive and full per-task `engaging-results.json` dump are excluded
+for size and privacy. See the [technical report](technical-report.md) and
+[validation metadata](validation.json) for the recorded results.

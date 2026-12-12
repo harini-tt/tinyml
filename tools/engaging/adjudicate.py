@@ -6,7 +6,8 @@ import json
 import os
 from pathlib import Path
 
-from data import format_prompt, read_jsonl, write_json
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from sglang_engine.divergence import NEAR_TIE
 from tools.engaging_bench import METHODS, check_records, configuration, digest, panel

@@ -8,8 +8,9 @@ import re
 from pathlib import Path
 import subprocess
 
-from config import load_study
-from data import prepare, read_jsonl, write_json, write_jsonl
+from steve.config import load_study
+from benchmarks.datasets import prepare
+from steve.utils import read_jsonl, write_json, write_jsonl
 from tools.build_quantcal import main as quantcal, mbpp_prompt
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +73,7 @@ def main():
     source_files()
     if not MAN.exists():
         prepare(RAW / "gsm8k.jsonl", RAW / "humaneval.jsonl", str(MAN),
-                load_study(ROOT / "study.sglang.toml"))
+                load_study(ROOT / "configs/study.sglang.toml"))
     quantcal(["--check-existing"])
     quantcal(["--check-existing", "768", "--name", "quantcal2", "--mbpp", str(RAW / "mbpp.jsonl")])
     prior = {row["prompt_id"] for name in ("calibration", "evaluation", "quantcal", "quantcal2")

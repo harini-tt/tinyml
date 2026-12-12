@@ -8,9 +8,10 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from config import Experiment
-from data import format_prompt, read_jsonl, write_json, write_jsonl
-from run import run
+from steve.config import Experiment
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json, write_jsonl
+from benchmarks.evaluate import run
 from sglang_engine.prepare import replica_plan, rollouts_from_records, run_replica
 from tools.engaging_bench import MAN, MODEL, TARGET, configuration, oracle_check, panel, check_records
 

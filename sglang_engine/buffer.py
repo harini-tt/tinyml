@@ -17,7 +17,7 @@ from pathlib import Path
 from statistics import median
 from typing import Iterable, Sequence
 
-from config import Schedule
+from steve.config import Schedule
 
 # Tensors that a text-only decode step does not stream in full. Token embeddings are a
 # row gather, the vision tower and the Qwen3.5 MTP head are not executed.

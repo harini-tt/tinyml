@@ -6,9 +6,9 @@ import struct
 
 import pytest
 
-from config import Experiment, Schedule
-from decoding import generate as reference_generate
-from models import ToyRuntime, ToyVerifier
+from steve.config import Experiment, Schedule
+from steve.decoding import generate as reference_generate
+from steve.models import ToyRuntime, ToyVerifier
 from sglang_engine import buffer, client, cycle, host, launch, prepare, profile, runtime, support
 
 EOS = ToyVerifier.eos_token_ids
@@ -1034,7 +1034,7 @@ def test_server_timing_is_parsed_and_summed_only_when_reported():
 
 def test_failed_server_launch_is_not_repeated(tmp_path):
     # A real launch loads the weights before it can fail (e.g. at CUDA graph capture);
-    # run.py turns the error into one row and moves on to the next prompt.
+    # benchmarks.evaluate turns the error into one row and moves on to the next prompt.
     built, _ = make_runtime(tmp_path, Experiment("toy", "bf16_ar"))
     attempts = []
 
@@ -1148,8 +1148,8 @@ def test_runtime_modes_map_to_servers(tmp_path):
         toy, Experiment("toy", "replica_ar", replica_precision="int4"), prefix, Schedule(), 40
     )
     assert replica_only.token_ids == expected.token_ids and len(launched) == 2
-    # The generic Verifier contract (run.py's width profile, the reference loop) works too.
-    from decoding import greedy
+    # The generic Verifier contract (benchmarks.evaluate's width profile, the reference loop) works too.
+    from steve.verification import greedy
 
     rows = built.target.score(prefix, result.token_ids[:3])
     assert [greedy(row) for row in rows] == list(result.token_ids[:4]) and len(rows[0]) == 7

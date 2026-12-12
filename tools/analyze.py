@@ -1,8 +1,8 @@
-"""Studies of how the algorithm behaves, written into HANDOFF.md.
+"""Studies of how the algorithm behaves, written into docs/HANDOFF.md.
 
     python tools/analyze.py
 
-Rebuilds experiments/tables/analysis.json and the part of HANDOFF.md between the
+Rebuilds experiments/tables/analysis.json and the part of docs/HANDOFF.md between the
 "analysis:start" and "analysis:end" markers. It reads two kinds of input, both under
 .results/ (git-ignored; fetch with tools/sync.sh):
 
@@ -216,7 +216,7 @@ def requests(name: str, ordered: bool = False) -> list[tuple[str | None, list[di
     Records with request IDs are joined on them. Older traces have none and are joined on
     prompt and answer length, which is refused when two requests share both or a traced
     request matches no record. `ordered=True` is for an older run known to have served
-    its requests one at a time: run.py sends each prompt's warm-up requests and then its
+    its requests one at a time: benchmarks.evaluate sends each prompt's warm-up requests and then its
     timed one, in the order of the records, so with n requests per record the timed one
     is every n-th (a warm-up answer can have another length, which the length join
     cannot place). Every pair must still agree on both lengths, so a trace that does not
@@ -926,7 +926,7 @@ if __name__ == "__main__":
     built = tables()
     out = REPO / "experiments" / "tables" / "analysis.json"
     out.write_text(json.dumps(built, indent=1) + "\n")
-    handoff = REPO / "HANDOFF.md"
+    handoff = REPO / "docs/HANDOFF.md"
     text = handoff.read_text()
     if START in text and END in text:
         head, rest = text.split(START, 1)

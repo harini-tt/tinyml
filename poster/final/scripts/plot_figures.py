@@ -1,6 +1,7 @@
 """Regenerate the poster vector charts from the bundled result tables."""
 
 from pathlib import Path
+import argparse
 import csv
 import numpy as np
 import matplotlib
@@ -9,7 +10,12 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import PercentFormatter, FormatStrFormatter
 
 root = Path(__file__).resolve().parents[1]
-(root / 'figures').mkdir(exist_ok=True)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--data', type=Path, default=root / 'data')
+parser.add_argument('--output', type=Path, help='New directory; defaults to the poster figures folder')
+args = parser.parse_args()
+output = args.output or root / 'figures'
+output.mkdir(parents=True, exist_ok=args.output is None)
 orange, peach, blue, gray, ink, rule, burgundy = '#D55E00', '#E79C6D', '#0072B2', '#656269', '#272328', '#D9D2D4', '#78374F'
 plt.rcParams.update({
     'font.family': 'STIXGeneral', 'mathtext.fontset': 'stix', 'text.color': ink,
@@ -22,7 +28,7 @@ plt.rcParams.update({
 })
 
 def rows(name):
-    with (root / 'data' / (name + '.csv')).open() as file:
+    with (args.data / (name + '.csv')).open(encoding='utf-8') as file:
         return list(csv.DictReader(file))
 
 def values(data, key):
@@ -51,7 +57,7 @@ def legend(fig, ax, count):
 
 def save(fig, name, *, top=1, bottom=0):
     fig.tight_layout(rect=(0,bottom,1,top), pad=.55, w_pad=1.1)
-    fig.savefig(root / 'figures' / f'{name}.pdf', bbox_inches='tight', pad_inches=.035)
+    fig.savefig(output / f'{name}.pdf', bbox_inches='tight', pad_inches=.035)
     plt.close(fig)
 
 def note(ax, x, y, label, color=ink, **kw):
@@ -103,7 +109,7 @@ ax.invert_yaxis(); tt.set(xlim=(0,70))
 parity(ax,axis='x')
 parity(tt,float(std['bf16']['mean_ttft_ms']),'x')
 for a0 in (ax,tt): grid(a0,'x')
-note(ax,6.42,[k for k,_,_ in arms].index('hier_d1'),'5.97×',orange,offset=(4,-2.5),ha='left')
+note(ax,6.42,[k for k,_,_ in arms].index('hier_d1'),f"{float(std['hier_d1']['speedup_vs_bf16']):.2f}×",orange,offset=(4,-2.5),ha='left')
 title(ax,'Speedup vs. greedy BF16 (×)')
 title(tt,'Time to first token (ms)')
 save(fig,'readable-baselines')
