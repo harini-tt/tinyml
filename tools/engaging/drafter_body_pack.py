@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
-from data import write_json
+from steve.utils import write_json
 from sglang_engine import CHECKPOINTS
 from sglang_engine.prepare import drafter_plan
 from tools.engaging_bench import digest

@@ -199,7 +199,7 @@ def accepted_prefix(candidates: list[int], best: list[int], within: list[bool]) 
 
     candidates[i] is the replica's token for the position the verifier scores in row i;
     best[i] is the verifier's own argmax there and within[i] says the candidate's logit
-    is within delta of it (always False at delta = 0). Same rule as decoding.verify.
+    is within delta of it (always False at delta = 0). Same rule as steve.verification.verify.
     """
     count = 0
     for candidate, top, close in zip(candidates, best, within):

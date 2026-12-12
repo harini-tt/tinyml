@@ -4,7 +4,7 @@
 #   console log in .results/logs/NAME.log. Example:
 #     tools/launch.sh l40s_8b L40S study.hc.l40s-8b.toml l40s_8b_plan calibration
 #   GPU is a Modal GPU type (B200, H200, H100, A100-80GB, L40S, A10G, L4).
-#   STUDY is a study*.toml in the repository root or in experiments/studies/.
+#   STUDY is a study*.toml basename or path in configs/ or experiments/studies/.
 #   PLAN is experiments/plans/PLAN.jsonl (made by tools/hc.py plan).
 #   MANIFEST is data/manifests/MANIFEST.jsonl (calibration, evaluation, regime, regime40).
 #
@@ -14,12 +14,16 @@
 #   run does. The local log stops at a disconnect; tools/sync.sh NAME fetches the full
 #   one. Stop a job with: uv run --locked modal app stop -y APP_ID (tools/status.sh).
 cd "$(dirname "$0")/.." || exit 1
-[ -f "$3" ] || cp "experiments/studies/$3" "$3" || exit 1
+study=$3
+if [ ! -f "$study" ]; then
+  if [ -f "configs/$study" ]; then study="configs/$study"; else study="experiments/studies/$study"; fi
+fi
+[ -f "$study" ] || { echo "Study not found: $3" >&2; exit 1; }
 mkdir -p runs .results/logs
 [ -f "runs/$4.jsonl" ] || cp "experiments/plans/$4.jsonl" "runs/$4.jsonl" || exit 1
 uv run --locked modal volume put --force tinyml-experiments "runs/$4.jsonl" "/runs/$4.jsonl" > /dev/null || exit 1
 log=".results/logs/$1.log"
-TINYML_GPU="$2" uv run --locked modal run --detach --env main modal_b200.py::serve --command "run.py --study $3 run --plan runs/$4.jsonl --manifest data/manifests/$5.jsonl --backend sglang --output runs/$1" > "$log" 2>&1
+TINYML_GPU="$2" uv run --locked modal run --detach --env main scripts/modal_b200.py::serve --command "-m benchmarks.evaluate --study $study run --plan runs/$4.jsonl --manifest data/manifests/$5.jsonl --backend sglang --output runs/$1" > "$log" 2>&1
 app=$(LC_ALL=C grep -ao 'ap-[A-Za-z0-9]*' "$log" | head -1)
 if [ -z "$app" ]; then
   echo "$1: did not start: $(LC_ALL=C grep -a 'Error' "$log" | tail -1)"

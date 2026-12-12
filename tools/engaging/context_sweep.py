@@ -9,7 +9,8 @@ import random
 from statistics import median
 from time import perf_counter
 
-from data import format_prompt, read_jsonl, write_json, write_jsonl
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json, write_jsonl
 from sglang_engine import launch
 from sglang_engine.client import fill_request, parse_fill, parse_score, score_request
 from sglang_engine.runtime import SGLangRuntime

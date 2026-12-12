@@ -128,8 +128,8 @@ def test_acceptance_rule_matches_the_reference_decoder():
     assert worker.accepted_prefix([9, 6, 7], [5, 6, 7], [False] * 3) == 0
     # Relaxed: a near-miss within delta is kept, a far miss still ends the run.
     assert worker.accepted_prefix([5, 9, 8], [5, 6, 7], [False, True, False]) == 2
-    # The reference decoder agrees on the exact rule (decoding.verify, delta = 0).
-    from decoding import verify
+    # The reference decoder agrees on the exact rule (steve.verification.verify, delta = 0).
+    from steve.verification import verify
 
     def row(top):
         return [1.0 if token == top else 0.0 for token in range(10)]

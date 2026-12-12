@@ -4,7 +4,7 @@ import argparse
 from collections import defaultdict
 from pathlib import Path
 
-from data import read_jsonl, write_json
+from steve.utils import read_jsonl, write_json
 from tools.engaging_bench import check_trace, digest
 
 

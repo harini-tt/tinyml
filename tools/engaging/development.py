@@ -7,8 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from data import read_jsonl, write_json
-from run import run
+from steve.utils import read_jsonl, write_json
+from benchmarks.evaluate import run
 from tools.engaging_bench import (
     MAN,
     check_records,

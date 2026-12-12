@@ -9,21 +9,44 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.cache/
+*.egg-info/
 .coverage
 htmlcov/
 .ipynb_checkpoints/
 .idea/
 .vscode/
+*.swp
+*.bak
+*~
+
+# Local environment and service credentials
 .env
 .env.*
 !.env.example
+.envrc
+.modal.toml
+.netrc
+/.local/
 
 # Downloaded data, model weights, and generated experiment artifacts
 /data/raw/
 /data/manifests/
 /checkpoints/
+/hf/
+/runtime-cache/
+/logs/
 /runs/
-/results/
+/results/*
+!/results/reference/
+/results/reference/*
+!/results/reference/main_results.csv
+!/results/reference/accuracy.csv
+!/results/reference/slack_sweep.csv
+!/results/reference/buffer_sweep.csv
+!/results/reference/batch_scaling.csv
+!/results/reference/replica_precision.csv
 /tmp/
 *.safetensors
 *.pt
@@ -31,15 +54,14 @@ htmlcov/
 *.ckpt
 *.log
 
-# Study variants are tracked under experiments/studies/; the copies tools/hc.py and
-# tools/launch.sh place in the repository root for upload are not.
+# Keep legacy, locally staged copies of experiments/studies/ out of Git.
 /study.hc.*.toml
-*.egg-info/
 # Downloaded run directories and console logs (tools/sync.sh, tools/launch.sh)
 /.results/
 
-# Cluster dumps, archives, patches, and Slurm job logs
+# Cluster dumps, container images, archives, patches, and Slurm job logs
 experiments/engaging/engaging-results.json
+*.sif
 *.tar.gz
 *.tgz
 *.patch

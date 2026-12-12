@@ -16,9 +16,10 @@ from collections import Counter, defaultdict
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from config import Experiment, Schedule, Trial, load_study
-from data import format_prompt, read_jsonl, write_json
-from run import run
+from steve.config import Experiment, Schedule, Trial, load_study
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json
+from benchmarks.evaluate import run
 from sglang_engine import CHECKPOINTS, SOURCES, checkpoint_source
 from tools.analyze import validate_trace_decision
 
@@ -255,7 +256,8 @@ print(json.dumps(dict(name=p.name, uuid=str(p.uuid), sm=[p.major, p.minor], tota
     os.environ["TINYML_GPU_UUID"] = uuid
     driver = subprocess.check_output(["nvidia-smi", "-i", uuid, "--query-gpu=driver_version",
                                       "--format=csv,noheader"], text=True).strip()
-    source_files = [*ROOT.glob("*.py"), *ROOT.glob("sglang_engine/*.py"),
+    source_files = [*ROOT.glob("steve/*.py"), *ROOT.glob("benchmarks/*.py"),
+                    *ROOT.glob("sglang_engine/*.py"), ROOT / "scripts/modal_b200.py",
                     *ROOT.glob("sglang_plugin/tinyml_sglang/*.py"), *ROOT.glob("tools/engaging_*.py"), BASE,
                     ROOT / "tools/analyze.py", ROOT / "tools/engaging/panel-lock.json"]
     from tinyml_sglang import worker, plugin

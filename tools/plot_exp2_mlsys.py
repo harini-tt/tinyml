@@ -19,7 +19,8 @@ import subprocess
 
 import numpy as np
 
-from data import CODE_DATASETS, export_humaneval, import_humaneval, read_jsonl
+from benchmarks.datasets import CODE_DATASETS, export_humaneval, import_humaneval
+from steve.utils import read_jsonl
 from sglang_engine.exp2_runner import summarize_speculative_records
 from tools.engaging_stats import comparison
 
@@ -137,7 +138,7 @@ def grade_run_code_tasks(
                 "run",
                 "--env",
                 modal_env,
-                "modal_b200.py::grade_humaneval",
+                "scripts/modal_b200.py::grade_humaneval",
                 "--export",
                 str(export_dir),
                 "--output",

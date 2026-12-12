@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from config import load_study
-import data
+from steve.config import load_study
+from benchmarks import datasets as data
 from sglang_engine import exp2_runner, prepare
 from tools import build_untouched
 
@@ -131,7 +131,7 @@ def test_build_untouched_filters_wraps_and_checks_overlap(tmp_path):
     ) is False
 
     # Verify wrapped unittest executes cleanly under modal_b200.humaneval_program.
-    from modal_b200 import humaneval_program
+    from scripts.modal_b200 import humaneval_program
 
     row, sol = build_untouched.build_bigcodebench_row(good_bcb)
     pass_prog = tmp_path / "pass.py"
@@ -441,14 +441,37 @@ def test_exp2_runner_homogeneous_batches_and_acceptance_math():
 
 
 def test_modal_b200_allows_exp2_modules_and_rejects_unknown():
-    import modal_b200
+    from scripts import modal_b200
 
     with pytest.raises(ValueError):
         modal_b200.execute("-m os.path")
-    source = (Path(__file__).resolve().parents[1] / "modal_b200.py").read_text()
+    source = (Path(__file__).resolve().parents[1] / "scripts/modal_b200.py").read_text()
     assert '"sglang_engine.exp2_runner"' in source
     assert '"tools.engaging.head_variant"' in source
-    assert '("sglang_engine", "sglang_plugin", "tools")' in source
+    assert '"benchmarks.evaluate"' in source
+
+    class Uploads:
+        def __init__(self):
+            self.directories = {}
+
+        def add_local_dir(self, path, remote, *, ignore):
+            assert path.is_dir()
+            assert remote == str(modal_b200.REMOTE / path.relative_to(modal_b200.LOCAL))
+            self.directories[path.relative_to(modal_b200.LOCAL).as_posix()] = ignore
+            return self
+
+        def add_local_file(self, path, remote):
+            assert path.is_file() and path.match("study*.toml")
+            return self
+
+    dirs = modal_b200.with_source(Uploads()).directories
+    assert set(dirs) == {
+        "steve", "benchmarks", "sglang_engine", "sglang_plugin", "tools",
+        "configs", "experiments/studies",
+    }
+    for folder in ("configs", "experiments/studies"):
+        assert not dirs[folder](Path("study.exp2.l40s.toml"))
+        assert dirs[folder](Path("records.jsonl"))
 
 
 def test_b8_homogeneous_blocking_relaxed_batched_trace_and_quantspec_divergence():

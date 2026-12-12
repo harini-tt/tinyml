@@ -266,7 +266,7 @@ def accuracy():
         return rows
 
     grades = collections.defaultdict(dict)  # experiment id -> task -> passed (isolated execution)
-    path = TABLES / "humaneval_grades.jsonl"  # From modal_b200.py::grade_humaneval.
+    path = TABLES / "humaneval_grades.jsonl"  # From scripts/modal_b200.py::grade_humaneval.
     if path.exists():
         for line in path.open():
             g_row = json.loads(line)

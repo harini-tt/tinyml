@@ -103,8 +103,8 @@ error bars are 95% paired bootstrap intervals.*
   used.
 - Figures go to `.results/<suite>/fig_<name>.pdf` and `.png`. The numbers behind each
   figure go next to it as `table_<name>.csv`, with a tracked copy in `experiments/tables/`.
-- matplotlib is not in the lockfile: run plot scripts with
-  `uv run --locked --with matplotlib python -m tools.<script>`.
+- Matplotlib is a locked development dependency. Run the paper plotting script
+  from the repository root with `uv run --locked python -m tools.plot_exp2_mlsys`.
 
 ## Style block
 

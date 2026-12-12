@@ -21,7 +21,7 @@ from pathlib import Path
 from time import perf_counter
 from typing import Callable, Iterable, Sequence
 
-from models import Tokens
+from steve.utils import Tokens
 
 from . import buffer
 from .cycle import Engine, truncate
@@ -222,13 +222,14 @@ def _pass_bytes(path: str | None) -> float | None:
 
 
 def main(argv=None):  # UNTESTED: launches real servers.
-    from config import Experiment, load_study
-    from data import format_prompt, read_jsonl
+    from steve.config import Experiment, load_study
+    from benchmarks.datasets import format_prompt
+    from steve.utils import read_jsonl
 
     from .runtime import sglang_runtime
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--study", default="study.toml")
+    parser.add_argument("--study", default="configs/study.toml")
     parser.add_argument("--model", required=True)
     parser.add_argument("--replica-precision", help="Omit to profile the BF16 target only")
     parser.add_argument("--manifest", required=True, help="Calibration prompts (JSONL)")

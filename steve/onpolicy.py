@@ -9,8 +9,8 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from config import HEAD_PRECISIONS
-from models import Tokens
+from steve.config import HEAD_PRECISIONS
+from steve.utils import Tokens
 
 Trajectory = tuple[Tokens, Tokens]  # Prompt tokens and the target's greedy continuation.
 
@@ -33,7 +33,7 @@ def rollout(verifier, prefix: Tokens, max_new_tokens: int) -> Tokens:
 
 
 def accepted(candidates: Tokens, rows: torch.Tensor, eos: frozenset[int], delta=0.0) -> int:
-    """Tensor form of decoding.verify(...).accepted for rows[i] scoring candidates[i]."""
+    """Tensor form of steve.verification.verify(...).accepted for rows[i] scoring candidates[i]."""
     if not candidates:
         return 0
     rows = rows[: len(candidates)]
@@ -120,7 +120,7 @@ def distill(
     `replica` comes from make_replica(..., trainable=True): float32 latent weights behind
     a straight-through quantizer. It is returned frozen, in the target's dtype.
     """
-    import quant
+    from steve import quant
 
     parameter = next(target_model.parameters())
     trainable = [
@@ -174,8 +174,8 @@ def run_onpolicy(
     save: str | None = None,
 ) -> dict:
     """Measure PTQ, calibrated and distilled replicas of one target on held-out prompts."""
-    from data import format_prompt
-    from torch_backend import (
+    from benchmarks.datasets import format_prompt
+    from steve.replica import (
         CachedVerifier,
         TorchRuntime,
         eos_ids,

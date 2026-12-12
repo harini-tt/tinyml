@@ -7,9 +7,10 @@ import math
 import os
 from pathlib import Path
 
-from config import Experiment, Schedule
-from data import format_prompt, read_jsonl, write_json
-from run import run
+from steve.config import Experiment, Schedule
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json
+from benchmarks.evaluate import run
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging.development import invoke
 from tools.engaging_bench import MODEL, check_records, configuration, digest, identity, monitor_gpu, panel

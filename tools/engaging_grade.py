@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from data import read_jsonl, write_json, write_jsonl
+from steve.utils import read_jsonl, write_json, write_jsonl
 from tools.engaging_bench import MAN, METHODS, check_records, digest
 from tools.engaging_stats import summarize
 

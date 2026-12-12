@@ -9,8 +9,9 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from data import format_prompt, numeric_answer, read_jsonl, write_json, write_jsonl
-from run import run, validate_manifest
+from benchmarks.datasets import format_prompt, numeric_answer
+from steve.utils import read_jsonl, write_json, write_jsonl
+from benchmarks.evaluate import run, validate_manifest
 from tools.engaging_data import RAW, SOURCES, code_problem
 from tools.engaging_bench import (
     MAN,

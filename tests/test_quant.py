@@ -9,8 +9,8 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-import quant  # noqa: E402
-from quant import SCHEMES, QuantLinear, freeze, pack, quantize_model, quantize_tensor, unpack  # noqa: E402
+from steve import quant  # noqa: E402
+from steve.quant import SCHEMES, QuantLinear, freeze, pack, quantize_model, quantize_tensor, unpack  # noqa: E402
 
 QUANTIZED = ["nvfp4", "int8", "int4", "int2", "int1"]
 E4M3_SCHEMES = ["nvfp4", "int4", "int2", "int1"]  # FP8 E4M3 group scale x FP32 tensor scale

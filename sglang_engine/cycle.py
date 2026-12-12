@@ -1,4 +1,4 @@
-"""The hierarchical cycle over two engines, with acceptance delegated to `decoding.verify`.
+"""The hierarchical cycle over two engines, with acceptance delegated to `steve.verification.verify`.
 
 Inner engine (quantized replica, optionally with a DFlash drafter attached): one greedy
 request from the committed prefix returns a buffer of up to K replica tokens. The whole
@@ -8,7 +8,7 @@ Outer engine (BF16 target): one causal pass over prefix + buffer returns, per po
 BF16's best tokens and the logprob of the buffered token. logprob gaps equal logit gaps
 (same normaliser per row), which is exactly what relaxed verification needs.
 
-`verify_sparse` turns that sparse evidence into the small dense rows `decoding.verify`
+`verify_sparse` turns that sparse evidence into the small dense rows `steve.verification.verify`
 expects, so exact/relaxed acceptance, EOS handling and tie-breaking stay in one place.
 """
 
@@ -17,13 +17,14 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Protocol
 
-from config import Experiment, Schedule
-from decoding import Generation, Verification, verify
-from models import Tokens
+from steve.config import Experiment, Schedule
+from steve.decoding import Generation
+from steve.verification import Verification, verify
+from steve.utils import Tokens
 
 # Width of the per-position top list requested from the server. One entry is enough to
 # learn the argmax; more are needed to notice a tie at the maximum, because top-k does
-# not promise the lowest-id-first order that torch.argmax and decoding.greedy use.
+# not promise the lowest-id-first order that torch.argmax and steve.verification.greedy use.
 TOP_K = 3
 
 
@@ -91,7 +92,7 @@ def verify_sparse(
     delta: float = 0.0,
     strict_ties: bool = False,
 ) -> tuple[Verification, int]:
-    """Run `decoding.verify` on a per-call compact vocabulary.
+    """Run `steve.verification.verify` on a per-call compact vocabulary.
 
     Only three kinds of token can influence the decision at a row: BF16's best tokens,
     the candidate, and EOS. They are renumbered in ascending token-id order (so "first

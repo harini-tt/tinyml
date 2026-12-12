@@ -8,8 +8,9 @@ from pathlib import Path
 
 import torch
 import transformers
-from config import load_study
-from data import format_prompt, read_jsonl, write_json
+from steve.config import load_study
+from benchmarks.datasets import format_prompt
+from steve.utils import read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from sglang_engine.divergence import NEAR_TIE
 from tools.engaging_bench import BASE, MAN, METHODS, MODEL, check_records, digest, panel

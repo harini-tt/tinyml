@@ -26,7 +26,8 @@ import sys
 from tempfile import TemporaryDirectory
 import urllib.request
 
-from data import format_prompt, numeric_answer, read_jsonl, write_json, write_jsonl
+from benchmarks.datasets import format_prompt, numeric_answer
+from steve.utils import read_jsonl, write_json, write_jsonl
 from sglang_engine import CHECKPOINTS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -466,7 +467,7 @@ def gate_bigcodebench_canonical_modal(
                 "run",
                 "--env",
                 "main",
-                "modal_b200.py::grade_humaneval",
+                "scripts/modal_b200.py::grade_humaneval",
                 "--export",
                 str(export_dir),
                 "--output",

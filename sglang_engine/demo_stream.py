@@ -1,6 +1,6 @@
 """Real token-streaming timelines for the demo video (Qwen3-8B, B = 1, one GPU).
 
-    python -m sglang_engine.demo_stream run --study study.hc.exp2.l40s.toml \
+    python -m sglang_engine.demo_stream run --study experiments/studies/study.exp2.l40s.toml \
         --manifest data/manifests/standard_v1.jsonl --prompts gsm8k/...,chat/87 \
         --reps 3 --output runs/demo_stream_l40s [--arms hier_d1,direct_d1,bf16] [--dry-run]
     python -m sglang_engine.demo_stream assemble --run .results/demo_stream_l40s \
@@ -28,8 +28,9 @@ import statistics
 from time import perf_counter
 from uuid import uuid4
 
-from config import generation_budget, load_study
-from data import format_prompt, grade, read_jsonl
+from steve.config import generation_budget, load_study
+from benchmarks.datasets import format_prompt, grade
+from steve.utils import read_jsonl
 from sglang_engine.exp2_runner import (
     WARMUP_MAX_NEW_TOKENS,
     WARMUP_PROMPT,
@@ -503,7 +504,7 @@ def main(argv=None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     rn = sub.add_parser("run", help="Stream every prompt through each arm on this GPU")
-    rn.add_argument("--study", type=Path, default=Path("study.hc.exp2.l40s.toml"))
+    rn.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
     rn.add_argument("--manifest", type=Path, default=Path("data/manifests/standard_v1.jsonl"))
     rn.add_argument("--prompts", required=True, help="Comma-separated prompt ids")
     rn.add_argument("--arms", default=",".join(DEFAULT_ARMS))

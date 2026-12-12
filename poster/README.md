@@ -39,7 +39,7 @@ poster/
    curve a row belongs to, the `_lo` and `_hi` interval ends) must be in the table, not
    hard-coded from run names.
 4. **Put sizes, fonts and colours in constants at the top of `plot.py`.** Follow
-   [FIGURES.md](../FIGURES.md) for now. The agent will resize everything for the poster.
+   [FIGURES.md](../docs/FIGURES.md) for now. The agent will resize everything for the poster.
 5. **Give each method the colour and marker from the table in FIGURES.md**, so it looks the
    same in every panel. For example, ours is always vermillion `#D55E00` with circles. If
    your method is missing from that table, add a row there instead of picking your own.

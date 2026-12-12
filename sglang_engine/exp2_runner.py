@@ -1,9 +1,9 @@
 """Modal-native Experiment #2 orchestrator for single-GPU Table 1 (B=1) and Table 2 (B=1,2,4).
 
 Subcommands:
-    python -m sglang_engine.exp2_runner table1 --study study.exp2.l40s.toml \
+    python -m sglang_engine.exp2_runner table1 --study experiments/studies/study.exp2.l40s.toml \
         --manifest data/manifests/untouched_v1.jsonl --output runs/exp2_table1 [--smoke-only]
-    python -m sglang_engine.exp2_runner batch --study study.exp2.l40s.toml \
+    python -m sglang_engine.exp2_runner batch --study experiments/studies/study.exp2.l40s.toml \
         --manifest data/manifests/untouched_v1.jsonl --output runs/exp2_table2_batch [--smoke-only]
 
 Each arm runs in a fresh child subprocess inside the same GPU container so that
@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 import copy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import math
@@ -29,8 +29,9 @@ import threading
 from time import perf_counter, sleep
 from uuid import uuid4
 
-from config import Experiment, Schedule, Trial, generation_budget, load_study
-from data import format_prompt, grade, read_jsonl, write_json, write_jsonl
+from steve.config import Experiment, Schedule, Trial, generation_budget, load_study
+from benchmarks.datasets import format_prompt, grade
+from steve.utils import read_jsonl, write_json, write_jsonl
 from sglang_engine import launch
 from sglang_engine.client import fill_request, parse_fill
 from sglang_engine.runtime import MODE_ENGINES, RESOLVED_KEYS, SGLangRuntime
@@ -230,6 +231,36 @@ def table1_arms() -> dict[str, ArmConfig]:
             context_length=1280,
         ),
     )
+    return {arm.name: arm for arm in arms}
+
+
+SWEEPS = ("slack-low", "slack-high", "buffer-exact", "buffer-risk", "buffer-lossy", "precision")
+
+
+def sweep_arms(sweep: str) -> dict[str, ArmConfig]:
+    """Run each block with its own BF16 and matched DFlash controls."""
+    base = table1_arms()
+    arms = [base["bf16"]]
+    if sweep in ("slack-low", "slack-high"):
+        grid = (0, 0.0001, 0.1, 0.25, 0.5) if sweep == "slack-low" else (0.75, 1, 1.5, 2, 3)
+        for delta in grid:
+            tag = delta_tag(delta)
+            arms.append(replace(base["direct_d0"], name=f"direct_d{tag}", delta=delta))
+            arms.append(replace(base["hier_d1"], name=f"hier_k64_d{tag}", delta=delta))
+    elif sweep in ("buffer-exact", "buffer-risk", "buffer-lossy"):
+        tag = "1" if sweep == "buffer-lossy" else "0"
+        arms.append(base[f"direct_d{tag}"])
+        for cap in (16, 32, 48, 64, 96, 128):
+            arms.append(replace(base[f"hier_d{tag}"], name=f"hier_k{cap}_d{tag}",
+                                buffer_cap=cap, early_risk=sweep == "buffer-risk"))
+    elif sweep == "precision":
+        for tag in ("0", "1"):
+            arms.append(base[f"direct_d{tag}"])
+            for precision in ("int4", "nvfp4", "int8"):
+                arms.append(replace(base[f"hier_d{tag}"], name=f"hier_{precision}_d{tag}",
+                                    replica_precision=precision))
+    else:
+        raise ValueError(f"Unknown sweep: {sweep}")
     return {arm.name: arm for arm in arms}
 
 
@@ -1277,13 +1308,21 @@ def run_table1(
     *,
     smoke_only: bool = False,
     selected_arms: list[str] | None = None,
+    sweep: str | None = None,
 ) -> dict:
     from tools.engaging_stats import comparison
 
     base_study = load_study(study_path)
     manifest_rows = read_jsonl(manifest_path)
     manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-    all_arms = table1_arms()
+    all_arms = sweep_arms(sweep) if sweep else table1_arms()
+    if sweep == "precision":
+        # Keep the vocabulary projection BF16 for all three body precisions.
+        for precision in ("int4", "nvfp4", "int8"):
+            base_study["sglang"]["checkpoints"][f"{MODEL}/replica/{precision}"] = (
+                QUANTSPEC_DRAFT_MODEL.replace("nvfp4-a16", precision)
+                if precision != "nvfp4" else QUANTSPEC_DRAFT_MODEL
+            )
     arm_order = selected_arms or list(all_arms)
     for name in arm_order:
         if name not in all_arms:
@@ -1337,13 +1376,13 @@ def run_table1(
         timed_records[arm_name] = rows
         metrics[arm_name] = summarize_speculative_records(rows, groups)
 
-    # Companion traced passes on hier_d0, hier_ties, hier_d05, hier_d1.
+    # Keep companion traces separate from the timed run, including for sweep arms.
     trace_summaries: dict[str, dict] = {}
     trace_replay_checks: dict[str, dict] = {}
-    for arm_name in ("hier_d0", "hier_ties", "hier_d05", "hier_d1"):
-        if arm_name not in arm_order:
-            continue
+    for arm_name in arm_order:
         arm = all_arms[arm_name]
+        if arm.hier_mode != "hier":
+            continue
         trace_dest = output_dir / "traces" / arm_name
         trace_file = trace_dest / "trace.jsonl"
         traced_rows, _ = _run_arm_subprocess(
@@ -1370,14 +1409,16 @@ def run_table1(
                 paired[f"{arm_name}_vs_bf16"] = comparison(
                     timed_records["bf16"], timed_records[arm_name]
                 )
+    matched = [
+        (name, f"direct_d{delta_tag(all_arms[name].delta)}")
+        for name in arm_order if all_arms[name].hier_mode == "hier"
+    ]
     for cand_name, ref_name in (
-        ("hier_d0", "direct_d0"),
+        *matched,
         ("hier_d0", "direct_stock_d0"),
         ("hier_d0", "quantspec_g8"),
         ("direct_d0", "direct_stock_d0"),
         ("hier_ties", "direct_ties"),
-        ("hier_d05", "direct_d05"),
-        ("hier_d1", "direct_d1"),
     ):
         if cand_name in timed_records and ref_name in timed_records:
             paired[f"{cand_name}_vs_{ref_name}"] = comparison(
@@ -1395,6 +1436,7 @@ def run_table1(
         "manifest_sha256": manifest_sha,
         "prompts": len(manifest_rows),
         "arms": arm_order,
+        "sweep": sweep,
         "smoke": smoke_summary,
         "metrics": metrics,
         "traces": trace_summaries,
@@ -1542,14 +1584,15 @@ def main(argv=None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     t1 = sub.add_parser("table1", help="Run Table 1 (B=1, 12 arms) on manifest")
-    t1.add_argument("--study", type=Path, default=Path("study.exp2.l40s.toml"))
+    t1.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
     t1.add_argument("--manifest", type=Path, default=Path("data/manifests/untouched_v1.jsonl"))
     t1.add_argument("--output", type=Path, required=True)
     t1.add_argument("--smoke-only", action="store_true")
     t1.add_argument("--arms", help="Optional comma-separated subset of arms")
+    t1.add_argument("--sweep", choices=SWEEPS, help="Use a matched sweep instead of the 12 defaults")
 
     tb = sub.add_parser("batch", help="Run Table 2 / BSZ sweep (B=1,2,4,8 across deltas)")
-    tb.add_argument("--study", type=Path, default=Path("study.exp2.l40s.toml"))
+    tb.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
     tb.add_argument("--manifest", type=Path, default=Path("data/manifests/untouched_v1.jsonl"))
     tb.add_argument("--output", type=Path, required=True)
     tb.add_argument("--smoke-only", action="store_true")
@@ -1558,7 +1601,7 @@ def main(argv=None) -> None:
     tb.add_argument("--arms", help="Optional comma-separated subset of batch arms")
 
     sg = sub.add_parser("smoke_gate", help="Combined Phase 2 smoke gate for new Table 1 + B=8 arms")
-    sg.add_argument("--study", type=Path, default=Path("study.exp2.l40s.toml"))
+    sg.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
     sg.add_argument("--manifest", type=Path, default=Path("data/manifests/standard_v1.jsonl"))
     sg.add_argument("--output", type=Path, required=True)
     sg.add_argument(
@@ -1584,6 +1627,7 @@ def main(argv=None) -> None:
             args.output,
             smoke_only=args.smoke_only,
             selected_arms=arms,
+            sweep=args.sweep,
         )
     elif args.command == "batch":
         batches = tuple(int(x.strip()) for x in args.batches.split(",") if x.strip())

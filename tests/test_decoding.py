@@ -2,9 +2,11 @@
 
 import pytest
 
-from config import Experiment, Schedule
-from decoding import generate, verify
-from models import ToyHead, ToyRuntime, ToyVerifier, toy_runtime
+from steve.config import Experiment, Schedule
+from steve.decoding import generate
+from steve.verification import verify
+from steve.drafter import ToyHead
+from steve.models import ToyRuntime, ToyVerifier, toy_runtime
 
 
 class StatefulVerifier(ToyVerifier):

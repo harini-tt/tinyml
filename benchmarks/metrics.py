@@ -6,7 +6,7 @@ import random
 from collections import defaultdict
 from statistics import mean
 
-from config import Trial, split_counts
+from steve.config import Trial, split_counts
 
 
 def _validate_provenance(records):

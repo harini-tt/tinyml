@@ -8,11 +8,12 @@ import pytest
 torch = pytest.importorskip("torch")
 transformers = pytest.importorskip("transformers")
 
-from config import Experiment, Schedule, Trial, load_study  # noqa: E402
-from decoding import generate, verify  # noqa: E402
-from models import ToyVerifier, load_models, toy_runtime  # noqa: E402
-from onpolicy import accepted, as_ids, distill, measure, rollout, run_onpolicy  # noqa: E402
-from torch_backend import (  # noqa: E402
+from steve.config import Experiment, Schedule, Trial, load_study  # noqa: E402
+from steve.decoding import generate  # noqa: E402
+from steve.verification import verify  # noqa: E402
+from steve.models import ToyVerifier, load_models, toy_runtime  # noqa: E402
+from steve.onpolicy import accepted, as_ids, distill, measure, rollout, run_onpolicy  # noqa: E402
+from steve.replica import (  # noqa: E402
     CachedVerifier,
     QuantizedKVLayer,
     build_runtime,
@@ -163,14 +164,14 @@ def test_head_modes_are_unsupported_before_any_weights_load():
 
 
 def test_new_precisions_plan_and_run_on_the_toy_backend(tmp_path):
-    study = load_study("study.dev.toml")
+    study = load_study("configs/study.dev.toml")
     assert set(study["matrix"]["replica_precisions"]) == set(QUANTIZED)
     experiment = Experiment("toy", "hierarchical", "int8", "int4")
     runtime = toy_runtime(experiment, {})
     result = generate(runtime, experiment, (1, 2), Schedule(4, 8), 32)
     reference = generate(runtime, Experiment("toy", "bf16_ar"), (1, 2), Schedule(), 32)
     assert result.token_ids == reference.token_ids
-    text = open("study.dev.toml").read()
+    text = open("configs/study.dev.toml").read()
     for name, table in (("valid", 'int4 = "nvfp4"'), ("target", 'bf16 = "int4"')):
         (tmp_path / name).write_text(text.replace('# int4 = "nvfp4"', table))
     assert load_study(tmp_path / "valid")["replica_cache"] == {"int4": "nvfp4"}
@@ -219,7 +220,7 @@ def trajectories(verifier, count=4, length=24, seed=1):
 
 
 def test_bf16_rollouts_follow_the_target_and_become_calibration_inputs(monkeypatch):
-    quant = pytest.importorskip("quant")
+    quant = pytest.importorskip("steve.quant")
     model = tiny()
     target = CachedVerifier(model, {0})
     followed = trajectories(target)
@@ -242,7 +243,7 @@ def test_bf16_rollouts_follow_the_target_and_become_calibration_inputs(monkeypat
 
 @pytest.mark.parametrize("precision", QUANTIZED)
 def test_exact_replica_to_target_reproduces_bf16_token_ids(precision):
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     model = tiny()
     pristine = copy.deepcopy(model.state_dict())
     experiment = Experiment("tiny", "replica_to_target", replica_precision=precision)
@@ -262,7 +263,7 @@ def test_exact_replica_to_target_reproduces_bf16_token_ids(precision):
 
 
 def test_low_bit_replica_is_off_policy_but_exact_mode_still_holds():
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     model = tiny()
     experiment = Experiment("tiny", "replica_to_target", replica_precision="int1")
     runtime = build_runtime(model, None, experiment, {})
@@ -277,7 +278,7 @@ def test_low_bit_replica_is_off_policy_but_exact_mode_still_holds():
 
 @pytest.mark.parametrize("cache_precision", ["bf16", "nvfp4", "int4"])
 def test_replica_ar_equals_the_replicas_uncached_greedy(cache_precision):
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     experiment = Experiment("tiny", "replica_ar", replica_precision="int4")
     runtime = build_runtime(tiny(), None, experiment, {"replica_cache": {"int4": cache_precision}})
     prefix = (3, 4, 5, 6)
@@ -292,7 +293,7 @@ def test_replica_ar_equals_the_replicas_uncached_greedy(cache_precision):
 
 
 def test_quantized_kv_changes_only_the_replica():
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     model = tiny()
     experiment = Experiment("tiny", "replica_to_target", replica_precision="int8")
     plain = build_runtime(model, None, experiment, {})
@@ -312,7 +313,7 @@ def test_quantized_kv_changes_only_the_replica():
 
 
 def test_metadata_never_implies_an_emulated_speedup():
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     model = tiny()
     reference = build_runtime(model, None, Experiment("tiny", "bf16_ar"), {})
     assert reference.metadata["kernels"] == "transformers"
@@ -330,7 +331,7 @@ def test_metadata_never_implies_an_emulated_speedup():
 
 
 def test_measured_survival_is_perfect_for_bf16_and_degrades_with_precision():
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     model = tiny()
     target = CachedVerifier(model, {0})
     followed = trajectories(target)
@@ -346,7 +347,7 @@ def test_measured_survival_is_perfect_for_bf16_and_degrades_with_precision():
 
 
 def test_distillation_reduces_kl_and_returns_a_frozen_replica():
-    quant = pytest.importorskip("quant")
+    quant = pytest.importorskip("steve.quant")
     model = tiny()
     pristine = copy.deepcopy(model.state_dict())
     target = CachedVerifier(model, {0})
@@ -369,16 +370,16 @@ def test_distillation_reduces_kl_and_returns_a_frozen_replica():
 
 
 def test_saved_replica_is_reloaded_and_runs_end_to_end(tmp_path, monkeypatch):
-    pytest.importorskip("quant")
-    from run import run
+    pytest.importorskip("steve.quant")
+    from benchmarks.evaluate import run
 
     model, words = tiny(), tokenizer()
-    study = load_study("study.dev.toml")
+    study = load_study("configs/study.dev.toml")
     study.update(max_new_tokens=12, timed_repetitions=1, warmup_repetitions=0)
     study["models"] = {"tiny": {"target": "tiny-random", "revision": "none"}}
     study["torch"] = {"replica_dir": str(tmp_path / "replicas")}
     study["pilot"]["buffer_caps"] = [4, 8]
-    monkeypatch.setattr("torch_backend.load_target", lambda *args: (model, words))
+    monkeypatch.setattr("steve.replica.load_target", lambda *args: (model, words))
     prompts = [
         {"prompt_id": f"p{i}", "dataset": "synthetic", "split": "smoke", "prompt": text}
         for i, text in enumerate(("w5 w6 w7", "w9 w8", "w11 w3 w4 w12"))
@@ -416,7 +417,7 @@ def test_saved_replica_is_reloaded_and_runs_end_to_end(tmp_path, monkeypatch):
     plan = [Trial(experiment, Schedule(1, 8), "smoke") for experiment in experiments]
     counts = run(plan, prompts, study, "torch", tmp_path / "run")
     assert counts == {"ok": 12, "error": 0, "unsupported": 1}
-    from data import read_jsonl
+    from steve.utils import read_jsonl
 
     rows = read_jsonl(tmp_path / "run/records.jsonl")
     by_mode = {(r["trial"]["experiment"]["mode"], r["backend"]["kernels"]) for r in rows}
@@ -435,7 +436,7 @@ def test_saved_replica_is_reloaded_and_runs_end_to_end(tmp_path, monkeypatch):
 
 
 def test_bf16_containers_hold_exactly_the_packed_low_bit_values():
-    quant = pytest.importorskip("quant")
+    quant = pytest.importorskip("steve.quant")
     model = tiny().to(torch.bfloat16)
     target = CachedVerifier(model, {0})
     prefix, candidates = (4, 5, 6, 7), (8, 9, 10)
@@ -458,11 +459,11 @@ def test_bf16_containers_hold_exactly_the_packed_low_bit_values():
 
 
 def test_onpolicy_cli_never_measures_its_calibration_prompts(tmp_path, monkeypatch, capsys):
-    pytest.importorskip("quant")
+    pytest.importorskip("steve.quant")
     import json
 
-    from data import write_jsonl
-    from run import main
+    from steve.utils import write_jsonl
+    from benchmarks.evaluate import main
 
     model, words = tiny(), tokenizer()
     seen = {}
@@ -471,9 +472,9 @@ def test_onpolicy_cli_never_measures_its_calibration_prompts(tmp_path, monkeypat
         seen.update(key=key, device=device)
         return model, words
 
-    monkeypatch.setattr("torch_backend.load_target", load)
+    monkeypatch.setattr("steve.replica.load_target", load)
     study = tmp_path / "study.toml"
-    study.write_text(open("study.dev.toml").read().replace("[models.qwen3_8b]", "[models.tiny]"))
+    study.write_text(open("configs/study.dev.toml").read().replace("[models.qwen3_8b]", "[models.tiny]"))
     manifest, output = tmp_path / "prompts.jsonl", tmp_path / "onpolicy.json"
     rows = [
         {"prompt_id": f"p{i}", "dataset": "synthetic", "split": "smoke", "prompt": f"w{i + 3}"}
@@ -496,13 +497,13 @@ def test_onpolicy_cli_never_measures_its_calibration_prompts(tmp_path, monkeypat
 
 
 def test_torch_backend_loads_any_checkpoint_named_by_the_study(tmp_path):
-    pytest.importorskip("quant")
-    import torch_backend
+    pytest.importorskip("steve.quant")
+    from steve import replica as torch_backend
 
     checkpoint = tmp_path / "checkpoint"
     tiny().save_pretrained(checkpoint)
     tokenizer().save_pretrained(checkpoint)
-    study = load_study("study.dev.toml")
+    study = load_study("configs/study.dev.toml")
     study["models"] = {"local": {"target": str(checkpoint), "revision": "main"}}
     study["torch"] = {"device": "cpu", "replica_dir": str(tmp_path / "none")}
     study["replica_cache"] = {"int4": "nvfp4"}

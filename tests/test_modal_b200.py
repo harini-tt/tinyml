@@ -6,9 +6,11 @@ import sys
 from pathlib import Path
 from textwrap import dedent
 
+import pytest
+
 
 def test_hardware_check_imports_without_repository_or_ml_dependencies(tmp_path):
-    source = Path(__file__).resolve().parents[1] / "modal_b200.py"
+    source = Path(__file__).resolve().parents[1] / "scripts/modal_b200.py"
     shutil.copyfile(source, tmp_path / source.name)
     # A fresh interpreter with only the launcher file recreates the check image's
     # layout. Block ML imports even when they happen to be installed locally.
@@ -50,16 +52,17 @@ def test_hardware_check_imports_without_repository_or_ml_dependencies(tmp_path):
 def load_launcher():
     import importlib.util
 
-    source = Path(__file__).resolve().parents[1] / "modal_b200.py"
+    source = Path(__file__).resolve().parents[1] / "scripts/modal_b200.py"
     spec = importlib.util.spec_from_file_location("modal_b200_under_test", source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def test_a_preempted_run_restarts_but_a_finished_run_is_protected(tmp_path):
+@pytest.mark.parametrize("entry", [["run.py"], ["-m", "benchmarks.evaluate"]])
+def test_a_preempted_run_restarts_but_a_finished_run_is_protected(tmp_path, entry):
     module = load_launcher()
-    command = ["run.py", "--study", "s.toml", "run", "--plan", "p.jsonl", "--output", "runs/a"]
+    command = [*entry, "--study", "s.toml", "run", "--plan", "p.jsonl", "--output", "runs/a"]
 
     assert module.set_aside_interrupted(command, tmp_path) is None  # Nothing there yet.
     unfinished = tmp_path / "runs" / "a"

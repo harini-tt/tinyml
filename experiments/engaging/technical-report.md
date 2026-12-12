@@ -794,7 +794,7 @@ Widening the threshold from 0.5 to 1.0 would more than double the flag rate for 
 
 On the full fresh exact trace, a check rejected 211/412 times after a rejection and 145/405 after a full match. The difference was **15.4 percentage points** (8.3–23.1), with a one-sided within-request, width-banded permutation p = 0.0015. All 256 traced outputs reproduced the uninstrumented outputs. Lowering the cumulative-risk cap after a rejection was the fastest of six history-conditioned alternatives on development traces. Its modeled gain above the existing controller was only 1.010× on development and 1.005× on the complete fresh trace. This missed the 3% threshold for a live trial. Only 982 of 36,535 output positions matched a previously discarded exact suffix after correction (2.69%). Relaxed reuse covered 131 of 36,939 positions (0.35%). That fell below the locked 10% coverage criterion for implementing suffix reuse.
 
-The upstream handoff also listed L4/4B held-out and B200/32B W4A4 relaxed runs, including K = 128. These address different model sizes. Recover the original raw files and checkpoint metadata where possible to reconcile the old paper tables. [Upstream remaining runs][pending]
+The upstream handoff also listed L4/4B held-out and B200/32B W4A4 relaxed runs, including K = 128. These address different model sizes. Recover the original raw files and checkpoint metadata where possible to reconcile the old paper tables.
 
 ### Overnight experiment queue
 
@@ -834,8 +834,8 @@ The original audit covered revision `767ec7026af68ab4486ce3e667c89aab17864dd4`, 
 
 [accuracy]: ../../experiments/tables/accuracy.json
 [held]: ../../experiments/tables/heldout.json
-[upstream]: ../../HANDOFF.md
-[ref]: ../../decoding.py#L26-L50
+[upstream]: ../../docs/HANDOFF.md
+[ref]: ../../steve/verification.py
 [worker]: ../../sglang_plugin/tinyml_sglang/worker.py
 [log]: ../../experiments/LOG.md
 [prepare]: ../../sglang_engine/prepare.py
@@ -847,8 +847,8 @@ The original audit covered revision `767ec7026af68ab4486ce3e667c89aab17864dd4`, 
 [directrule]: ../../sglang_plugin/tinyml_sglang/worker.py#L204-L220
 [outerrule]: ../../sglang_plugin/tinyml_sglang/worker.py#L1051-L1118
 [selection]: ../../tools/summarize.py#L51-L76
-[warmup]: ../../run.py#L117-L251
-[latency]: ../../analysis.py#L53-L111
+[warmup]: ../../benchmarks/evaluate.py#L117-L251
+[latency]: ../../benchmarks/metrics.py#L53-L111
 [study]: ../../experiments/studies/study.hc.l40s-hier-k64-q276-d1.toml
 [divdata]: ../../experiments/tables/divergence_heldout_32b.json
 [grades]: ../../experiments/tables/humaneval_grades.jsonl
@@ -860,9 +860,8 @@ The original audit covered revision `767ec7026af68ab4486ce3e667c89aab17864dd4`, 
 [quantcal]: ../../tools/build_quantcal.py#L49-L85
 [count]: ../../tools/summarize.py#L434-L464
 [paper]: ../../tools/paper.py#L35-L73
-[onpolicy]: ../../onpolicy.py#L115-L159
+[onpolicy]: ../../steve/onpolicy.py#L115-L159
 [traces]: ../../experiments/tables/analysis.json
-[pending]: ../../HANDOFF.md#L671-L690
 [launch]: ../../sglang_engine/launch.py#L171-L189
 [pins]: ../../requirements-gpu.txt
 [repo]: ../../

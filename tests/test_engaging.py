@@ -5,10 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from config import Experiment, Schedule, Trial, load_study
-from data import read_jsonl, write_jsonl
-from models import toy_runtime
-from run import run
+from steve.config import Experiment, Schedule, Trial, load_study
+from steve.utils import read_jsonl, write_jsonl
+from steve.models import toy_runtime
+from benchmarks.evaluate import run
 from sglang_engine import launch
 from tools import analyze, engaging_bench as bench
 from tools.engaging_stats import comparison
@@ -62,7 +62,7 @@ def test_short_smoke_requests_and_one_shared_warmup(tmp_path, monkeypatch):
         budgets.append(args[-1])
         return original(*args)
     runtime.generate = generate
-    monkeypatch.setattr("run.load_models", lambda *args: runtime)
+    monkeypatch.setattr("benchmarks.evaluate.load_models", lambda *args: runtime)
     rows = [dict(prompt_id=f"p{i}", prompt=f"prompt {i}", answer="#### 1", split="calibration", dataset="gsm8k",
                  max_new_tokens=i) for i in (1, 2)]
     assert run([Trial(e, Schedule(), "smoke")], rows, study, "toy", tmp_path / "smoke")["ok"] == 2
@@ -81,7 +81,9 @@ def test_paired_time_and_length_can_move_in_opposite_directions():
         comparison(before, after[:-1])
 
 
-def test_config_uses_same_rule_and_traces_only_diagnostic_smoke(tmp_path):
+def test_config_uses_same_rule_and_traces_only_diagnostic_smoke(tmp_path, monkeypatch):
+    # Configuration only: keep model IDs instead of resolving local snapshots.
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
     get = lambda name, stage: bench.configuration(name, stage, tmp_path / "ckpt", "test-gpu", tmp_path)[0]
     exact = get("hier-exact", "smoke")["sglang"]["extra_env"]
     fast = get("hier-exact", "smoke-fast")["sglang"]["extra_env"]
@@ -213,7 +215,7 @@ def test_teacher_forced_relaxation_has_a_separate_stop_token_tolerance():
 
 def test_export_saved_rollouts_looks_up_encoded_prefix_by_prompt_id(tmp_path, monkeypatch):
     import hashlib
-    from data import write_json
+    from steve.utils import write_json
     from tools import engaging_replica as replica
 
     prompts = [dict(prompt_id=f"p{i}") for i in range(276)]

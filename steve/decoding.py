@@ -1,48 +1,13 @@
-"""Exact and relaxed verification plus the shared decoding loop."""
+"""Shared decoding loop with timed verification, buffering and rollback."""
 
-import math
 from collections import defaultdict
 from dataclasses import dataclass
 from time import perf_counter
 
-from config import HEAD_MODES, REPLICA_MODES, Experiment, Schedule
-from models import Logits, Runtime, Tokens
-
-
-def greedy(logits: list[float]) -> int:
-    if not logits or any(math.isnan(x) for x in logits) or max(logits) in {-math.inf, math.inf}:
-        raise ValueError("Invalid logits")
-    # First maximum matches torch.argmax's tie-breaking convention.
-    return max(range(len(logits)), key=logits.__getitem__)
-
-
-@dataclass(frozen=True)
-class Verification:
-    tokens: Tokens
-    accepted: int
-    rejected: bool
-
-
-def verify(candidates: Tokens, scores: Logits, eos: frozenset[int], delta=0.0) -> Verification:
-    if not math.isfinite(delta) or delta < 0:
-        raise ValueError("Delta must be finite and nonnegative")
-    if len(scores) != len(candidates) + 1:
-        raise ValueError("Expected one causal row per candidate plus a bonus row")
-    accepted = []
-    for i, candidate in enumerate(candidates):
-        row = scores[i]
-        preferred = greedy(row)
-        if candidate < 0 or candidate >= len(row):
-            raise ValueError("Draft token outside the verifier vocabulary")
-        matches = candidate == preferred
-        if delta > 0 and candidate not in eos and preferred not in eos:
-            matches = row[preferred] - row[candidate] <= delta
-        if not matches:
-            return Verification(tuple(accepted + [preferred]), len(accepted), True)
-        accepted.append(candidate)
-        if candidate in eos:
-            return Verification(tuple(accepted), len(accepted), False)
-    return Verification(tuple(accepted + [greedy(scores[-1])]), len(accepted), False)
+from steve.config import HEAD_MODES, REPLICA_MODES, Experiment, Schedule
+from steve.models import Runtime
+from steve.utils import Tokens
+from steve.verification import verify
 
 
 @dataclass

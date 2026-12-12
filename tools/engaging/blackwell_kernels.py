@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import median
 
 import torch
-from data import write_json
+from steve.utils import write_json
 from sglang_engine.gemm_bench import SHAPES, timed
 from tools.engaging_bench import digest
 

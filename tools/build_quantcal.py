@@ -47,7 +47,7 @@ def main(argv=None) -> None:
     parser.add_argument("--mbpp-count", type=int, default=256)
     parser.add_argument("--check-existing", action="store_true", help="Verify an existing manifest before reuse")
     args = parser.parse_args(argv)
-    study = tomllib.loads((ROOT / "study.sglang.toml").read_text())
+    study = tomllib.loads((ROOT / "configs/study.sglang.toml").read_text())
     used = {name: study["calibration_per_dataset"] + study["evaluation_per_dataset"] for name in ("gsm8k", "humaneval")}
     rows = []
     for dataset in ("gsm8k", "humaneval"):

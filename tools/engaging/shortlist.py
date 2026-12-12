@@ -4,7 +4,7 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-from data import read_jsonl, write_json
+from steve.utils import read_jsonl, write_json
 from tools.engaging_bench import digest
 
 WIDTHS = (2048, 4096, 8192, 16384)

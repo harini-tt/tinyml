@@ -8,7 +8,7 @@ import random
 
 import torch
 import transformers
-from data import read_jsonl, write_json
+from steve.utils import read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from tools.engaging_bench import MAN, digest
 

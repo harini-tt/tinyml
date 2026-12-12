@@ -1,0 +1,9 @@
+model,policy,baseline,pairs,speedup,ci_low,ci_high,accepted_per_check
+Qwen3-4B,Exact,direct_stock_d0,464,0.9800,0.9462,1.0179,14.42
+Qwen3-4B,Relaxed,direct_d1,464,1.0261,0.9637,1.0969,34.46
+Qwen3-8B,Exact,direct_stock_d0,464,1.4198,1.3819,1.4582,16.83
+Qwen3-8B,Relaxed,direct_d1,464,1.6762,1.6239,1.7263,45.74
+Llama 3.1 8B,Exact,direct_stock_d0,464,1.3389,1.2937,1.3862,14.21
+Llama 3.1 8B,Relaxed,direct_d1,464,1.7969,1.7117,1.8901,44.33
+Gemma 4 12B,Exact,direct_stock_d0,464,0.9647,0.9168,1.0195,16.80
+Gemma 4 12B,Relaxed,direct_d1,464,0.9373,0.8734,1.0150,34.91

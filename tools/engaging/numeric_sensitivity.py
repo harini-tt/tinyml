@@ -1,5 +1,5 @@
 """Secondary GSM8K grading that accepts a numeric final answer wrapped in Markdown or LaTeX."""
-from data import numeric_answer
+from benchmarks.datasets import numeric_answer
 
 
 def unformat(text):

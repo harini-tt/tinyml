@@ -6,8 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from data import read_jsonl, write_json
-from run import run
+from steve.utils import read_jsonl, write_json
+from benchmarks.evaluate import run
 from sglang_engine.runtime import sglang_runtime
 from tools.engaging_bench import MAN, check_records, check_trace, configuration, identity, oracle_check, panel
 from tools.engaging_stats import comparison
