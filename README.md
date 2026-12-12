@@ -77,4 +77,4 @@ Videet Mehta, Harini Thiagarajan, Anirudh Chari and Ben Volokh. *Speculate Twice
 
 ## Acknowledgments and license
 
-Built with [SGLang](https://github.com/sgl-project/sglang), [DFlash](https://github.com/z-lab/dflash), [Qwen](https://huggingface.co/Qwen/Qwen3-8B) and [LLM Compressor](https://github.com/vllm-project/llm-compressor). Project license pending. Models and datasets retain their own terms.
+Built with [SGLang](https://github.com/sgl-project/sglang), [DFlash](https://github.com/z-lab/dflash), [Qwen](https://huggingface.co/Qwen/Qwen3-8B) and [LLM Compressor](https://github.com/vllm-project/llm-compressor). Models and datasets retain their own terms.
