@@ -1,13 +1,16 @@
 """Standard batch panel: concurrency, throughput and matched speedup."""
 
-from experiments._tables import read, report
+from experiments._tables import by_arm, report
 
 
 def table(data):
     """Join the fixed-round measurements to their matched-DFlash confidence intervals."""
-    batch = {r["arm"]: r for r in read(data, "table_bsz_standard")}
-    for interval in read(data, "batch_intervals"):
-        row = batch[interval["arm"]]
+    batch = by_arm(data, "table_bsz_standard")
+    intervals = by_arm(data, "batch_intervals")
+    if intervals.keys() != {arm for arm, row in batch.items() if row["speedup_vs_matched_direct"]}:
+        raise ValueError("Batch confidence intervals must cover exactly the matched comparisons")
+    for arm, interval in intervals.items():
+        row = batch[arm]
         yield {
             "arm": row["arm"],
             "batch_size": row["batch_size"],

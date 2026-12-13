@@ -29,4 +29,4 @@ The last command rebuilds the poster and exports the decoder diagram with its co
 | Hardware comparison | The matched-DFlash Standard and Untouched rows from Ani’s A6000 study at 843e8c5. The batch-8 note uses the Untouched batch subset from the same study. |
 | Replica precision | The Standard middle-precision CSV from Ani’s branch at 23fcf9d, including the per-benchmark rows. The poster plots the pooled rows. |
 
-Both earlier poster layouts and their intermediate assets are preserved in [poster/beamer](../beamer/).
+Both earlier poster layouts and their intermediate assets are preserved in [the poster archive at cebc7fd](https://github.com/harini-tt/tinyml/tree/cebc7fdf3fd257849bd9077799088bb70826d087/poster/beamer/).

@@ -76,7 +76,7 @@ def public_shard(model: str, shard: str):
 
 @full_app.function(
     image=full_image, gpu=GPU, cpu=8, memory=SERVE_MEMORY,
-    secrets=[modal.Secret.from_name("tinyml-llama-hf", required_keys=["HF_TOKEN"])],
+    secrets=model_access_secrets,
     volumes={str(STORAGE): volume}, timeout=3 * 60 * 60, max_containers=1,
 )
 def llama_shard(shard: str):

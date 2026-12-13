@@ -1326,8 +1326,8 @@
     }
   },
   "divergence_summary": null,
-  "gpu": "NVIDIA L40S, GPU-5c9d3441-513f-d445-9a08-8fa7e0e4aef8",
-  "replica_checkpoint": "runs/matched-calibration-l40s-v1/attempt-nov30q276v1/llama31_8b/checkpoints/replica-q276-w8",
+  "gpu": "NVIDIA L40S",
+  "replica_checkpoint": "replica-q276-w8",
   "standard_overlap": {
     "chat": 32
   },

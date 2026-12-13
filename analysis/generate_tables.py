@@ -97,9 +97,24 @@ def generate(output: Path, data: Path = DATA):
         stream.write("\n".join(paper_tables(data)) + "\n")
 
 
+def verify(output: Path, reference: Path):
+    """Compare both the CSV inventory and the contents of every table."""
+    expected = {p.name for p in reference.glob("*.csv")}
+    actual = {p.name for p in output.glob("*.csv")}
+    if not expected or expected != actual:
+        raise ValueError(f"Reference CSV set mismatch: missing={sorted(expected - actual)}, "
+                         f"unexpected={sorted(actual - expected)}")
+    for name in sorted(expected):
+        if (output / name).read_bytes() != (reference / name).read_bytes():
+            raise ValueError(f"{name} differs from the reference in {reference}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DATA, help="Directory of aggregate CSVs")
     parser.add_argument("--output", type=Path, required=True, help="New directory for CSV and Markdown reports")
+    parser.add_argument("--reference", type=Path, help="Check the complete CSV set against this directory")
     args = parser.parse_args()
     generate(args.output, args.data)
+    if args.reference:
+        verify(args.output, args.reference)

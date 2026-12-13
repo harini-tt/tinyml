@@ -33,6 +33,9 @@ def test_shell_previews_help_and_typos_cannot_submit(tmp_path):
         assert (result.returncode == 0) == (target != "mian"), result.stderr
         if target == "demo":
             assert "--arms bf16,direct_d0,hier_d0,hier_d1" in result.stdout
+        if target in ("accuracy", "all"):
+            assert result.stdout.count("paid Modal CPU validation") == 1
+            assert result.stdout.count("Grade this panel") == 2
     assert not list(tmp_path.iterdir())
 
 
@@ -126,7 +129,8 @@ def test_demo_fresh_volume_then_reuse(tmp_path, monkeypatch, capsys):
         # Smoke and traces intentionally have different times from measured records.
         latency = 999 if smoke or trace_path else (3 if arm.name == "bf16" else 1)
         rows = [dict(p, status="ok", latency_s=latency, completion_tokens=1, token_ids=[1],
-                     arm=arm.name, manifest_sha256=manifest_sha, correct=None, cap_hit=False,
+                     arm=arm.name, batch_size=arm.batch_size, manifest_sha256=manifest_sha,
+                     correct=None, cap_hit=False,
                      backend={"synthetic": False, "backend": "sglang"}) for p in prompts]
         if trace_path:
             write_jsonl(trace_path, [])
@@ -200,6 +204,27 @@ def test_retrieval_rejects_foreign_measurements(tmp_path):
     volume.files["/trial/bf16/records.jsonl"] = b'{"prompt_id":"other"}'
     with pytest.raises(ValueError, match="Unpaired"):
         live.retrieve(volume, "trial", tmp_path / "download", job, manifest)
+
+
+def test_profile_requires_matching_manifest_and_real_backends(tmp_path):
+    volume = MemoryVolume()
+    job, = live.jobs("profiling")
+    manifest = tmp_path / "manifest.jsonl"
+    write_jsonl(manifest, [{"prompt_id": "p"}])
+    result = dict(model=engine.MODEL, replica_precision="nvfp4",
+                  manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                  backend={role: dict(backend="sglang", synthetic=False) for role in ("target", "replica")})
+    volume.files["/trial/profile.json"] = json.dumps(result).encode()
+    assert live.retrieve(volume, "trial", tmp_path / "ok", job, manifest) == result
+    result["backend"]["replica"]["synthetic"] = True
+    volume.files["/trial/profile.json"] = json.dumps(result).encode()
+    with pytest.raises(ValueError, match="profile"):
+        live.retrieve(volume, "trial", tmp_path / "synthetic", job, manifest)
+    result["backend"]["replica"]["synthetic"] = False
+    result["manifest_sha256"] = "stale"
+    volume.files["/trial/profile.json"] = json.dumps(result).encode()
+    with pytest.raises(ValueError, match="profile"):
+        live.retrieve(volume, "trial", tmp_path / "stale", job, manifest)
 
 
 def test_batch_wall_time_counts_each_group_once(tmp_path):

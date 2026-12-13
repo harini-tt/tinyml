@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import json
+import os
 import time
 
 import modal
@@ -15,6 +16,7 @@ from modal_b200 import REMOTE, STORAGE, install_sglang_plugin, quant_image, serv
 MODELS = {"qwen3-4b": 16, "llama31-8b": 10, "gemma4-12b": 16}
 ARMS = ("direct_stock_d0", "direct_d0", "hier_d0", "direct_d1", "hier_d1")
 app = modal.App("tinyml-l40s-tuned-transfer")
+access_secret_name = os.environ.get("TINYML_MODEL_ACCESS_SECRET")
 controller_image = None
 if modal.is_local():
     quant_image = quant_image.add_local_python_source("modal_b200")
@@ -126,7 +128,7 @@ def run_public(model: str, smoke_only: bool):
 
 
 @app.function(image=serve_image, gpu="L40S", cpu=8, memory=65536,
-              secrets=[modal.Secret.from_name("tinyml-llama-hf", required_keys=["HF_TOKEN"])],
+              secrets=[modal.Secret.from_name(access_secret_name, required_keys=["HF_TOKEN"])] if access_secret_name else [],
               volumes={str(STORAGE): volume}, timeout=4 * 60 * 60)
 def run_llama(smoke_only: bool):
     launch_gpu("llama31-8b", smoke_only)

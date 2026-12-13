@@ -456,8 +456,8 @@ class Verifier:
         """Optionally put the verifier's prompt pass on a captured graph.
 
         Defaults to eager (TINYML_HIER_PREFILL_GRAPH=0): capturing 39 prefill graphs
-        measured 0% speed gain on B200 and L40S (LOG.md #33) while costing startup
-        time and VRAM. Set TINYML_HIER_PREFILL_GRAPH=1 to capture them.
+        measured 0% speed gain on B200 and L40S (cebc7fd:experiments/LOG.md #33)
+        while costing startup time and VRAM. Set TINYML_HIER_PREFILL_GRAPH=1 to capture them.
         """
         if not _flag(os.environ.get(PREFILL_GRAPH_ENV, "0"), default=False):
             self.log("prefill graph: off (set %s=1 to enable)", PREFILL_GRAPH_ENV)

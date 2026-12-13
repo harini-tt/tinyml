@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render the "Speculate Twice, Verify Once" demo video from one timeline JSON.
 
-  uv run --no-project --with pillow --with numpy python demo/render/render.py \
-      --timeline demo/data/captures/HumanEval__124.json --out demo/out/speculate-twice-demo.mp4 [--preview]
+  uv run --no-project --with pillow python demo/render/render.py \\
+      --timeline demo/data/captures/HumanEval__124.json --out demo/out/speculate-twice-demo.mp4
 
   --preview         10 fps instead of 30 (same layout, ~3x faster)
   --still T[,T...]  write PNG frames at those global times instead of a video
@@ -35,7 +35,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # ----------------------------------------------------------------------------- output
 W, H, FPS = 1920, 1080, 30
-FFMPEG = "/opt/homebrew/bin/ffmpeg"
+FFMPEG = "ffmpeg"
 CRF = 18
 
 # ----------------------------------------------------------------------------- fonts
@@ -68,9 +68,9 @@ SOFT = (184, 184, 184)  # end-card fine print, brighter than GREY so it can be r
 # ----------------------------------------------------------------------------- pooled project facts
 # Standard panel, 464 prompts, Qwen3-8B, L40S, delta = 1.
 #   table_standard_12arms.csv: tau direct_d1 4.797, hier_d1 45.88
-#   .results/exp3_delta_c/summary.json traces.hier_k64_d1.all: 1692 checks, 20527 replica rounds (12.1/check),
+#   K = 64, delta = 1 trace: 1692 checks, 20527 replica rounds (12.1/check),
 #     85051 drafted (50.3/check, 4.14/round), 4.38 discarded/check
-#   experiments/LOG.md row 55: BF16 weights 16.4 GB, NVFP4 replica 6.4 GB, replica alone 2.57x BF16 on L40S at 8B
+#   cebc7fd:experiments/LOG.md row 55: BF16 weights 16.4 GB, NVFP4 replica 6.4 GB, replica alone 2.57x BF16 on L40S at 8B
 DFLASH_TOK_PER_BF16_PASS = 4.8  # tuned DFlash: tokens kept per BF16 verify of a 16-token block
 REPLICA_TOK_PER_ROUND = 4.1  # ours: tokens the 4-bit replica keeps per drafted block
 REPLICA_ROUNDS_PER_PASS = 12  # ours: replica rounds between two BF16 verifies
@@ -78,7 +78,7 @@ BUFFER_FILL = 50  # ours: tokens in the buffer when BF16 checks it (of 64 slots)
 OURS_TOK_PER_BF16_PASS = 46  # ours: tokens kept per BF16 verify of the buffer
 REPLICA_SPEEDUP = 2.57  # one replica pass vs one BF16 pass, L40S, Qwen3-8B
 BF16_GB, REPLICA_GB = 16.4, 6.4
-# .results/exp3_delta_c/summary.json divergence_summary.hier_k64_d1: identical 236 of 464
+# K = 64, delta = 1: 236 of 464 outputs identical to BF16.
 OURS_EXACT_MATCH = (236, 464)
 DRAFT_BLOCK = 16
 INTRO_CYCLES = 2  # buffer flushes shown in the intro
@@ -1212,6 +1212,7 @@ def main():
         pass
     scenes = build_scenes(tl)
     total = sum(s[1] for s in scenes)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     if a.still:
         for T in [float(x) for x in a.still.split(",")]:
             p = f"{a.out}_{T:05.2f}.png"
@@ -1220,7 +1221,6 @@ def main():
         return
     fps = 10 if a.preview else FPS
     n = int(math.ceil(total * fps))
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     cmd = [FFMPEG, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps),
            "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", str(CRF), "-pix_fmt", "yuv420p",
            "-movflags", "+faststart", a.out]

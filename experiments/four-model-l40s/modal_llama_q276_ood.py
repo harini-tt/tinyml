@@ -7,13 +7,12 @@ from uuid import uuid4
 import modal
 
 from modal_b200 import STORAGE, install_sglang_plugin, serve_image, volume
-from modal_matched_calibration import ROOT, check_export, gpu_id, llama_secret, manifests, study_for
+from modal_matched_calibration import attempt_root, check_export, gpu_id, llama_secrets, manifests, study_for
 
 
 MANIFEST = STORAGE / "data/manifests/untouched_v1.jsonl"
 MANIFEST_SHA = "99fc0dd0f8a72045670663d73b72fe0b7c0d262ad4c4033432a258eeef309b06"
 COUNTS = {"svamp": 128, "bigcodebench": 128, "chat": 32, "translation": 32}
-SOURCE = ROOT / "attempt-nov30q276v1/llama31_8b"
 OUTPUT = STORAGE / "runs/llama-l40s-q276-ood-v1"
 ARMS = ("direct_stock_d0", "direct_d0", "hier_d0", "direct_d1", "hier_d1")
 app = modal.App("tinyml-llama-q276-ood")
@@ -22,14 +21,16 @@ if modal.is_local():
 
 
 @app.function(
-    image=serve_image, gpu="L40S", cpu=8, memory=65536, secrets=[llama_secret],
+    image=serve_image, gpu="L40S", cpu=8, memory=65536, secrets=llama_secrets,
     volumes={str(STORAGE): volume}, timeout=5 * 60 * 60, max_containers=1,
 )
-def benchmark():
+def benchmark(attempt: str):
+    """Evaluate the Llama checkpoint from the specified calibration attempt."""
     from data import read_jsonl, write_json
     from sglang_engine.exp2_runner import run_table1
     from tools.engaging_stats import comparison
 
+    source = attempt_root(attempt) / "llama31_8b"
     volume.reload()
     gpu = gpu_id()
     if hashlib.sha256(MANIFEST.read_bytes()).hexdigest() != MANIFEST_SHA:
@@ -54,8 +55,8 @@ def benchmark():
     if overlap_ids != {row["prompt_id"] for row in panel if row["dataset"] == "chat"}:
         raise ValueError("Unexpected overlap between untouched and Standard panels")
 
-    checkpoint = SOURCE / "checkpoints/replica-q276-w8"
-    rollout_hash = hashlib.sha256((SOURCE / "rollouts.jsonl").read_bytes()).hexdigest()
+    checkpoint = source / "checkpoints/replica-q276-w8"
+    rollout_hash = hashlib.sha256((source / "rollouts.jsonl").read_bytes()).hexdigest()
     check_export(checkpoint, [r["prompt_id"] for r in calibration], rollout_hash)
     study = study_for("llama31_8b")
     study["datasets"] = list(COUNTS)

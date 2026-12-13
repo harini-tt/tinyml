@@ -1,6 +1,6 @@
 {
   "model": "gemma4_12b",
-  "gpu": "NVIDIA L40S, GPU-a506d43b-eb64-1b01-4282-e598de413e3c",
+  "gpu": "NVIDIA L40S",
   "prompts": 464,
   "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
   "calibration_manifest_sha256": "289f82585924864229554cb5c7200a6adc12a9f9cbfc362103d932ba2b7adb45",
@@ -9,7 +9,6 @@
       "role": "replica",
       "source": "google/gemma-4-12B-it",
       "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
-      "output": "/storage/runs/matched-calibration-l40s-v1/attempt-nov30q276v1/gemma4_12b/checkpoints/export-8299b5acf29f",
       "precision": "nvfp4",
       "scheme": "NVFP4A16",
       "algorithm": "gptq",
@@ -20,7 +19,7 @@
         "re:.*linear_attn\\.in_proj_a$",
         "re:.*linear_attn\\.in_proj_b$"
       ],
-      "calibration": "/storage/runs/matched-calibration-l40s-v1/attempt-nov30q276v1/gemma4_12b/rollouts.jsonl",
+      "calibration": "rollouts.jsonl",
       "samples": 276,
       "max_seq_length": 1024,
       "model_class": "Gemma4UnifiedForConditionalGeneration",

@@ -1,6 +1,5 @@
 {
   "qwen3-8b": {
-    "modal_run": "https://modal.com/apps/amogus/main/ap-P9fdtNJXGnDwhLSAJW6YMD",
     "timing": {
       "all": {
         "pairs": 296,
@@ -155,7 +154,6 @@
     }
   },
   "qwen3-4b": {
-    "modal_run": "https://modal.com/apps/amogus/main/ap-6rlcui0OYjeE9tN3ouEFFh",
     "timing": {
       "all": {
         "pairs": 296,
@@ -310,7 +308,6 @@
     }
   },
   "llama31-8b": {
-    "modal_run": "https://modal.com/apps/amogus/main/ap-IZNauoBj9iaJel7POwMUeA",
     "timing": {
       "all": {
         "pairs": 296,
@@ -465,7 +462,6 @@
     }
   },
   "gemma4-12b": {
-    "modal_run": "https://modal.com/apps/amogus/main/ap-K4DwXhFK4ZVe7VodOraGn0",
     "timing": {
       "all": {
         "pairs": 296,

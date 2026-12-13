@@ -17,7 +17,7 @@ from transformers.cache_utils import DynamicCache, DynamicLayer
 
 from steve.config import HEAD_MODES
 from steve.utils import Logits, Tokens
-from steve.models import Runtime
+from steve.models import Runtime, eos_ids
 
 
 def quantize_kv(x: torch.Tensor, scheme: str) -> torch.Tensor:
@@ -162,20 +162,6 @@ class TorchRuntime(Runtime):
     def device(self):
         return (self.target or self.replica).device
 
-    def encode(self, prompt, thinking):
-        return tuple(
-            self.tokenizer.apply_chat_template(
-                [{"role": "user", "content": prompt}],
-                tokenize=True,
-                return_dict=False,
-                add_generation_prompt=True,
-                enable_thinking=thinking,
-            )
-        )
-
-    def decode(self, tokens):
-        return self.tokenizer.decode(tokens, skip_special_tokens=True)
-
     def synchronize(self):
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
@@ -207,15 +193,6 @@ def release() -> None:
 
 def weight_bytes(model) -> int:
     return sum(p.numel() * p.element_size() for p in model.parameters())
-
-
-def eos_ids(model, tokenizer=None) -> frozenset[int]:
-    eos = model.generation_config.eos_token_id
-    if eos is None and tokenizer is not None:
-        eos = tokenizer.eos_token_id
-    if eos is None:
-        raise ValueError("Checkpoint has no EOS token")
-    return frozenset(eos if isinstance(eos, list) else [eos])
 
 
 def make_replica(model, precision: str, calibration=None, trainable: bool = False):

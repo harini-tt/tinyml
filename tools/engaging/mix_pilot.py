@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import sys
 
 from steve.utils import read_jsonl, write_json
 from tools.engaging.development import invoke, timed_case

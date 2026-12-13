@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 from collections import Counter
 from copy import deepcopy
@@ -32,7 +33,14 @@ if modal.is_local():
     serve_image = serve_image.add_local_python_source("modal_b200")
     quant_image = quant_image.add_local_python_source("modal_b200")
     controller_image = modal.Image.debian_slim(python_version="3.12").add_local_python_source("modal_b200")
-llama_secret = modal.Secret.from_name("tinyml-llama-hf", required_keys=["HF_TOKEN"])
+access_secret_name = os.environ.get("TINYML_MODEL_ACCESS_SECRET")
+llama_secrets = [modal.Secret.from_name(access_secret_name, required_keys=["HF_TOKEN"])] if access_secret_name else []
+
+
+def attempt_root(attempt: str) -> Path:
+    if not attempt.startswith("attempt-") or not attempt.removeprefix("attempt-").isalnum():
+        raise ValueError("Expected a matched-calibration attempt identifier")
+    return ROOT / attempt
 
 
 def manifests():
@@ -291,7 +299,7 @@ def rollout_public(model, root):
     collect_rollouts(model, root)
 
 
-@app.function(**SERVING, timeout=60 * 60, secrets=[llama_secret])
+@app.function(**SERVING, timeout=60 * 60, secrets=llama_secrets)
 def rollout_llama(model, root):
     collect_rollouts(model, root)
 
@@ -301,7 +309,7 @@ def export_public(model, root):
     export_replica(model, root)
 
 
-@app.function(**QUANT, timeout=3 * 60 * 60, secrets=[llama_secret])
+@app.function(**QUANT, timeout=3 * 60 * 60, secrets=llama_secrets)
 def export_llama(model, root):
     export_replica(model, root)
 
@@ -311,7 +319,7 @@ def measure_public(model, root):
     return measure(model, root)
 
 
-@app.function(**SERVING, timeout=5 * 60 * 60, secrets=[llama_secret])
+@app.function(**SERVING, timeout=5 * 60 * 60, secrets=llama_secrets)
 def measure_llama(model, root):
     return measure(model, root)
 
@@ -333,10 +341,7 @@ def run_suite(model: str = "all", attempt: str = ""):
     models = tuple(MODELS) if model == "all" else (model,)
     if any(name not in MODELS for name in models):
         raise ValueError(f"Choose one of {tuple(MODELS)} or all")
-    attempt = attempt or f"attempt-{uuid4().hex[:12]}"
-    if not attempt.startswith("attempt-") or not attempt.removeprefix("attempt-").isalnum():
-        raise ValueError("Expected an attempt- identifier")
-    root = ROOT / attempt
+    root = attempt_root(attempt or f"attempt-{uuid4().hex[:12]}")
     print(f"Matched calibration artifacts: {root}", flush=True)
     calls = {name: run_model.spawn(name, str(root)) for name in models}
     results, failures = {}, {}

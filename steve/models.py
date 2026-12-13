@@ -14,11 +14,23 @@ class Runtime:
     head: DraftHead | None = None
     metadata: dict = field(default_factory=dict)
 
-    def encode(self, prompt: str, thinking: bool) -> Tokens:
+    @property
+    def tokenizer(self):
         raise NotImplementedError
 
+    def encode(self, prompt: str, thinking: bool) -> Tokens:
+        return tuple(
+            self.tokenizer.apply_chat_template(
+                [{"role": "user", "content": prompt}],
+                tokenize=True,
+                return_dict=False,
+                add_generation_prompt=True,
+                enable_thinking=thinking,
+            )
+        )
+
     def decode(self, tokens: Tokens) -> str:
-        raise NotImplementedError
+        return self.tokenizer.decode(tokens, skip_special_tokens=True)
 
     def generate(self, experiment, prefix, schedule, max_new_tokens):
         """Override with a validated device-resident loop for performance experiments."""
@@ -96,15 +108,19 @@ def toy_runtime(experiment, study):
     )
 
 
+def eos_ids(model, tokenizer=None) -> frozenset[int]:
+    eos = model.generation_config.eos_token_id
+    if eos is None and tokenizer is not None:
+        eos = tokenizer.eos_token_id
+    if eos is None:
+        raise ValueError("Checkpoint has no EOS token")
+    return frozenset(eos if isinstance(eos, list) else [eos])
+
+
 class HuggingFaceVerifier:
     def __init__(self, model, tokenizer, torch):
         self.model, self.tokenizer, self.torch = model, tokenizer, torch
-        eos = model.generation_config.eos_token_id
-        if eos is None:
-            eos = tokenizer.eos_token_id
-        if eos is None:
-            raise ValueError("Checkpoint has no EOS token")
-        self.eos_token_ids = frozenset(eos if isinstance(eos, list) else [eos])
+        self.eos_token_ids = eos_ids(model, tokenizer)
 
     def score(self, prefix, candidates):
         torch = self.torch
@@ -121,19 +137,9 @@ class HuggingFaceVerifier:
 
 
 class HuggingFaceRuntime(Runtime):
-    def encode(self, prompt, thinking):
-        return tuple(
-            self.target.tokenizer.apply_chat_template(
-                [{"role": "user", "content": prompt}],
-                tokenize=True,
-                return_dict=False,
-                add_generation_prompt=True,
-                enable_thinking=thinking,
-            )
-        )
-
-    def decode(self, tokens):
-        return self.target.tokenizer.decode(tokens, skip_special_tokens=True)
+    @property
+    def tokenizer(self):
+        return self.target.tokenizer
 
     def synchronize(self):
         self.target.torch.cuda.synchronize(self.target.model.device)
@@ -157,7 +163,7 @@ def huggingface_runtime(experiment, study):
     if experiment.mode != "bf16_ar":
         raise NotImplementedError(
             "The Hugging Face reference adapter only supports bf16_ar. "
-            "Implement a DFlash/quantization adapter using steve/models.py."
+            "Use the SGLang backend for DFlash."
         )
     import torch
     import transformers
@@ -200,7 +206,7 @@ def huggingface_runtime(experiment, study):
 
 
 def load_models(experiment, study, backend):
-    """Add the real DFlash/low-bit implementations here as they become available."""
+    """Load only the selected backend so planning and toy runs need no GPU libraries."""
     if backend == "toy":
         return toy_runtime(experiment, study)
     if backend == "huggingface":
