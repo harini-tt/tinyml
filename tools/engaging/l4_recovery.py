@@ -1,6 +1,5 @@
 """Locate native L4 smoke failures, and require the original exact/relaxed gates before timing 4B."""
 import argparse
-import json
 import math
 import os
 from pathlib import Path

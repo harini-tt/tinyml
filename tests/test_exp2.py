@@ -1,5 +1,7 @@
 """CPU unit tests for Experiment #2 data, untouched manifest builder, and exp2_runner."""
 
+from dataclasses import asdict
+import hashlib
 import json
 import subprocess
 import sys
@@ -331,6 +333,72 @@ def test_exp2_runner_arm_configs_argv_env_and_log_proofs():
             "tinyml shared BF16 prefill active: 36 KV layers, 5 hidden layers, verified copies=False\n",
             smoke=True,
         )
+
+
+@pytest.mark.parametrize("names", ["", " , ", "bf16,bf16", "bf16,"])
+def test_invalid_arm_subset_cannot_launch_full_suite(names, tmp_path):
+    with pytest.raises(SystemExit) as error:
+        exp2_runner.main(["table1", "--output", str(tmp_path / "out"), "--arms", names])
+    assert error.value.code == 2
+    assert not (tmp_path / "out").exists()
+
+
+def test_cached_arm_checks_every_record_and_group_before_reuse(tmp_path, monkeypatch):
+    arm = exp2_runner.batch_arms((2,))["bf16_b2"]
+    base = load_study("study.exp2.l40s.toml")
+    study, _ = exp2_runner.build_arm_study(base, arm)
+    digest = hashlib.sha256(json.dumps(study, sort_keys=True).encode()).hexdigest()
+    prompts = [dict(prompt_id=p, dataset="gsm8k") for p in ("a", "b")]
+    rows = [dict(p, manifest_sha256="m", study_sha256=digest, arm=arm.name, batch_size=2,
+                 latency_s=1, completion_tokens=3, status="ok",
+                 backend={"backend": "sglang", "synthetic": False}) for p in prompts]
+    group = dict(prompt_ids=["a", "b"], elapsed_s=1, dataset="gsm8k")
+    (tmp_path / "run.log").touch()
+    (tmp_path / "meta.json").write_text(json.dumps({"arm": asdict(arm)}))
+    monkeypatch.setattr(exp2_runner, "_invoke_logged", lambda *a: pytest.fail("unexpected worker"))
+
+    def reuse(last, timing=group):
+        (tmp_path / "groups.json").write_text(json.dumps([timing]))
+        (tmp_path / "records.jsonl").write_text("\n".join(map(json.dumps, [rows[0], last])))
+        return exp2_runner._run_arm_subprocess(arm, base, prompts, tmp_path, manifest_sha="m")
+
+    assert reuse(rows[1]) == (rows, [group])
+    for change in (dict(study_sha256="other"), dict(manifest_sha256="other"),
+                   dict(arm="other"), dict(prompt_id="a"), dict(latency_s=float("inf"))):
+        with pytest.raises(ValueError):
+            reuse({**rows[1], **change})
+    with pytest.raises(ValueError, match="batch groups"):
+        reuse(rows[1], dict(group, elapsed_s=2))
+
+
+def test_batch_guards_precede_timing_and_trace_replay(tmp_path, monkeypatch):
+    manifest = tmp_path / "panel.jsonl"
+    data.write_jsonl(manifest, [dict(dataset=ds, prompt_id=f"{ds}/{i}")
+                                for ds in exp2_runner.STANDARD_BATCH_COUNTS for i in range(64)])
+    calls, concurrency = [], []
+
+    def worker(arm, study, prompts, dest, *, manifest_sha, smoke=False, trace_path=None):
+        calls.append(("guard" if smoke else "trace" if trace_path else "timed", arm.name))
+        if trace_path:
+            assert trace_path.name == "cycles.jsonl"
+            data.write_jsonl(trace_path, [])
+        rows = [dict(p, completion_tokens=1, token_ids=[1], latency_s=1, cap_hit=False) for p in prompts]
+        return rows, None
+
+    def trace(rows, events, *, width, batched, expected_concurrency):
+        concurrency.append((batched, expected_concurrency))
+        return {"all": {"checks": 1}}
+
+    monkeypatch.setattr(exp2_runner, "_run_arm_subprocess", worker)
+    monkeypatch.setattr(exp2_runner, "summarize_hier_trace", trace)
+    names = ["r3_hier_w8_int4_d0_b1", "r3_hier_w8_int4_d0_b8", "hier_full_d0_b1"]
+    result = exp2_runner.run_batch(Path("study.exp2.l40s.toml"), manifest, tmp_path / "run",
+                                  batch_sizes=(1, 8), selected_arms=names)
+    assert result["guard_arms"] == names[1:]
+    assert calls == ([("guard", n) for n in names[1:]] + [("timed", n) for n in names]
+                     + [("trace", n) for n in names])
+    assert concurrency == [(True, 8), (False, None), (True, 1), (True, 8), (False, None)]
+    assert all(result["trace_vs_timed"][n]["exact_match"] == 256 for n in names)
 
 
 def test_exp2_runner_homogeneous_batches_and_acceptance_math():

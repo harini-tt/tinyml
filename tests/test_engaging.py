@@ -272,10 +272,27 @@ def test_grade_publication_recovers_before_summary_and_reuses_complete_inputs(tm
         grade.publish_grades(image, tmp_path, "evaluation", {"method": raw}, fail)
 
 
+@pytest.mark.parametrize("model,size,pool", [("qwen3_4b", "4B", 4096), ("qwen3_8b", "8B", 8192)])
+def test_engaging_panel_preserves_model_and_serving_settings(monkeypatch, tmp_path, model, size, pool):
+    monkeypatch.setattr(bench, "MODEL", model)
+    monkeypatch.setattr(bench, "checkpoint_source", lambda name, rev: name)
+    study, _ = bench.configuration("hier-exact", "evaluation", tmp_path, "NVIDIA L40S", tmp_path)
+    target, head = f"Qwen/Qwen3-{size}", f"z-lab/Qwen3-{size}-DFlash-b16"
+    assert study["models"] == {model: dict(target=target, head=head, revision=bench.CHECKPOINTS[target],
+                                           head_revision=bench.CHECKPOINTS[head])}
+    assert study["timed_repetitions"] == 1 and study["bf16_reference"] is False
+    options = study["sglang"]
+    assert options["max_total_tokens"] == pool
+    assert options["checkpoints"] == {f"{model}/replica/nvfp4": str(tmp_path)}
+    assert options["extra_args"]["inner"] == [
+        "--fp4-gemm-backend", "marlin", "--disable-overlap-schedule",
+        "--context-length", "1280", "--enable-metrics",
+    ]
+
+
 def test_4b_smoke_recovery_changes_every_role_and_preserves_default(monkeypatch,tmp_path):
     from tools import engaging_bench as bench
     monkeypatch.setattr(bench,"MODEL","qwen3_4b")
-    monkeypatch.setattr(bench,"BASE",bench.ROOT/"experiments/studies/study.hc.l4-4b-hier-k48.toml")
     monkeypatch.setattr(bench,"checkpoint_source",lambda name,rev:name)
     for enabled in ("0","1"):
         monkeypatch.setenv("TINYML_BENCH_4B_INVARIANT",enabled)

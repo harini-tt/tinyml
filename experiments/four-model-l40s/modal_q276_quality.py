@@ -1,6 +1,7 @@
 """Grade the completed matched-calibration Standard runs on isolated CPUs."""
 
 import json
+import re
 from uuid import uuid4
 
 import modal
@@ -9,12 +10,7 @@ from modal_b200 import LOCAL, REMOTE, STORAGE, grade_app, volume
 from modal_llama_quality import MANIFEST_SHA, grade_serial
 
 
-RUNS = {
-    "qwen3_4b": "timing-538d82d80fca",
-    "llama31_8b": "timing-2af0b45bce58",
-    "gemma4_12b": "timing-da7c038b8e60",
-}
-SOURCE = STORAGE / "runs/matched-calibration-l40s-v1/attempt-nov30q276v1"
+SOURCE = STORAGE / "runs/matched-calibration-l40s-v1"
 RESULT = STORAGE / "results/q276-standard-quality-v1"
 PAIRS = (("direct_d0", "hier_d0_q276"), ("direct_d1", "hier_d1_q276"))
 ARMS = tuple(arm for pair in PAIRS for arm in pair)
@@ -31,14 +27,20 @@ if modal.is_local():
 
 
 @app.function(image=image, cpu=0.25, memory=1024, volumes={str(STORAGE): volume}, timeout=3 * 60 * 60)
-def grade():
+def grade(attempt: str, qwen_timing: str, llama_timing: str, gemma_timing: str):
+    """Use the matched-calibration attempt and its three timing directory names."""
+    if not attempt.startswith("attempt-") or not attempt.removeprefix("attempt-").isalnum():
+        raise ValueError("Expected a matched-calibration attempt identifier")
+    runs = {"qwen3_4b": qwen_timing, "llama31_8b": llama_timing, "gemma4_12b": gemma_timing}
+    if not all(re.fullmatch(r"timing-[a-f0-9]{12}", name) for name in runs.values()):
+        raise ValueError("Expected one timing directory name per model")
     volume.reload()
     output = RESULT / f"attempt-{uuid4().hex[:12]}"
     output.mkdir(parents=True)
     print(f"Q276 grading artifacts: {output}", flush=True)
     manifest = STORAGE / "data/manifests/standard_v1.jsonl"
-    for model, attempt in RUNS.items():
-        run = SOURCE / model / attempt
+    for model, timing in runs.items():
+        run = SOURCE / attempt / model / timing
         receipt = json.loads((run / "summary.json").read_text())
         if (
             receipt["model"] != model or receipt["manifest_sha256"] != MANIFEST_SHA

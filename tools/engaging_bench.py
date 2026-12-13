@@ -25,11 +25,12 @@ from tools.analyze import validate_trace_decision
 
 ROOT = Path(__file__).resolve().parents[1]
 MAN = ROOT / "data/manifests"
-STUDIES = {"qwen3_8b": ("Qwen/Qwen3-8B", "study.hc.l40s-hier-k64-q276-d1.toml"),
-           "qwen3_4b": ("Qwen/Qwen3-4B", "study.hc.l4-4b-hier-k48.toml")}
+BASE = ROOT / "configs/study.sglang.a16.toml"
+# Target, matching DFlash checkpoint and token pool for each Engaging panel.
+STUDIES = {"qwen3_8b": ("Qwen/Qwen3-8B", "z-lab/Qwen3-8B-DFlash-b16", 8192),
+           "qwen3_4b": ("Qwen/Qwen3-4B", "z-lab/Qwen3-4B-DFlash-b16", 4096)}
 MODEL = os.environ.get("TINYML_BENCH_MODEL", "qwen3_8b")
-TARGET, study_filename = STUDIES[MODEL]
-BASE = ROOT / "experiments/studies" / study_filename
+TARGET, HEAD, _ = STUDIES[MODEL]
 WARM = "Write a short paragraph explaining how dew forms on grass."
 # name: (engine, plugin, delta, width). Native DFlash uses its trained block size 16.
 METHODS = {
@@ -71,18 +72,25 @@ def prefill_arm():
 def configuration(name, stage, replica, gpu, destination):
     engine, mode, delta, width = METHODS[name]
     study = load_study(BASE)
-    spec = study["models"][MODEL]
-    spec.update(revision=CHECKPOINTS[spec["target"]], head_revision=CHECKPOINTS[spec["head"]])
+    target, head, pool = STUDIES[MODEL]
+    spec = dict(target=target, head=head, revision=CHECKPOINTS[target], head_revision=CHECKPOINTS[head])
+    study["models"] = {MODEL: spec}
     if name != "bf16":
         spec["head"] = checkpoint_source(spec["head"], spec["head_revision"])
     if mode == "hier":
         spec["target"] = checkpoint_source(spec["target"], spec["revision"])
-    study.update(hardware=gpu, warmup_prompt=WARM, warmup_max_new_tokens=64)
+    study.update(hardware=gpu, warmup_prompt=WARM, warmup_max_new_tokens=64,
+                 timed_repetitions=1, bf16_reference=False)
     if stage.startswith("smoke"):
         study.update(max_new_tokens=96, per_prompt_budget=True)
     elif stage == "confirmation":
         study["datasets"] = ["gsm8k", "mbpp"]
     options = study["sglang"]
+    # The shared A16 study defaults to Blackwell; Engaging uses Marlin unless opted in below.
+    options.update(mem_fraction_static=0.9, max_total_tokens=pool, live_servers_per_role=1)
+    options["extra_args"] = {role: ["--fp4-gemm-backend", "marlin"]
+                             for role in ("replica", "inner", "target_drafted")}
+    options["extra_args"]["inner"].extend(["--disable-overlap-schedule", "--context-length", "1280"])
     if os.environ.get("TINYML_BENCH_B200_CUTEDSL") == "1":
         if gpu != "NVIDIA B200" or MODEL != "qwen3_8b":
             raise ValueError("Native Blackwell projection requires the matched B200/8B panel")

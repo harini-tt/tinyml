@@ -1,5 +1,4 @@
 {
-  "run": "timing-2af0b45bce58",
   "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
   "record_sha256": {
     "direct_d0": "ab7d09bdbb02764a02e4daabd3afda5f18443fd02172fcaf040c9be31a7c1006",
@@ -142,5 +141,5 @@
     }
   },
   "model": "llama31_8b",
-  "source_run": "runs/matched-calibration-l40s-v1/attempt-nov30q276v1/llama31_8b/timing-2af0b45bce58"
+  "source_report": "matched-calibration-llama31-8b-summary.json"
 }

@@ -1,5 +1,4 @@
 {
-  "run": "timing-da7c038b8e60",
   "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
   "record_sha256": {
     "direct_d0": "c6827f6382d1b62b28a05c5f97478949335ff3f9ffab85f4afc86e676923f311",
@@ -142,5 +141,5 @@
     }
   },
   "model": "gemma4_12b",
-  "source_run": "runs/matched-calibration-l40s-v1/attempt-nov30q276v1/gemma4_12b/timing-da7c038b8e60"
+  "source_report": "matched-calibration-gemma4-12b-summary.json"
 }

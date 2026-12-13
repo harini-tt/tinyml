@@ -1,5 +1,4 @@
 {
-  "run": "timing-538d82d80fca",
   "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
   "record_sha256": {
     "direct_d0": "be25dceffe93440e3df246b6c37f4043945ec230e35e9aa195705246618ecbf9",
@@ -142,5 +141,5 @@
     }
   },
   "model": "qwen3_4b",
-  "source_run": "runs/matched-calibration-l40s-v1/attempt-nov30q276v1/qwen3_4b/timing-538d82d80fca"
+  "source_report": "matched-calibration-qwen3-4b-summary.json"
 }

@@ -18,13 +18,17 @@ REPLICA = "checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276"
 
 
 def commands(*, precision_sweep=False):
-    """Keep the rollout, export and conversion jobs sequential across the two images."""
-    def job(image, command):
-        return ["run", "--env", "main", f"scripts/modal_b200.py::{image}", "--command", command]
-
+    """Standalone preparation also creates the volume and uploads the panels."""
     yield "volume", ["volume", "create", "--env", "main", VOLUME]
     for name, path in (("standard", STANDARD), ("calibration", CALIBRATION)):
         yield name, ["volume", "put", "--env", "main", VOLUME, path, f"/{path}"]
+    yield from checkpoint_jobs(precision_sweep=precision_sweep)
+
+
+def checkpoint_jobs(*, precision_sweep=False):
+    """Keep the rollout, export and conversion jobs sequential across the two images."""
+    def job(image, command):
+        return ["run", "--env", "main", f"scripts/modal_b200.py::{image}", "--command", command]
 
     # The BF16 arm needs no draft or replica checkpoint. Use its full records, not smoke rows.
     yield "bf16", job("serve", f"-m sglang_engine.exp2_runner table1 --study {STUDY} "

@@ -16,6 +16,15 @@ def read(folder: Path, name: str) -> list[dict[str, str]]:
     return rows
 
 
+def by_arm(folder: Path, name: str) -> dict[str, dict[str, str]]:
+    """Only for tables with one measurement per arm, not per-dataset results."""
+    rows = read(folder, name)
+    indexed = {row["arm"]: row for row in rows}
+    if len(indexed) != len(rows):
+        raise ValueError(f"Duplicate arm in {name}")
+    return indexed
+
+
 def write(stream, rows):
     rows = list(rows)
     if not rows:

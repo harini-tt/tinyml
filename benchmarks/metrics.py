@@ -15,6 +15,11 @@ def _validate_provenance(records):
         raise ValueError("Records must share the same study settings and prompt manifest")
 
 
+def _complete_repetitions(rows):
+    return (all(r["expected_repetitions"] == len(rows) for r in rows)
+            and {r["repetition"] for r in rows} == set(range(len(rows))))
+
+
 def lock_schedules(records: list[dict]) -> dict:
     if not records or any(r["phase"] != "tune" or r["split"] != "calibration" for r in records):
         raise ValueError("Schedule selection requires calibration-only tuning records")
@@ -32,16 +37,19 @@ def lock_schedules(records: list[dict]) -> dict:
         valid = []
         for schedule, rows in candidates.items():
             # exact_match is a diagnostic (near-tie flips vs. a separate BF16 run), not a gate.
-            if any(r["status"] != "ok" for r in rows):
-                continue
-            if {r["prompt_id"] for r in rows} != all_prompts:
+            if any(r["status"] != "ok" or r["latency_s"] is None
+                   or not math.isfinite(r["latency_s"]) or r["latency_s"] <= 0 for r in rows):
                 continue
             by_prompt = defaultdict(list)
             by_trial = defaultdict(list)
             for row in rows:
                 by_prompt[row["prompt_id"]].append(row["latency_s"])
                 by_trial[(row["trial"]["index"], row["prompt_id"])].append(row)
-            if any(len(rs) != rs[0]["expected_repetitions"] for rs in by_trial.values()):
+            # The grid can cycle. Each trial must independently cover the full panel.
+            trial_count = len({index for index, _ in by_trial})
+            if len(by_trial) != trial_count * len(all_prompts):
+                continue
+            if any(not _complete_repetitions(rs) for rs in by_trial.values()):
                 continue
             cost = sum(mean(times) for times in by_prompt.values())
             valid.append((cost, schedule))
@@ -56,10 +64,8 @@ def _prompt_means(rows: list[dict]) -> dict:
         grouped[row["prompt_id"]].append(row)
     result = {}
     for prompt_id, repetitions in grouped.items():
-        if len(repetitions) != repetitions[0]["expected_repetitions"]:
-            raise ValueError(f"Incomplete timing repetitions for {prompt_id}")
-        if len({r["repetition"] for r in repetitions}) != len(repetitions):
-            raise ValueError(f"Duplicate timing repetitions for {prompt_id}")
+        if not _complete_repetitions(repetitions):
+            raise ValueError(f"Incomplete or duplicate timing repetitions for {prompt_id}")
         passed = [r["correct"] for r in repetitions]
         if any(value is None for value in passed):
             raise ValueError("Task accuracy is unscored; import executed HumanEval grades first")

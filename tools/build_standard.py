@@ -19,9 +19,7 @@ from pathlib import Path
 import random
 import re
 
-from benchmarks.datasets import format_prompt
 from steve.utils import read_jsonl, write_json, write_jsonl
-from sglang_engine import CHECKPOINTS
 from tools.build_untouched import (
     MAX_PROMPT_TOKENS,
     MT_CATEGORIES,

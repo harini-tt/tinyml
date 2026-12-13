@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from analysis import generate_tables
+from experiments import batch_scaling
+from experiments._tables import DATA
 from scripts import quantize_replica
 from steve.config import load_study
 
@@ -32,6 +34,34 @@ def test_reports_match_curated_references_and_refuse_overwrite(tmp_path):
         assert not ({"job", "gpu_uuid", "prompt", "completion"} & rows[0].keys())
     with pytest.raises(FileExistsError):
         generate_tables.generate(out)
+
+
+def test_reference_check_requires_complete_byte_identical_csv_set(tmp_path):
+    out = tmp_path / "tables"
+    reference = ROOT / "results/reference"
+    generate_tables.generate(out)
+    generate_tables.verify(out, reference)
+    table = out / "accuracy.csv"
+    table.rename(out / "unexpected.csv")
+    with pytest.raises(ValueError, match="missing=.*accuracy.csv.*unexpected.csv"):
+        generate_tables.verify(out, reference)
+    (out / "unexpected.csv").rename(table)
+    table.write_bytes(table.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="accuracy.csv differs"):
+        generate_tables.verify(out, reference)
+
+
+def test_batch_report_rejects_duplicate_and_unpaired_measurements(tmp_path):
+    batch = (DATA / "table_bsz_standard.csv").read_text()
+    intervals = (DATA / "batch_intervals.csv").read_text().splitlines(keepends=True)
+    (tmp_path / "table_bsz_standard.csv").write_text(batch)
+    path = tmp_path / "batch_intervals.csv"
+    path.write_text("".join(intervals + intervals[1:2]))
+    with pytest.raises(ValueError, match="Duplicate arm"):
+        list(batch_scaling.table(tmp_path))
+    path.write_text("".join(intervals[:-1]))
+    with pytest.raises(ValueError, match="confidence intervals"):
+        list(batch_scaling.table(tmp_path))
 
 
 def test_reproduction_refuses_existing_output_from_another_directory(tmp_path):
