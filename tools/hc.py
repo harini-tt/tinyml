@@ -6,9 +6,9 @@
         --trial MODE:HEAD:REPLICA:BLOCK:CAP:DELTA ... [--no-reference] [--phase evaluation]
 
 `variant` writes experiments/studies/study.hc.NAME.toml, uploaded directly by
-scripts/modal_b200.py. `plan` writes
-experiments/plans/NAME.jsonl (tracked) and runs/NAME.jsonl, with a plain BF16 trial first
-unless --no-reference is given. tools/launch.sh puts both in place before a run.
+scripts/modal_b200.py. Generate a plan before using tools/launch.sh: `plan` writes
+experiments/plans/NAME.jsonl and runs/NAME.jsonl, with a plain BF16 trial first
+unless --no-reference is given.
 """
 
 import argparse

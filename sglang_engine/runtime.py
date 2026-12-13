@@ -406,20 +406,6 @@ class SGLangRuntime(Runtime):
             self._vocab = len(self.tokenizer)
         return self._vocab
 
-    def encode(self, prompt: str, thinking: bool) -> Tokens:
-        return tuple(
-            self.tokenizer.apply_chat_template(
-                [{"role": "user", "content": prompt}],
-                tokenize=True,
-                return_dict=False,
-                add_generation_prompt=True,
-                enable_thinking=thinking,
-            )
-        )
-
-    def decode(self, tokens: Tokens) -> str:
-        return self.tokenizer.decode(tokens, skip_special_tokens=True)
-
     # --- Generation -------------------------------------------------------------------
 
     def generate(self, experiment, prefix, schedule: Schedule, max_new_tokens):

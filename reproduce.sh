@@ -50,9 +50,6 @@ else
 fi
 
 echo "Rendering shipped measurements offline in $out"
-"$python" -m analysis.generate_tables --output "$out/tables"
-for table in "$out"/tables/*.csv; do
-  cmp "results/reference/${table##*/}" "$table"
-done
+"$python" -m analysis.generate_tables --output "$out/tables" --reference results/reference
 "$python" -m analysis.generate_figures --output "$out/figures"
 echo "Reference tables match. See $out/tables and $out/figures."

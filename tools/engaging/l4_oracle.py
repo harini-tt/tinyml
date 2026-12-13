@@ -1,7 +1,5 @@
 """Adjudicate frozen L4 smoke outputs at their original histories in independent precision/shape controls."""
 import argparse
-from collections import defaultdict
-import json
 import os
 from pathlib import Path
 
@@ -12,6 +10,12 @@ from steve.utils import read_jsonl, write_json
 from sglang_engine import CHECKPOINTS
 from tools.engaging.fidelity import score_logits,summarize_row
 from tools.engaging_bench import TARGET,check_records,digest,panel
+
+
+def vector(model, history):
+    inp = torch.tensor([history], device="cuda")
+    return model(input_ids=inp, use_cache=False, logits_to_keep=1).logits[0, -1]
+
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -44,11 +48,8 @@ def main():
             dtype=dtype,device_map={"":"cuda:0"},attn_implementation="sdpa").eval()
         stops=model.generation_config.eos_token_id
         eos={stops} if isinstance(stops,int) else set(stops)
-        def vector(history):
-            inp=torch.tensor([history],device="cuda")
-            return model(input_ids=inp,use_cache=False,logits_to_keep=1).logits[0,-1]
         with torch.inference_mode():
-            test=vector(next(iter(histories.values())))
+            test=vector(model, next(iter(histories.values())))
             bad=float((test.max()-test.min()).item())
             if bad<=1.25: raise ValueError("Failed negative wrong-token control")
             full={}
@@ -73,7 +74,7 @@ def main():
                     full[label]=records
             prefix=[]
             for (label,pid,pos),(chosen,hist,original) in targets.items():
-                logits=vector(hist)
+                logits=vector(model, hist)
                 top=int(logits.argmax())
                 prefix.append(dict(method=label,prompt_id=pid,position=pos,chosen=chosen,argmax=top,
                     full_sequence_bf16_gap=original,gap=float(logits[top].float()-logits[chosen].float())))

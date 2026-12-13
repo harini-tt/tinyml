@@ -1,1 +1,0 @@
-{"experiment": {"model": "qwen3_8b", "mode": "head_to_replica", "head_precision": "bf16", "replica_precision": "nvfp4", "delta": 0.0}, "schedule": {"block_size": 16, "buffer_cap": 32, "round_budget": null}, "phase": "evaluation", "index": 0, "verification_width": null}

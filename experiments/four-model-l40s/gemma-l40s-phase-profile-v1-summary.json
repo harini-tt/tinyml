@@ -253,8 +253,6 @@
     }
   },
   "provenance": {
-    "modal_app": "ap-vjENCKv2Y3LemnBqOv2Wpg",
-    "volume_path": "runs/gemma-l40s-phase-profile-v1/attempt-f89104fcecab",
     "summary_recovered_from_committed_artifacts": true,
     "artifact_sha256": {
       "timing/direct_stock_d0/meta.json": "62682ce76d67cc3c4b8565fea68a1b307cd7952567900a50277d7555dccde710",

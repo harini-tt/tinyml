@@ -1,4 +1,4 @@
-# GPU machine only (Linux, CUDA 13, NVIDIA B200). Do not install into the macOS dev venv:
+# GPU serving only (Linux, CUDA 13; release runs use L40S). Do not install into the macOS dev venv:
 # `tests/test_sglang_engine.py` needs none of this.
 #
 # These are the exact commits sglang_engine/ was written against; file/line citations in

@@ -1,6 +1,7 @@
 """The trace replays in tools/analyze.py, on a request small enough to follow by hand."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 
@@ -10,6 +11,26 @@ def load_analyze():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_analysis_renders_saved_tables_and_rebuilds_from_measurements(tmp_path, capsys):
+    analyze = load_analyze()
+    analyze.REPO = tmp_path
+    out = tmp_path / "experiments/tables/analysis.json"
+    out.parent.mkdir(parents=True)
+    saved = '{"rounds": [{"run": "saved"}]}'
+    out.write_text(saved)
+    analyze.tables = lambda: {"rounds": []}
+    analyze.main()
+    assert "`saved`" in capsys.readouterr().out
+    assert out.read_text() == saved
+
+    measured = {"rounds": [{"run": "measured"}]}
+    analyze.tables = lambda: measured
+    analyze.main()
+    assert "`measured`" in capsys.readouterr().out
+    assert json.loads(out.read_text()) == measured
+    assert not (tmp_path / "docs").exists()
 
 
 def request():

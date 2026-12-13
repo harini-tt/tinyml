@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
-"""Build a SYNTHETIC demo timeline from the non-streaming exp3_delta_c records.
+"""Build a synthetic layout preview from non-streaming Qwen3-8B records.
 
-The real timelines come from streaming captures (demo/data/captures/). This one
-only exists so the renderer can be developed before those land: the records
-have the full completion, token count, latency and TTFT for each arm, but no
-per-chunk times, so the chunk times are interpolated:
+Use a Standard main comparison directory for --results. The records have
+completion text, token counts, latency and TTFT, but no per-chunk times.
+This helper interpolates them for renderer tests:
 
   bf16   : one token per step, evenly spaced between TTFT and latency
   dflash : first token at TTFT, then spec_verify_ct equal-ish chunks
   ours   : first token at TTFT, then hierarchy_outer_checks equal-ish chunks
 
-Text is split across chunks by characters, proportional to tokens.
-
-Usage:
-  uv run --no-project python demo/render/synthetic_timeline.py \
-      --prompt-id gsm8k/0a2730fdc05ef2ed --out demo/data/synthetic_timeline.json
+Text is split across chunks by characters, proportional to tokens. Use the
+timelines in demo/data/captures/ for measured streaming times.
 """
 import argparse
 import json
@@ -22,9 +18,8 @@ import statistics
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-RESULTS = REPO / ".results" / "exp3_delta_c"
 MANIFEST = REPO / "data" / "manifests" / "standard_v1.jsonl"
-ARM_DIRS = {"bf16": "bf16", "dflash": "direct_d1", "ours": "hier_k64_d1"}
+ARM_DIRS = {"bf16": "bf16", "dflash": "direct_d1", "ours": "hier_d1"}
 POOLED = {
     "vs_dflash": 1.68,
     "vs_bf16": 5.97,
@@ -34,7 +29,7 @@ POOLED = {
 
 def load_records(arm_dir, prompt_id):
     out = []
-    with open(RESULTS / arm_dir / "records.jsonl") as f:
+    with (arm_dir / "records.jsonl").open() as f:
         for line in f:
             r = json.loads(line)
             if r.get("prompt_id") == prompt_id and "completion" in r:
@@ -76,10 +71,13 @@ def make_events(text, tokens, ttft, latency, n_chunks):
     return events
 
 
-def build(prompt_id):
+def build(prompt_id, results):
     arms, medians, reps = {}, {}, None
     for arm, d in ARM_DIRS.items():
-        recs = load_records(d, prompt_id)
+        directory = results / d
+        if arm == "ours" and not directory.exists() and (results / "hier_k64_d1").is_dir():
+            directory = results / "hier_k64_d1"
+        recs = load_records(directory, prompt_id)
         r = recs[0]
         text, toks = r["completion"], int(r["completion_tokens"])
         ttft, lat = float(r["ttft_s"]), float(r["latency_s"])
@@ -102,7 +100,7 @@ def build(prompt_id):
         "gpu": "NVIDIA L40S",
         "delta": 1.0,
         "buffer": 64,
-        "source": "synthetic from .results/exp3_delta_c (non-streaming records; chunk times interpolated)",
+        "source": "synthetic (non-streaming records; chunk times interpolated)",
         "arms": arms,
         "median_of_reps": {
             "bf16_s": medians["bf16"],
@@ -118,10 +116,11 @@ def build(prompt_id):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--results", type=Path, required=True, help="Directory containing the per-method records")
     ap.add_argument("--prompt-id", default="gsm8k/0a2730fdc05ef2ed")
-    ap.add_argument("--out", default=str(REPO / "demo" / "data" / "synthetic_timeline.json"))
+    ap.add_argument("--out", default=str(REPO / "demo" / "out" / "synthetic_timeline.json"))
     a = ap.parse_args()
-    tl = build(a.prompt_id)
+    tl = build(a.prompt_id, a.results)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(tl, indent=1, ensure_ascii=False))
     print(

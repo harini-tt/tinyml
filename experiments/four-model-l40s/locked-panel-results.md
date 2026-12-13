@@ -19,17 +19,17 @@ Completion-time speedup is total DFlash completion time divided by total hierarc
 | Gemma 4 12B | HumanEval | 128 | 0.89× (0.81–0.99) | 0.88× | 5.43 | 24.71 | 123/128 |
 | Gemma 4 12B | MT-Bench first turn | 40 | 0.45× (0.41–0.52) | 0.46× | 2.18 | 12.36 | 10/40 |
 
-Across the 296 prompts, every hierarchy took longer than DFlash. Qwen3-8B had the strongest math result at 1.14× completion-time speedup. Llama was near parity on math and code. Every model was slower on chat despite accepting more tokens per BF16 check. Exact output agreement measures token equality and does not score answer quality.
+Across the 296 prompts, every hierarchy took longer than DFlash. Qwen3-8B had the strongest math result at 1.14× completion-time speedup. Llama was near parity on math and code. Every model was slower on chat despite accepting more tokens per BF16 check. Exact output agreement measures token equality and does not score answer quality. [Per-model measurements](locked-panel-results.json)
 
-| Model | Overall completion-time speedup | Overall throughput speedup | Run |
-|---|---:|---:|---|
-| Qwen3-8B | 0.86× | 0.88× | [Modal run](https://modal.com/apps/amogus/main/ap-P9fdtNJXGnDwhLSAJW6YMD) |
-| Qwen3-4B | 0.59× | 0.58× | [Modal run](https://modal.com/apps/amogus/main/ap-6rlcui0OYjeE9tN3ouEFFh) |
-| Llama 3.1 8B | 0.86× | 0.91× | [Modal run](https://modal.com/apps/amogus/main/ap-IZNauoBj9iaJel7POwMUeA) |
-| Gemma 4 12B | 0.66× | 0.66× | [Modal run](https://modal.com/apps/amogus/main/ap-K4DwXhFK4ZVe7VodOraGn0) |
+| Model | Overall completion-time speedup | Overall throughput speedup |
+|---|---:|---:|
+| Qwen3-8B | 0.86× | 0.88× |
+| Qwen3-4B | 0.59× | 0.58× |
+| Llama 3.1 8B | 0.86× | 0.91× |
+| Gemma 4 12B | 0.66× | 0.66× |
 
 ## Full-split follow-up
 
-The locked inputs match the pinned sources by prompt content as well as ID. If the full run uses the same settings and first-turn chat format, 1,191 GSM8K, 36 HumanEval, and 40 chat prompts remain per model. The [full-split map](full-split-map.json) lists every remaining ID and the known calibration overlaps. Thirty-six HumanEval prompts and 272 GSM8K prompts outside the panel overlap with one or more of the tested checkpoint calibration sets. Excluding that union leaves 919 further GSM8K and 40 further chat prompts, with the common calibration-disjoint HumanEval split already covered.
+The locked inputs match the pinned sources by prompt content as well as ID. The full evaluation added 1,191 GSM8K, 36 HumanEval and 40 first-turn chat prompts per model. The [full-split map](full-split-map.json) lists the additional IDs and the known calibration overlaps. Thirty-six HumanEval prompts and 272 GSM8K prompts outside the panel overlap with one or more of the tested checkpoint calibration sets. Excluding that union leaves 919 further GSM8K and 40 further chat prompts, with the common calibration-disjoint HumanEval split already covered.
 
 The subsequent full-split runs are complete. The [experiment summary](experiment-1-summary.md#full-evaluation-splits) links the full-split and common calibration-disjoint results.

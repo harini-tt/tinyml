@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from experiments import main_results
-from experiments._tables import DATA, read
+from experiments._tables import DATA, by_arm, read
 from poster.exp1_four_models import plot
 import matplotlib.pyplot as plt
 
@@ -26,7 +26,7 @@ def multibench(data, output):
         ("hier_d1", "Hierarchy, δ = 1", plot.HIERARCHY),
     )
     for ax, (panel, title, tasks) in zip(axes, panels):
-        rows = {r["arm"]: r for r in read(data, f"table_{panel}_12arms")}
+        rows = by_arm(data, f"table_{panel}_12arms")
         for i, (arm, label, color) in enumerate(methods):
             x = [j + (i - 1.5) * .2 for j in range(len(tasks))]
             y = [float(rows[arm][f"{task}_speedup_vs_bf16"]) for task in tasks]

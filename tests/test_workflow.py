@@ -1,4 +1,4 @@
-"""Regression checks for the experiment scaffold."""
+"""Regression checks for calibration, evaluation and grading."""
 
 from dataclasses import replace
 
@@ -106,6 +106,33 @@ def test_preparation_failure_stays_in_denominator(tmp_path, monkeypatch):
     comparison = paired_comparison(reference, rows, samples=10)
     assert comparison["accuracy_loss"] == 1
     assert comparison["speedup"] is None
+
+
+@pytest.mark.parametrize("bad", [
+    {"repetition": 0}, {"repetition": 2}, {"expected_repetitions": 3},
+    {"latency_s": 0}, {"latency_s": float("inf")}, {"latency_s": float("nan")},
+])
+def test_invalid_timing_cannot_win_calibration_or_enter_comparison(bad):
+    trial = Trial(Experiment("toy", "direct", "bf16"), Schedule(block_size=2), "tune")
+    row = dict(phase="tune", split="calibration", study_sha256="a", manifest_sha256="b",
+               trial=trial.to_dict(), prompt_id="p", status="ok", correct=True,
+               expected_repetitions=2, repetition=0, latency_s=1)
+    valid = [row, dict(row, repetition=1)]
+    broken = [row, {**valid[1], **bad}]
+    assert lock_schedules(valid) == {trial.experiment.key: row["trial"]["schedule"]}
+    assert lock_schedules(broken) == {}
+    with pytest.raises(ValueError, match="repetitions|latency"):
+        paired_comparison(valid, broken, samples=1)
+
+
+def test_repeated_tuning_trials_cannot_cover_each_others_missing_prompts():
+    trial = Trial(Experiment("toy", "direct", "bf16"), Schedule(block_size=2), "tune")
+    rows = [dict(phase="tune", split="calibration", study_sha256="a", manifest_sha256="b",
+                 trial=replace(trial, index=index).to_dict(), prompt_id=pid, status="ok",
+                 expected_repetitions=1, repetition=0, latency_s=1)
+            for index in range(2) for pid in ("p", "q")]
+    assert lock_schedules(rows) == {trial.experiment.key: rows[0]["trial"]["schedule"]}
+    assert lock_schedules(rows[1:]) == {}
 
 
 def test_exact_mode_mismatch_is_a_diagnostic_not_an_error(tmp_path, monkeypatch):

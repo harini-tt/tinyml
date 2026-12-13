@@ -1,6 +1,5 @@
 {
-  "gpu": "NVIDIA L40S, GPU-43e426a8-cc43-0ff8-0074-728f2f75dc38",
-  "attempt": "attempt-8e2de6a249a2",
+  "gpu": "NVIDIA L40S",
   "manifest_sha256": "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed",
   "panel_prompts": 256,
   "comparisons": [

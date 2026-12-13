@@ -2,25 +2,22 @@
 
 from statistics import mean
 
-from experiments._tables import read, report
+from experiments._tables import by_arm, report
 
 
 def table(data):
     """Calculate percentage-point changes from BF16 and the unweighted five-task mean."""
     changes = {}
-    for panel in ("standard", "ood"):
-        rows = read(data, f"table_{panel}_12arms")
-        reference = next(row for row in rows if row["arm"] == "bf16")
-        for row in rows:
-            scores = changes.setdefault(row["arm"], {})
-            for key in row:
-                if key.endswith("_accuracy_pct"):
-                    scores[key.removesuffix("_accuracy_pct") + "_pp"] = (
-                        float(row[key]) - float(reference[key])
-                    )
+    for panel, tasks in (("standard", ("gsm8k", "humaneval", "mbpp")), ("ood", ("svamp", "bigcodebench"))):
+        rows = by_arm(data, f"table_{panel}_12arms")
+        if "bf16" not in rows or (changes and rows.keys() != changes.keys()):
+            raise ValueError(f"Expected BF16 and matching methods on both panels: {panel}")
+        for arm, row in rows.items():
+            scores = changes.setdefault(arm, {})
+            for task in tasks:
+                key = f"{task}_accuracy_pct"
+                scores[f"{task}_pp"] = float(row[key]) - float(rows["bf16"][key])
     for arm, scores in changes.items():
-        if len(scores) != 5:
-            raise ValueError(f"Incomplete task comparison for {arm}")
         yield {"arm": arm, **{k: f"{v:.2f}" for k, v in scores.items()},
                "mean_pp": f"{mean(scores.values()):.3f}"}
 

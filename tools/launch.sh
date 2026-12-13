@@ -2,7 +2,8 @@
 # tools/launch.sh NAME GPU STUDY PLAN MANIFEST
 #   Run one plan on a Modal GPU. Results land in runs/NAME on the Modal Volume and the
 #   console log in .results/logs/NAME.log. Example:
-#     tools/launch.sh l40s_8b L40S study.hc.l40s-8b.toml l40s_8b_plan calibration
+#     uv run --locked python tools/hc.py plan direct_8b --study configs/study.sglang.a16.toml --trial direct:bf16::16:16:0
+#     tools/launch.sh direct_8b B200 study.sglang.a16.toml direct_8b calibration
 #   GPU is a Modal GPU type (B200, H200, H100, A100-80GB, L40S, A10G, L4).
 #   STUDY is a study*.toml basename or path in configs/ or experiments/studies/.
 #   PLAN is experiments/plans/PLAN.jsonl (made by tools/hc.py plan).

@@ -2,7 +2,7 @@
 
 **Completed November 29, 2026.** All four models completed the full-split evaluation, including the 296-prompt comparison.
 
-We compare one-server hierarchical speculative decoding against plain DFlash on one NVIDIA L40S per paired shard. Both methods process the same prompts at batch size 1, with a 4,096-token study context and a 2,048-token generation cap. The hierarchy uses a 48-token buffer and exact BF16 verification. Qwen3-4B runs the hierarchy with scheduler overlap disabled for stability. [Setup and run commands](reproduction.md)
+We compare one-server hierarchical speculative decoding against plain DFlash on one NVIDIA L40S per paired shard. Both methods process the same prompts at batch size 1, with a 4,096-token study context and a 2,048-token generation cap. The hierarchy uses a 48-token buffer and exact BF16 verification. Qwen3-4B runs the hierarchy with scheduler overlap disabled for stability. [Measurement methods](reproduction.md)
 
 Completion-time speedup is total DFlash completion time divided by total hierarchy completion time. Values above 1.00× favor the hierarchy. Acceptance length is the number of accepted candidate tokens per BF16 verification call, excluding correction and bonus tokens. Hierarchy acceptance comes from a separate trace pass.
 
@@ -58,10 +58,10 @@ The follow-up uses the 464-prompt Standard panel from the paper suite. Each mode
 | Llama 3.1 8B | 1.34× (1.29–1.39) | 1.24× (1.20–1.28) | 1.80× (1.71–1.89) | 14.21 / 44.33 | [Saved report](fourmodel-tuned-v1-llama31-8b-summary.json) |
 | Gemma 4 12B | 0.96× (0.92–1.02) | 0.92× (0.88–0.97) | 0.94× (0.87–1.01) | 16.80 / 34.91 | [Saved report](fourmodel-tuned-v1-gemma4-12b-summary.json) |
 
-All 464 traced hierarchy outputs matched the timed outputs under each policy for all four models. The Qwen3-8B row comes from the team's `exp2_std_table1` run on the identical manifest. Llama reached 1.19× stock DFlash on exact chat and 1.66× tuned relaxed DFlash on relaxed chat. Qwen3-4B reached 1.24× stock DFlash on exact GSM8K and 0.88× on exact chat. Gemma reached 1.38× stock DFlash on exact GSM8K, 1.30× on MBPP, and 0.81× on chat. Under relaxed verification, Gemma reached 1.47× tuned relaxed DFlash on GSM8K, 1.41× on MBPP, and 0.76× on chat.
+All 464 traced hierarchy outputs matched the timed outputs under each policy for all four models. The Qwen3-8B row comes from the main paper evaluation on the identical manifest. Llama reached 1.19× stock DFlash on exact chat and 1.66× tuned relaxed DFlash on relaxed chat. Qwen3-4B reached 1.24× stock DFlash on exact GSM8K and 0.88× on exact chat. Gemma reached 1.38× stock DFlash on exact GSM8K, 1.30× on MBPP, and 0.81× on chat. Under relaxed verification, Gemma reached 1.47× tuned relaxed DFlash on GSM8K, 1.41× on MBPP, and 0.76× on chat.
 
 ### Presentation figures
 
-- [Four-model speedup and acceptance length](../../poster/exp1_four_models/fig_l40s_four_model.pdf) shows aggregate completion-time ratios with paired 95% intervals and measured accepted candidate tokens per BF16 check. The exact series uses stock DFlash. The relaxed series uses tuned relaxed DFlash at a one-nat threshold.
-- [Speedup by benchmark](../../poster/exp1_four_models/fig_l40s_speedup_by_benchmark.pdf) breaks the same comparisons down by dataset. The MT-Bench panel covers first turns only.
-- [Figure data](plots/l40s_four_model_data.csv) records each estimate, interval, comparison baseline, and source report. Rebuild the figures with `python plot_tuned_transfer.py` from the experiment folder in an environment with Matplotlib.
+- [Four-model speedup and acceptance length](plots/fig_l40s_four_model.pdf) shows aggregate completion-time ratios with paired 95% intervals and measured accepted candidate tokens per BF16 check. The exact series uses stock DFlash. The relaxed series uses tuned relaxed DFlash at a one-nat threshold.
+- [Speedup by benchmark](plots/fig_l40s_speedup_by_benchmark.pdf) breaks the same comparisons down by dataset. The MT-Bench panel covers first turns only.
+- [Figure data](plots/l40s_four_model_data.csv) records each estimate, interval, comparison baseline, and source report. See the [offline report instructions](README.md#read-the-results) to generate the paper figures.

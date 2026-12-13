@@ -1,4 +1,4 @@
-"""Modal-native Experiment #2 orchestrator for single-GPU Table 1 (B=1) and Table 2 (B=1,2,4).
+"""Single-GPU orchestrator for Table 1 (B=1) and Table 2 (B=1,2,4,8).
 
 Subcommands:
     python -m sglang_engine.exp2_runner table1 --study experiments/studies/study.exp2.l40s.toml \
@@ -55,7 +55,7 @@ BATCH_COUNTS = {
     "translation": 32,
 }
 
-BATCH_DATASETS = ("svamp", "bigcodebench", "chat", "translation")
+BATCH_DATASETS = tuple(BATCH_COUNTS)
 
 STANDARD_BATCH_COUNTS = {
     "gsm8k": 64,
@@ -64,7 +64,7 @@ STANDARD_BATCH_COUNTS = {
     "chat": 64,
 }
 
-STANDARD_BATCH_DATASETS = ("gsm8k", "humaneval", "mbpp", "chat")
+STANDARD_BATCH_DATASETS = tuple(STANDARD_BATCH_COUNTS)
 
 
 def _write_json_overwrite(path: Path, value) -> None:
@@ -113,125 +113,40 @@ class ArmConfig:
 
 
 def table1_arms() -> dict[str, ArmConfig]:
-    """All 12 Table 1 arms (B = 1) covering BF16, Stock/Tuned/Lossy DFlash, QuantSpec, Unchecked 4-bit, and Ours."""
+    """The 12 single-request methods, in measurement order."""
+    direct = ArmConfig("direct_d0", "direct", "int8", None, "draft-w8")
+    exact = ArmConfig(
+        "hier_d0", "head_to_replica", "int4", "nvfp4", "hier",
+        buffer_cap=48, early_risk=True, shared_prefill=True, disable_overlap=True,
+        context_length=1280,
+    )
+    lossy = replace(exact, name="hier_d1", delta=1.0, buffer_cap=64, early_risk=False)
     arms = (
-        ArmConfig(
-            name="bf16",
-            mode="bf16_ar",
-            head_precision=None,
-            replica_precision=None,
-            hier_mode="off",
-        ),
-        ArmConfig(
-            name="direct_stock_d0",
-            mode="direct",
-            head_precision="bf16",
-            replica_precision=None,
-            hier_mode="off",
-            delta=0.0,
-        ),
-        ArmConfig(
-            name="direct_d0",
-            mode="direct",
-            head_precision="int8",
-            replica_precision=None,
-            hier_mode="draft-w8",
-            delta=0.0,
-        ),
-        ArmConfig(
-            name="direct_ties",
-            mode="direct",
-            head_precision="int8",
-            replica_precision=None,
-            hier_mode="draft-w8",
-            delta=0.0001,
-        ),
-        ArmConfig(
-            name="direct_d05",
-            mode="direct",
-            head_precision="int8",
-            replica_precision=None,
-            hier_mode="draft-w8",
-            delta=0.5,
-        ),
-        ArmConfig(
-            name="direct_d1",
-            mode="direct",
-            head_precision="int8",
-            replica_precision=None,
-            hier_mode="draft-w8",
-            delta=1.0,
-        ),
-        ArmConfig(
-            name="quantspec_g8",
-            mode="bf16_ar",
-            head_precision=None,
-            replica_precision=None,
-            hier_mode="off",
-            standalone_gamma=8,
-            standalone_draft_model=QUANTSPEC_DRAFT_MODEL,
-        ),
-        ArmConfig(
-            name="replica_dflash",
-            mode="head_to_replica",
-            head_precision="int4",
-            replica_precision="nvfp4",
-            hier_mode="off",
-        ),
-        ArmConfig(
-            name="hier_d0",
-            mode="head_to_replica",
-            head_precision="int4",
-            replica_precision="nvfp4",
-            hier_mode="hier",
-            delta=0.0,
-            buffer_cap=48,
-            early_risk=True,
-            shared_prefill=True,
-            disable_overlap=True,
-            context_length=1280,
-        ),
-        ArmConfig(
-            name="hier_ties",
-            mode="head_to_replica",
-            head_precision="int4",
-            replica_precision="nvfp4",
-            hier_mode="hier",
-            delta=0.0001,
-            buffer_cap=48,
-            early_risk=True,
-            shared_prefill=True,
-            disable_overlap=True,
-            context_length=1280,
-        ),
-        ArmConfig(
-            name="hier_d05",
-            mode="head_to_replica",
-            head_precision="int4",
-            replica_precision="nvfp4",
-            hier_mode="hier",
-            delta=0.5,
-            buffer_cap=64,
-            early_risk=False,
-            shared_prefill=True,
-            disable_overlap=True,
-            context_length=1280,
-        ),
-        ArmConfig(
-            name="hier_d1",
-            mode="head_to_replica",
-            head_precision="int4",
-            replica_precision="nvfp4",
-            hier_mode="hier",
-            delta=1.0,
-            buffer_cap=64,
-            early_risk=False,
-            shared_prefill=True,
-            disable_overlap=True,
-            context_length=1280,
-        ),
+        ArmConfig("bf16", "bf16_ar", None, None, "off"),
+        ArmConfig("direct_stock_d0", "direct", "bf16", None, "off"),
+        direct,
+        replace(direct, name="direct_ties", delta=0.0001),
+        replace(direct, name="direct_d05", delta=0.5),
+        replace(direct, name="direct_d1", delta=1.0),
+        ArmConfig("quantspec_g8", "bf16_ar", None, None, "off",
+                  standalone_gamma=8, standalone_draft_model=QUANTSPEC_DRAFT_MODEL),
+        ArmConfig("replica_dflash", "head_to_replica", "int4", "nvfp4", "off"),
+        exact,
+        replace(exact, name="hier_ties", delta=0.0001),
+        replace(lossy, name="hier_d05", delta=0.5),
+        lossy,
     )
     return {arm.name: arm for arm in arms}
+
+
+def matched_direct(arm: ArmConfig, *, batch: bool) -> str | None:
+    """Table 1 calls the near-tie control direct_ties; the slack sweep calls it direct_dties."""
+    if arm.hier_mode != "hier":
+        return None
+    tag = delta_tag(arm.delta)
+    if batch:
+        return f"direct_w8_int8_d{tag}_b{arm.batch_size}"
+    return "direct_ties" if arm.name == "hier_ties" else f"direct_d{tag}"
 
 
 SWEEPS = ("slack-low", "slack-high", "buffer-exact", "buffer-risk", "buffer-lossy", "precision")
@@ -275,124 +190,29 @@ def batch_arms(
         raise ValueError(f"Unsupported deltas: {deltas}")
 
     max_tokens = 16384 if max(batch_sizes) >= 8 else 12288
+    base = table1_arms()
     arms: list[ArmConfig] = []
 
     for delta in deltas:
         tag = delta_tag(delta)
-        if delta == 0.0:
-            for batch_size in batch_sizes:
-                arms.extend([
-                    ArmConfig(
-                        name=f"bf16_b{batch_size}",
-                        mode="bf16_ar",
-                        head_precision=None,
-                        replica_precision=None,
-                        hier_mode="off",
-                        max_total_tokens=max_tokens,
-                        batch_size=batch_size,
-                    ),
-                    ArmConfig(
-                        name=f"direct_w8_int8_d0_b{batch_size}",
-                        mode="direct",
-                        head_precision="int8",
-                        replica_precision=None,
-                        hier_mode="draft-w8",
-                        delta=0.0,
-                        max_total_tokens=max_tokens,
-                        batch_size=batch_size,
-                    ),
-                    ArmConfig(
-                        name=f"r3_hier_w8_int4_d0_b{batch_size}",
-                        mode="head_to_replica",
-                        head_precision="int4",
-                        replica_precision="nvfp4",
-                        hier_mode="hier",
-                        delta=0.0,
-                        buffer_cap=48,
-                        early_risk=False,
-                        shared_prefill=False,
-                        fixed_rounds=3,
-                        disable_overlap=True,
-                        context_length=1280,
-                        max_total_tokens=max_tokens,
-                        batch_size=batch_size,
-                    ),
-                    ArmConfig(
-                        name=f"replica_dflash_w8_int4_b{batch_size}",
-                        mode="head_to_replica",
-                        head_precision="int4",
-                        replica_precision="nvfp4",
-                        hier_mode="off",
-                        max_total_tokens=max_tokens,
-                        batch_size=batch_size,
-                    ),
-                ])
-            arms.append(
-                ArmConfig(
-                    name="hier_full_d0_b1",
-                    mode="head_to_replica",
-                    head_precision="int4",
-                    replica_precision="nvfp4",
-                    hier_mode="hier",
-                    delta=0.0,
-                    buffer_cap=48,
-                    early_risk=True,
-                    shared_prefill=True,
-                    disable_overlap=True,
-                    context_length=1280,
-                    max_total_tokens=max_tokens,
-                    batch_size=1,
-                )
-            )
-        else:
-            use_early_risk = delta <= 0.0001
-            full_cap = 48 if use_early_risk else 64
-            for batch_size in batch_sizes:
-                arms.extend([
-                    ArmConfig(
-                        name=f"direct_w8_int8_d{tag}_b{batch_size}",
-                        mode="direct",
-                        head_precision="int8",
-                        replica_precision=None,
-                        hier_mode="draft-w8",
-                        delta=delta,
-                        max_total_tokens=max_tokens,
-                        batch_size=batch_size,
-                    ),
-                    ArmConfig(
-                        name=f"r4_hier_w8_int4_d{tag}_b{batch_size}",
-                        mode="head_to_replica",
-                        head_precision="int4",
-                        replica_precision="nvfp4",
-                        hier_mode="hier",
-                        delta=delta,
-                        buffer_cap=64,
-                        early_risk=False,
-                        shared_prefill=False,
-                        fixed_rounds=4,
-                        disable_overlap=True,
-                        context_length=1280,
-                        max_total_tokens=max_tokens,
-                        batch_size=batch_size,
-                    ),
-                ])
-            arms.append(
-                ArmConfig(
-                    name=f"hier_full_d{tag}_b1",
-                    mode="head_to_replica",
-                    head_precision="int4",
-                    replica_precision="nvfp4",
-                    hier_mode="hier",
-                    delta=delta,
-                    buffer_cap=full_cap,
-                    early_risk=use_early_risk,
-                    shared_prefill=True,
-                    disable_overlap=True,
-                    context_length=1280,
-                    max_total_tokens=max_tokens,
-                    batch_size=1,
-                )
-            )
+        rounds = 3 if delta == 0 else 4
+        for size in batch_sizes:
+            limits = {"max_total_tokens": max_tokens, "batch_size": size}
+            if delta == 0:
+                arms.append(replace(base["bf16"], name=f"bf16_b{size}", **limits))
+            arms.append(replace(base["direct_d0"], name=f"direct_w8_int8_d{tag}_b{size}",
+                                delta=delta, **limits))
+            arms.append(replace(
+                base["hier_d0" if delta == 0 else "hier_d1"],
+                name=f"r{rounds}_hier_w8_int4_d{tag}_b{size}", delta=delta,
+                early_risk=False, shared_prefill=False, fixed_rounds=rounds, **limits,
+            ))
+            if delta == 0:
+                arms.append(replace(base["replica_dflash"], name=f"replica_dflash_w8_int4_b{size}",
+                                    **limits))
+        # The full B=1 anchor keeps shared prefill and the near-tie early-risk policy.
+        arms.append(replace(base["hier_d0" if delta <= 0.0001 else "hier_d1"],
+                            name=f"hier_full_d{tag}_b1", delta=delta, max_total_tokens=max_tokens))
     return {arm.name: arm for arm in arms}
 
 
@@ -789,7 +609,6 @@ def summarize_hier_trace(
     expected_concurrency: int | None = None,
 ) -> dict:
     """Validate and aggregate hierarchical worker traces (single-request or batched)."""
-    by_rid = {row["request_ids"][0]: row for row in records}
     grouped: dict[str, list[dict]] = defaultdict(list)
     for row in trace_rows:
         grouped[row["request"]].append(row)
@@ -1188,6 +1007,32 @@ def _invoke_logged(
     return text
 
 
+def validate_arm_records(arm, prompts, rows, manifest_sha, groups=None):
+    """Check every measured row and, when present, the wall times counted once per group."""
+    ids = [p["prompt_id"] for p in prompts]
+    if not ids or len(set(ids)) != len(ids) or [r["prompt_id"] for r in rows] != ids:
+        raise ValueError(f"Unpaired or duplicate prompts: {arm.name}")
+    for prompt, row in zip(prompts, rows, strict=True):
+        if not (
+            row["manifest_sha256"] == manifest_sha and row["arm"] == arm.name
+            and row["dataset"] == prompt["dataset"] and row["batch_size"] == arm.batch_size
+            and row["status"] == "ok" and row["backend"]["synthetic"] is False
+            and row["backend"]["backend"] == "sglang" and row["completion_tokens"] > 0
+            and math.isfinite(row["latency_s"]) and row["latency_s"] > 0
+        ):
+            raise ValueError(f"Invalid measurement: {arm.name}/{row['prompt_id']}")
+    if groups is None and arm.batch_size == 1:
+        return
+    batches = group_homogeneous_batches(rows, arm.batch_size)
+    if not groups or len(groups) != len(batches):
+        raise ValueError(f"Missing batch groups: {arm.name}")
+    for batch, group in zip(batches, groups, strict=True):
+        if (group["prompt_ids"] != [r["prompt_id"] for r in batch]
+                or group["dataset"] != batch[0]["dataset"]
+                or any(r["latency_s"] != group["elapsed_s"] for r in batch)):
+            raise ValueError(f"Misaligned batch groups: {arm.name}")
+
+
 def _run_arm_subprocess(
     arm: ArmConfig,
     base_study: dict,
@@ -1198,20 +1043,27 @@ def _run_arm_subprocess(
     smoke: bool = False,
     trace_path: Path | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    if (
-        not smoke
-        and (dest / "meta.json").exists()
-        and (dest / "records.jsonl").exists()
-        and (dest / "groups.json").exists()
-        and (dest / "run.log").exists()
-        and (trace_path is None or trace_path.exists())
-    ):
+    study, trial = build_arm_study(
+        base_study, arm, smoke=smoke, trace_path=str(trace_path) if trace_path else None
+    )
+
+    def load_results():
         rows = read_jsonl(dest / "records.jsonl")
         groups = json.loads((dest / "groups.json").read_text())
-        if len(rows) == len(prompts) and rows and rows[0].get("manifest_sha256") == manifest_sha:
-            verify_arm_log(arm, (dest / "run.log").read_text(errors="replace"), smoke=False)
-            print(f"\n=== [REUSED] {arm.name} (B={arm.batch_size}, n={len(rows)}) ===", flush=True)
-            return rows, groups
+        metadata = json.loads((dest / "meta.json").read_text())
+        study_sha = hashlib.sha256(json.dumps(study, sort_keys=True).encode()).hexdigest()
+        if metadata["arm"] != asdict(arm) or any(r["study_sha256"] != study_sha for r in rows):
+            raise ValueError(f"Conflicting arm or study in {dest}; choose a new output directory")
+        validate_arm_records(arm, prompts, rows, manifest_sha, groups)
+        return rows, groups
+
+    artifacts = ("meta.json", "records.jsonl", "groups.json", "run.log")
+    if (not smoke and all((dest / name).is_file() for name in artifacts)
+            and (trace_path is None or trace_path.is_file())):
+        rows, groups = load_results()
+        verify_arm_log(arm, (dest / "run.log").read_text(errors="replace"), smoke=False)
+        print(f"\n=== [REUSED] {arm.name} (B={arm.batch_size}, n={len(rows)}) ===", flush=True)
+        return rows, groups
 
     dest.mkdir(parents=True, exist_ok=True)
     if trace_path is not None and trace_path.exists():
@@ -1229,12 +1081,6 @@ def _run_arm_subprocess(
             "trace_path": str(trace_path) if trace_path is not None else None,
         },
     )
-    study, trial = build_arm_study(
-        base_study,
-        arm,
-        smoke=smoke,
-        trace_path=str(trace_path) if trace_path is not None else None,
-    )
     _, server_env, _ = build_server_argv_and_env(study, trial, arm.batch_size)
     child_env = clean_child_env(dict(os.environ), server_env)
     print(f"\n=== [{('SMOKE' if smoke else 'TRACE' if trace_path else 'TIMED')}] {arm.name} (B={arm.batch_size}, n={len(prompts)}) ===", flush=True)
@@ -1244,11 +1090,7 @@ def _run_arm_subprocess(
         child_env,
     )
     verify_arm_log(arm, log_text, smoke=smoke)
-    rows = read_jsonl(dest / "records.jsonl")
-    groups = json.loads((dest / "groups.json").read_text())
-    if len(rows) != len(prompts):
-        raise ValueError(f"{arm.name}: expected {len(prompts)} records, got {len(rows)}")
-    return rows, groups
+    return load_results()
 
 
 def _run_divergence(
@@ -1301,6 +1143,69 @@ def _run_divergence(
     return json.loads(div_out.read_text())
 
 
+def _select_arms(arms, names):
+    if names is None:
+        return arms
+    if not names or len(set(names)) != len(names):
+        raise ValueError("Select a nonempty list of distinct arms")
+    for name in names:
+        if name not in arms:
+            raise ValueError(f"Unknown arm: {name}")
+    return {name: arms[name] for name in names}
+
+
+def _trace_summary(arm, rows, path):
+    # The full B=1 anchors use single-request traces even within the batch sweep.
+    batched = arm.fixed_rounds is not None
+    return summarize_hier_trace(
+        rows, read_jsonl(path), width=arm.buffer_cap, batched=batched,
+        expected_concurrency=arm.batch_size if batched else None,
+    )
+
+
+def _run_gate(arms, study, prompts, output, manifest_sha, *, batch):
+    gate = "guard" if batch else "smoke"
+    summary = {}
+    for arm in arms:
+        dest = output / gate / arm.name
+        trace = dest / ("cycles.jsonl" if batch else "trace.jsonl") if arm.hier_mode == "hier" else None
+        rows, _ = _run_arm_subprocess(
+            arm, study, prompts, dest, manifest_sha=manifest_sha, smoke=True, trace_path=trace,
+        )
+        entry = {"records": len(rows), "tokens": sum(r["completion_tokens"] for r in rows)}
+        if trace is not None:
+            entry["trace"] = _trace_summary(arm, rows, trace)
+            if entry["trace"]["all"]["checks"] < 1:
+                raise ValueError(f"{gate} for {arm.name} recorded zero BF16 checks")
+        summary[arm.name] = entry
+    _write_json_overwrite(output / f"{gate}_summary.json", summary)
+    return summary
+
+
+def _measure_arms(arms, study, prompts, output, manifest_sha, *, batch):
+    """Finish every uninstrumented pass before replaying hierarchical arms with tracing."""
+    timed, metrics = {}, {}
+    for name, arm in arms.items():
+        rows, groups = _run_arm_subprocess(
+            arm, study, prompts, output / name, manifest_sha=manifest_sha,
+        )
+        timed[name] = rows
+        metrics[name] = summarize_speculative_records(rows, groups)
+
+    traces, checks = {}, {}
+    for name, arm in arms.items():
+        if arm.hier_mode != "hier":
+            continue
+        dest = output / "traces" / name
+        trace = dest / ("cycles.jsonl" if batch else "trace.jsonl")
+        rows, _ = _run_arm_subprocess(
+            arm, study, prompts, dest, manifest_sha=manifest_sha, trace_path=trace,
+        )
+        traces[name] = _trace_summary(arm, rows, trace)
+        checks[name] = compare_trace_to_timed(timed[name], rows)
+    return timed, {"metrics": metrics, "traces": traces, "trace_vs_timed": checks}
+
+
 def run_table1(
     study_path: Path,
     manifest_path: Path,
@@ -1323,107 +1228,31 @@ def run_table1(
                 QUANTSPEC_DRAFT_MODEL.replace("nvfp4-a16", precision)
                 if precision != "nvfp4" else QUANTSPEC_DRAFT_MODEL
             )
-    arm_order = selected_arms or list(all_arms)
-    for name in arm_order:
-        if name not in all_arms:
-            raise ValueError(f"Unknown table1 arm: {name}")
-
+    arms = _select_arms(all_arms, selected_arms)
     output_dir.mkdir(parents=True, exist_ok=True)
     smoke_prompts = select_smoke_prompts(manifest_rows, "table1")
-
-    smoke_summary = {}
-    for arm_name in arm_order:
-        arm = all_arms[arm_name]
-        smoke_dest = output_dir / "smoke" / arm_name
-        trace_file = smoke_dest / "trace.jsonl" if arm.hier_mode == "hier" else None
-        rows, _ = _run_arm_subprocess(
-            arm,
-            base_study,
-            smoke_prompts,
-            smoke_dest,
-            manifest_sha=manifest_sha,
-            smoke=True,
-            trace_path=trace_file,
-        )
-        entry = {"records": len(rows), "tokens": sum(r["completion_tokens"] for r in rows)}
-        if trace_file is not None:
-            tr = summarize_hier_trace(
-                rows, read_jsonl(trace_file), width=arm.buffer_cap, batched=False
-            )
-            if tr["all"]["checks"] < 1:
-                raise ValueError(f"Smoke trace for {arm_name} recorded zero BF16 checks")
-            entry["trace"] = tr
-        smoke_summary[arm_name] = entry
-
-    _write_json_overwrite(output_dir / "smoke_summary.json", smoke_summary)
+    smoke_summary = _run_gate(arms.values(), base_study, smoke_prompts, output_dir, manifest_sha, batch=False)
     if smoke_only:
         print("Table 1 smoke gate PASSED.", flush=True)
         return {"smoke": smoke_summary}
 
-    # Uninstrumented timed passes across all manifest prompts.
-    timed_records: dict[str, list[dict]] = {}
-    metrics: dict[str, dict] = {}
-    for arm_name in arm_order:
-        arm = all_arms[arm_name]
-        rows, groups = _run_arm_subprocess(
-            arm,
-            base_study,
-            manifest_rows,
-            output_dir / arm_name,
-            manifest_sha=manifest_sha,
-            smoke=False,
-        )
-        timed_records[arm_name] = rows
-        metrics[arm_name] = summarize_speculative_records(rows, groups)
-
-    # Keep companion traces separate from the timed run, including for sweep arms.
-    trace_summaries: dict[str, dict] = {}
-    trace_replay_checks: dict[str, dict] = {}
-    for arm_name in arm_order:
-        arm = all_arms[arm_name]
-        if arm.hier_mode != "hier":
-            continue
-        trace_dest = output_dir / "traces" / arm_name
-        trace_file = trace_dest / "trace.jsonl"
-        traced_rows, _ = _run_arm_subprocess(
-            arm,
-            base_study,
-            manifest_rows,
-            trace_dest,
-            manifest_sha=manifest_sha,
-            smoke=False,
-            trace_path=trace_file,
-        )
-        trace_summaries[arm_name] = summarize_hier_trace(
-            traced_rows, read_jsonl(trace_file), width=arm.buffer_cap, batched=False
-        )
-        trace_replay_checks[arm_name] = compare_trace_to_timed(
-            timed_records[arm_name], traced_rows
-        )
+    timed_records, measurements = _measure_arms(
+        arms, base_study, manifest_rows, output_dir, manifest_sha, batch=False,
+    )
 
     # Paired bootstrap comparisons.
-    paired: dict[str, dict] = {}
-    if "bf16" in timed_records:
-        for arm_name in arm_order:
-            if arm_name != "bf16":
-                paired[f"{arm_name}_vs_bf16"] = comparison(
-                    timed_records["bf16"], timed_records[arm_name]
-                )
-    matched = [
-        (name, f"direct_d{delta_tag(all_arms[name].delta)}")
-        for name in arm_order if all_arms[name].hier_mode == "hier"
-    ]
-    for cand_name, ref_name in (
-        *matched,
+    pairs = [(name, "bf16") for name in arms if name != "bf16"]
+    pairs.extend((name, matched_direct(arm, batch=False)) for name, arm in arms.items()
+                 if arm.hier_mode == "hier")
+    pairs.extend([
         ("hier_d0", "direct_stock_d0"),
         ("hier_d0", "quantspec_g8"),
         ("direct_d0", "direct_stock_d0"),
-        ("hier_ties", "direct_ties"),
-    ):
-        if cand_name in timed_records and ref_name in timed_records:
-            paired[f"{cand_name}_vs_{ref_name}"] = comparison(
-                timed_records[ref_name], timed_records[cand_name]
-            )
+    ])
+    paired = {
+        f"{name}_vs_{ref}": comparison(timed_records[ref], timed_records[name])
+        for name, ref in pairs if name in timed_records and ref in timed_records
+    }
 
     divergence_result = None
     if "bf16" in timed_records and len(timed_records) > 1:
@@ -1435,12 +1264,10 @@ def run_table1(
         "manifest": str(manifest_path),
         "manifest_sha256": manifest_sha,
         "prompts": len(manifest_rows),
-        "arms": arm_order,
+        "arms": list(arms),
         "sweep": sweep,
         "smoke": smoke_summary,
-        "metrics": metrics,
-        "traces": trace_summaries,
-        "trace_vs_timed": trace_replay_checks,
+        **measurements,
         "paired": paired,
         "divergence_summary": divergence_result["summary"] if divergence_result else None,
     }
@@ -1462,51 +1289,14 @@ def run_batch(
     base_study = load_study(study_path)
     manifest_rows = read_jsonl(manifest_path)
     manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
-    full_arms = batch_arms(batch_sizes, deltas)
-    if selected_arms is not None:
-        for name in selected_arms:
-            if name not in full_arms:
-                raise ValueError(f"Unknown batch arm: {name}")
-        all_arms = {name: full_arms[name] for name in selected_arms}
-    else:
-        all_arms = full_arms
+    arms = _select_arms(batch_arms(batch_sizes, deltas), selected_arms)
 
     block_unit = 8 if max(batch_sizes) >= 8 else 4
     output_dir.mkdir(parents=True, exist_ok=True)
     guard_prompts = select_smoke_prompts(manifest_rows, "batch", block_unit=block_unit)
-    guard_arms = select_guard_arms(all_arms)
-
-    # Upfront multi-lane guard verifying graph capture, plugin proofs, and traced lane replay
-    # at max(batch_sizes) per unique worker configuration.
-    guard_summary = {}
-    for arm in guard_arms:
-        arm_name = arm.name
-        guard_dest = output_dir / "guard" / arm_name
-        trace_file = guard_dest / "cycles.jsonl" if arm.hier_mode == "hier" else None
-        rows, _ = _run_arm_subprocess(
-            arm,
-            base_study,
-            guard_prompts,
-            guard_dest,
-            manifest_sha=manifest_sha,
-            smoke=True,
-            trace_path=trace_file,
-        )
-        entry = {"records": len(rows), "tokens": sum(r["completion_tokens"] for r in rows)}
-        if trace_file is not None:
-            tr = summarize_hier_trace(
-                rows,
-                read_jsonl(trace_file),
-                width=arm.buffer_cap,
-                batched=(arm.fixed_rounds is not None),
-                expected_concurrency=arm.batch_size if arm.fixed_rounds is not None else None,
-            )
-            if tr["all"]["checks"] < 1:
-                raise ValueError(f"Batch guard for {arm_name} recorded zero BF16 checks")
-            entry["trace"] = tr
-        guard_summary[arm_name] = entry
-
-    _write_json_overwrite(output_dir / "guard_summary.json", guard_summary)
+    # Verify graph capture, plugin proofs and lane replay at max concurrency per configuration.
+    guard_arms = select_guard_arms(arms)
+    guard_summary = _run_gate(guard_arms, base_study, guard_prompts, output_dir, manifest_sha, batch=True)
     if smoke_only:
         print("Table 2 batch guard PASSED.", flush=True)
         return {"guard": guard_summary}
@@ -1515,49 +1305,7 @@ def run_batch(
     panel_rows = select_batch_panel(manifest_rows, resolved_counts, block_unit=block_unit)
     _write_jsonl_overwrite(output_dir / f"panel_{len(panel_rows)}.jsonl", panel_rows)
 
-    timed_records: dict[str, list[dict]] = {}
-    timed_groups: dict[str, list[dict]] = {}
-    metrics: dict[str, dict] = {}
-    for arm_name, arm in all_arms.items():
-        rows, groups = _run_arm_subprocess(
-            arm,
-            base_study,
-            panel_rows,
-            output_dir / arm_name,
-            manifest_sha=manifest_sha,
-            smoke=False,
-        )
-        timed_records[arm_name] = rows
-        timed_groups[arm_name] = groups
-        metrics[arm_name] = summarize_speculative_records(rows, groups)
-
-    # Companion traced passes on all hierarchical arms (r3_hier, r4_hier, hier_full anchors).
-    trace_summaries: dict[str, dict] = {}
-    trace_replay_checks: dict[str, dict] = {}
-    trace_arm_names = [name for name, arm in all_arms.items() if arm.hier_mode == "hier"]
-    for arm_name in trace_arm_names:
-        arm = all_arms[arm_name]
-        trace_dest = output_dir / "traces" / arm_name
-        trace_file = trace_dest / "cycles.jsonl"
-        traced_rows, _ = _run_arm_subprocess(
-            arm,
-            base_study,
-            panel_rows,
-            trace_dest,
-            manifest_sha=manifest_sha,
-            smoke=False,
-            trace_path=trace_file,
-        )
-        trace_summaries[arm_name] = summarize_hier_trace(
-            traced_rows,
-            read_jsonl(trace_file),
-            width=arm.buffer_cap,
-            batched=(arm.fixed_rounds is not None),
-            expected_concurrency=arm.batch_size if arm.fixed_rounds is not None else None,
-        )
-        trace_replay_checks[arm_name] = compare_trace_to_timed(
-            timed_records[arm_name], traced_rows
-        )
+    _, measurements = _measure_arms(arms, base_study, panel_rows, output_dir, manifest_sha, batch=True)
 
     summary = {
         "manifest": str(manifest_path),
@@ -1567,16 +1315,21 @@ def run_batch(
         "batch_counts": dict(resolved_counts),
         "batch_sizes": list(batch_sizes),
         "deltas": list(deltas),
-        "arms": list(all_arms),
+        "arms": list(arms),
         "guard_arms": [a.name for a in guard_arms],
         "guard": guard_summary,
-        "metrics": metrics,
-        "traces": trace_summaries,
-        "trace_vs_timed": trace_replay_checks,
+        **measurements,
     }
     _write_json_overwrite(output_dir / "summary.json", summary)
     print(f"Table 2 batch sweep complete -> {output_dir / 'summary.json'}", flush=True)
     return summary
+
+
+def _arm_names(value):
+    names = [name.strip() for name in value.split(",")]
+    if not all(names) or len(set(names)) != len(names):
+        raise argparse.ArgumentTypeError("Expected distinct, nonempty arm names")
+    return names
 
 
 def main(argv=None) -> None:
@@ -1584,32 +1337,25 @@ def main(argv=None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     t1 = sub.add_parser("table1", help="Run Table 1 (B=1, 12 arms) on manifest")
-    t1.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
-    t1.add_argument("--manifest", type=Path, default=Path("data/manifests/untouched_v1.jsonl"))
-    t1.add_argument("--output", type=Path, required=True)
-    t1.add_argument("--smoke-only", action="store_true")
-    t1.add_argument("--arms", help="Optional comma-separated subset of arms")
-    t1.add_argument("--sweep", choices=SWEEPS, help="Use a matched sweep instead of the 12 defaults")
-
     tb = sub.add_parser("batch", help="Run Table 2 / BSZ sweep (B=1,2,4,8 across deltas)")
-    tb.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
-    tb.add_argument("--manifest", type=Path, default=Path("data/manifests/untouched_v1.jsonl"))
-    tb.add_argument("--output", type=Path, required=True)
-    tb.add_argument("--smoke-only", action="store_true")
+    sg = sub.add_parser("smoke_gate", help="Combined Table 1 and B=8 smoke gate")
+    for command in (t1, tb, sg):
+        command.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
+        panel = "standard" if command is sg else "untouched"
+        command.add_argument("--manifest", type=Path, default=Path(f"data/manifests/{panel}_v1.jsonl"))
+        command.add_argument("--output", type=Path, required=True)
+    for command in (t1, tb):
+        command.add_argument("--smoke-only", action="store_true")
+        command.add_argument("--arms", type=_arm_names, help="Optional comma-separated subset of arms")
+    t1.add_argument("--sweep", choices=SWEEPS, help="Use a matched sweep instead of the 12 defaults")
     tb.add_argument("--batches", default="1,2,4")
     tb.add_argument("--deltas", default="0.0")
-    tb.add_argument("--arms", help="Optional comma-separated subset of batch arms")
-
-    sg = sub.add_parser("smoke_gate", help="Combined Phase 2 smoke gate for new Table 1 + B=8 arms")
-    sg.add_argument("--study", type=Path, default=Path("experiments/studies/study.exp2.l40s.toml"))
-    sg.add_argument("--manifest", type=Path, default=Path("data/manifests/standard_v1.jsonl"))
-    sg.add_argument("--output", type=Path, required=True)
     sg.add_argument(
-        "--table1-arms",
+        "--table1-arms", type=_arm_names,
         default="direct_stock_d0,quantspec_g8,direct_d1,hier_d1",
     )
     sg.add_argument(
-        "--batch-arms",
+        "--batch-arms", type=_arm_names,
         default="r3_hier_w8_int4_d0_b8,direct_w8_int8_d1_b8,r4_hier_w8_int4_d1_b8",
     )
 
@@ -1620,19 +1366,17 @@ def main(argv=None) -> None:
     if args.command == "_worker":
         run_worker(args.payload)
     elif args.command == "table1":
-        arms = [x.strip() for x in args.arms.split(",") if x.strip()] if args.arms else None
         run_table1(
             args.study,
             args.manifest,
             args.output,
             smoke_only=args.smoke_only,
-            selected_arms=arms,
+            selected_arms=args.arms,
             sweep=args.sweep,
         )
     elif args.command == "batch":
         batches = tuple(int(x.strip()) for x in args.batches.split(",") if x.strip())
         deltas = tuple(float(x.strip()) for x in args.deltas.split(",") if x.strip())
-        arms = [x.strip() for x in args.arms.split(",") if x.strip()] if args.arms else None
         run_batch(
             args.study,
             args.manifest,
@@ -1640,18 +1384,16 @@ def main(argv=None) -> None:
             smoke_only=args.smoke_only,
             batch_sizes=batches,
             deltas=deltas,
-            selected_arms=arms,
+            selected_arms=args.arms,
         )
     elif args.command == "smoke_gate":
-        t1_arms = [x.strip() for x in args.table1_arms.split(",") if x.strip()]
-        b_arms = [x.strip() for x in args.batch_arms.split(",") if x.strip()]
         args.output.mkdir(parents=True, exist_ok=True)
         t1_res = run_table1(
             args.study,
             args.manifest,
             args.output / "table1",
             smoke_only=True,
-            selected_arms=t1_arms,
+            selected_arms=args.table1_arms,
         )
         b_res = run_batch(
             args.study,
@@ -1660,7 +1402,7 @@ def main(argv=None) -> None:
             smoke_only=True,
             batch_sizes=(8,),
             deltas=(0.0, 1.0),
-            selected_arms=b_arms,
+            selected_arms=args.batch_arms,
         )
         _write_json_overwrite(args.output / "summary.json", {"table1": t1_res, "batch8": b_res})
         print(f"Combined Phase 2 smoke gate PASSED -> {args.output / 'summary.json'}", flush=True)

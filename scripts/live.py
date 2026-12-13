@@ -92,28 +92,27 @@ def retrieve(volume, remote, local, job, manifest):
                 stream.write(chunk)
         return path
 
-    if job.mode == "profile":
-        return json.loads(download("profile.json").read_text())
-    result = json.loads(download("summary.json").read_text())
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest()
-    if result["manifest_sha256"] != digest or result["arms"] != list(job.arms()):
+    if job.mode == "profile":
+        result = json.loads(download("profile.json").read_text())
+        if (result["manifest_sha256"] != digest or result["model"] != engine.MODEL
+                or result["replica_precision"] != "nvfp4"
+                or any(result["backend"][role]["synthetic"] is not False
+                       or result["backend"][role]["backend"] != "sglang"
+                       for role in ("target", "replica"))):
+            raise ValueError("Returned profile does not match the requested run")
+        return result
+    result = json.loads(download("summary.json").read_text())
+    arms = job.arms()
+    if result["manifest_sha256"] != digest or result["arms"] != list(arms):
         raise ValueError("Returned run does not match the requested manifest or methods")
     prompts = read_jsonl(manifest)
     if job.mode == "batch":
         prompts = engine.select_batch_panel(prompts, block_unit=max(BATCHES))
-    ids = [row["prompt_id"] for row in prompts]
-    if len(set(ids)) != len(ids) or not ids:
-        raise ValueError("Expected a non-empty panel of unique prompts")
-    for arm in job.arms():
-        records = read_jsonl(download(f"{arm}/records.jsonl"))
-        if [r["prompt_id"] for r in records] != ids or not all(
-            r["manifest_sha256"] == digest and r["arm"] == arm and r["status"] == "ok"
-            and r["backend"]["synthetic"] is False and r["backend"]["backend"] == "sglang"
-            and r["latency_s"] > 0 and r["completion_tokens"] > 0 for r in records
-        ):
-            raise ValueError(f"Unpaired, synthetic or failed records: {arm}")
-        if job.mode == "batch":
-            download(f"{arm}/groups.json")
+    for name, arm in arms.items():
+        records = read_jsonl(download(f"{name}/records.jsonl"))
+        groups = json.loads(download(f"{name}/groups.json").read_text()) if job.mode == "batch" else None
+        engine.validate_arm_records(arm, prompts, records, digest, groups)
     return result
 
 
@@ -178,13 +177,14 @@ def main(argv=None):
     if args.dry_run:
         print("DRY RUN — no jobs, downloads or changes. Live runs use Modal main / L40S.")
         print("Build locked manifests; create/reuse tinyml-experiments; upload missing panels.")
-        for name, command in prep.commands(precision_sweep=args.target in ("precision", "all")):
-            if command[0] == "run":
-                print(f"Prepare if missing [{name}]: {command[-1]}")
+        if any(job.panel == inputs.OOD for job in tasks):
+            print("Building a missing Untouched panel includes paid Modal CPU validation.")
+        for name, command in prep.checkpoint_jobs(precision_sweep=args.target in ("precision", "all")):
+            print(f"Prepare if missing [{name}]: {command[-1]}")
         for job in tasks:
             print(f"[{job.name}] {job.command('runs/RUN_ID/' + job.name)}")
             if job.grade:
-                print("  Validate Untouched code tasks and grade completions on Modal CPUs.")
+                print("  Grade this panel's code completions on isolated Modal CPUs.")
         print("Retrieve timed measurements and write local CSV and PNG reports.")
         return
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

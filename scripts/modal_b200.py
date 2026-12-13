@@ -1,4 +1,4 @@
-"""Run the existing scripts on one Modal B200; see README for commands."""
+"""Modal workers for checkpoint preparation, single-GPU measurements and CPU grading."""
 
 import os
 import shlex
@@ -9,8 +9,7 @@ from pathlib import Path
 
 import modal
 
-# One GPU of this type per job. Read on the launching machine, so another Modal GPU type
-# is `TINYML_GPU=L40S modal run ...`; the default stays the B200 the study targets.
+# The release launcher sets L40S locally. Keep B200 as the default for standalone jobs.
 GPU = os.environ.get("TINYML_GPU", "B200")
 LOCAL = Path(__file__).resolve().parents[1]
 REMOTE = Path("/root/tinyml")

@@ -9,7 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from sglang_engine.exp2_runner import delta_tag
+from sglang_engine.exp2_runner import matched_direct
 from steve.utils import read_jsonl
 from tools.plot_exp2_mlsys import load_arm_records_and_groups, paired_batch_throughput_ratio
 
@@ -70,11 +70,7 @@ def timing(out, job, summary):
         throughput = sum(r["completion_tokens"] for r in records) / seconds
         suffix = f"_b{arm.batch_size}" if batch else ""
         bf, lo, hi = speedup(data, summary, name, "bf16" + suffix, batch)
-        direct = None
-        if arm.hier_mode == "hier":
-            tag = delta_tag(arm.delta)
-            direct = (f"direct_w8_int8_d{tag}{suffix}" if batch else
-                      "direct_ties" if name == "hier_ties" else f"direct_d{tag}")
+        direct = matched_direct(arm, batch=batch)
         vs, low, high = speedup(data, summary, name, direct, batch)
         trace = summary["traces"].get(name, {}).get("all", {})
         label = LABELS.get(name, name)

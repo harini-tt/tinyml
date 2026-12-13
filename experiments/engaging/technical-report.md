@@ -796,36 +796,6 @@ On the full fresh exact trace, a check rejected 211/412 times after a rejection 
 
 The upstream handoff also listed L4/4B held-out and B200/32B W4A4 relaxed runs, including K = 128. These address different model sizes. Recover the original raw files and checkpoint metadata where possible to reconcile the old paper tables.
 
-### Overnight experiment queue
-
-Scheduler snapshot from 2026-11-28 22:06 UTC. The state is Slurm’s account record. Scientific results above use completed artifacts and independent checks. CPU grade and replay job receipts are in the evidence archive.
-
-| Experiment | Allocation and state | Decision |
-|---|---|---|
-| Direct DFlash scheduler on RTX A6000 | stock `30803341` completed, W8 `30808958` completed | Compare exact and relaxed hierarchy with the fastest development-selected same-precision direct baseline. |
-| Trained drafter precision on RTX A6000 | development and conditional panel `30832127` completed, grades `30832128` completed | Select fixed or early verification with INT4 or BF16 learned layers and independently select direct precision. Confirm only when the compressed hierarchy wins on development. |
-| Waiting requests | A6000 `30793454` completed, L40S W8 `30823073` completed | Time the full backlog at native direct batch sizes 1, 2, 4 and 8. On L40S, confirm the smallest batch winning by 10% in both orders. |
-| Staggered requests on A6000 | open-loop panel `30827448` completed | Compare W8 direct at concurrency one and four with serial W8 early hierarchy at 50% and 110% of the serial calibration service rate. |
-| Batched hierarchical verification | fixed-round pilot `30828097` completed | Verify individual request IDs, budgets, stops and rollbacks at concurrent two and four before timing; confirm only a 3% win versus both W8 controls in both orders. |
-| Shared prompt computation | padded pilot `30811772` completed, documents `30811776` completed, short tasks `30823555` completed, state sources `30823927` completed, pinned ROUGE CPU grade `30835174` completed | Check natural document ROUGE-L, short-task grades and full-token replay. Cross replica KV and drafter hidden features with both production endpoints. |
-| Quantized DFlash layers and draft width | precision `30803097` completed, width `30809119` completed, independent replay `30828261` completed | Select each engine’s fastest eligible precision and width on development data, then report matched held-out speed and grades. |
-| Packed 1-bit and 2-bit learned MLPs | kernel screen `30830843` completed | Gate the repository’s 1-bit and 2-bit codebooks on independent numerical controls and actual L40S INT4 Marlin timings. |
-| Calibration | q786 confirmation `30818690` completed, q427 pack `30818752` completed, q427 timing `30818754` completed | Separate calibration-domain composition from token exposure. Compare q786 with q276 on the fresh tasks. |
-| 4B transfer | L40S `30800984` completed, W8 pilot `30816304` completed, W8 confirmation `30826506` completed | On tied embeddings the extra W8 head costs memory. Advance if it wins by 3% on development with neither domain below 0.95×. |
-| 4B on L4 | original gate `30800986` failed, independent oracle `30831229` completed, kernel recovery `30825010` failed, corrected counter source `30845025` completed | The original gate stopped at a plain-BF16 discrepancy. Require the same tolerance under the new kernel configuration before timing. |
-| A100 and B200 | SXM W8 `30812755` completed, PCIe panel `30820199` completed, SXM replay `30820198` completed, B200 native `30835214` completed | Test the hardware crossover using reported device SKUs. Verify that the B200 model and layer benchmarks actually use the same native FP4 kernel. |
-| Whole-sequence identity | low-margin fallback `30813597` completed, batch-invariant kernels `30818449` completed, 671-task replay `30829600` completed | Retain all frozen first-difference and full-sequence controls. Promote invariant kernels only on the locked development rule. |
-| Cache and numerical effects on A6000 | future-token controls `30801842` completed, native prefix replay and interrupted HF replay `30831144` failed, corrected segmented KV replay `30837905` completed, order and tracing `30810479` completed, cache priming `30830483` completed | Separate effects of future tokens, prefix construction, launch order and instrumentation using the recorded histories. |
-| Task-level first-token interventions | A6000 `30809615` completed, L40S `30816875` completed | Force each first disagreement, finish under ordinary BF16, verify zero cache hits, and grade both continuations. |
-| Dynamic two-lane serving | A6000 pilot and timing `30841980` failed, grades `30841982` cancelled | Replay rollback and changing lane partners before measuring two-lane hierarchy against direct at both two and four slots under staggered arrivals. |
-| Independent 671-task W8 discrepancy | BF16 shapes `30836685` completed, full-order worker attribution `30836687` completed | Recheck the relaxed 4-nat math event and other flagged tokens on their actual histories, with original full-order native tracing. |
-| Causal masking and replay shape | same-shape suffix interventions `30840647` completed | Hold input length fixed while replacing the complete future suffix, then separate hidden-state and vocabulary-projection effects across BF16 and FP32. |
-| B200 calibrated FP4 activations | q276 calibrated W4A4 pack `30842106` completed, matched B200 pilot and conditional panel `30842107` completed, grades `30842108` completed | Gate the calibration on a tiny export, then time and grade both checkpoint formats under the same CuTe-DSL backend. |
-| Output horizon on intact documents | L40S matched caps `30835358` completed | Hold document and engine context fixed, reverse launch order, and compare short/long caps with native token replay. |
-| Two-request spacing on A6000 | controlled pairs `30834889` completed, grades `30834993` completed | Drain each pair, then vary the second request timing at zero, half and 1.5 times the first request’s isolated service. |
-| Shared prefill with trained INT4 drafting | short pilot and conditional panel `30833660` completed, grades `30833661` completed | Cross fixed/early verification with ordinary/seeded prompt state; grade the 128-task confirmation if the seeded arm clears its development gate. |
-| Peak device residency | L40S native profile `30832566` failed, sampler lifecycle retry `30846343` completed | Validate continuous memory sampling with a known CUDA allocation and report startup, warmup, cold request and post-request memory. |
-
 ## Engaging hardware and audit scope
 
 Engaging provides the actual RTX A6000. Live Slurm inventory listed it as `gpu:rtx_a6000` on a preemptable GPU partition. The allocation returned the NVIDIA RTX A6000 device name. Engaging also advertises L40S, A100, H100, H200, L4 and B200. Device type, driver compatibility and allocation availability all matter. The A6000 has 48 GB GDDR6 and 768 GB/s rated bandwidth. The L40S has 48 GB GDDR6 and 864 GB/s. Both accelerated the 16-row W4A16 MLP and the matched benchmark. [MIT inventory][inventory] · [MIT scheduler][scheduler] · [NVIDIA RTX A6000][a6000] · [NVIDIA L40S][l40]
@@ -834,10 +804,10 @@ The original audit covered revision `767ec7026af68ab4486ce3e667c89aab17864dd4`, 
 
 [accuracy]: ../../experiments/tables/accuracy.json
 [held]: ../../experiments/tables/heldout.json
-[upstream]: ../../docs/HANDOFF.md
+[upstream]: https://github.com/harini-tt/tinyml/blob/cebc7fdf3fd257849bd9077799088bb70826d087/docs/HANDOFF.md
 [ref]: ../../steve/verification.py
 [worker]: ../../sglang_plugin/tinyml_sglang/worker.py
-[log]: ../../experiments/LOG.md
+[log]: https://github.com/harini-tt/tinyml/blob/cebc7fdf3fd257849bd9077799088bb70826d087/experiments/LOG.md
 [prepare]: ../../sglang_engine/prepare.py
 [support]: ../../sglang_engine/support.py
 [gemm]: ../../experiments/tables/gemm_bench_b200.json
@@ -849,14 +819,14 @@ The original audit covered revision `767ec7026af68ab4486ce3e667c89aab17864dd4`, 
 [selection]: ../../tools/summarize.py#L51-L76
 [warmup]: ../../benchmarks/evaluate.py#L117-L251
 [latency]: ../../benchmarks/metrics.py#L53-L111
-[study]: ../../experiments/studies/study.hc.l40s-hier-k64-q276-d1.toml
+[study]: https://github.com/harini-tt/tinyml/blob/cebc7fdf3fd257849bd9077799088bb70826d087/experiments/studies/study.hc.l40s-hier-k64-q276-d1.toml
 [divdata]: ../../experiments/tables/divergence_heldout_32b.json
 [grades]: ../../experiments/tables/humaneval_grades.jsonl
 [replay]: ../../tools/analyze.py#L212-L330
 [studies]: ../../tools/analyze.py#L345-L437
 [clipping]: ../../sglang_plugin/tinyml_sglang/worker.py#L1013-L1038
 [clientcut]: ../../sglang_engine/cycle.py#L250-L317
-[plan]: ../../experiments/plans/evalL_relaxed_pair_plan.jsonl
+[plan]: https://github.com/harini-tt/tinyml/blob/cebc7fdf3fd257849bd9077799088bb70826d087/experiments/plans/evalL_relaxed_pair_plan.jsonl
 [quantcal]: ../../tools/build_quantcal.py#L49-L85
 [count]: ../../tools/summarize.py#L434-L464
 [paper]: ../../tools/paper.py#L35-L73
@@ -865,7 +835,7 @@ The original audit covered revision `767ec7026af68ab4486ce3e667c89aab17864dd4`, 
 [launch]: ../../sglang_engine/launch.py#L171-L189
 [pins]: ../../requirements-gpu.txt
 [repo]: ../../
-[opt]: ../../experiments/LOG.md
+[opt]: https://github.com/harini-tt/tinyml/blob/cebc7fdf3fd257849bd9077799088bb70826d087/experiments/LOG.md
 [oldrule]: ../../sglang_plugin/tinyml_sglang/worker.py#L662-L684
 [qspaper]: https://proceedings.mlr.press/v267/tiwari25b.html
 [capability]: https://developer.nvidia.com/cuda/gpus

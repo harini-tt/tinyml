@@ -3,7 +3,7 @@ new file mode 100644
 --- /dev/null
 +++ b/modal_one_server_llama_retest.py
 @@ -0,0 +1,306 @@
-+"""Run the existing scripts on one Modal B200; see README for commands."""
++"""One-server pilot with gated model access."""
 +
 +import os
 +import shlex
@@ -14,14 +14,14 @@ new file mode 100644
 +
 +import modal
 +
-+# One GPU of this type per job. Read on the launching machine, so another Modal GPU type
-+# is `TINYML_GPU=L40S modal run ...`; the default stays the B200 the study targets.
++# The pilot used a single L40S selected by the launch environment.
++access_secret_name = os.environ.get("TINYML_MODEL_ACCESS_SECRET")
 +GPU = os.environ.get("TINYML_GPU", "B200")
 +LOCAL = Path(__file__).resolve().parent
 +REMOTE = Path("/root/tinyml")
 +STORAGE = Path("/storage")
 +volume = modal.Volume.from_name("tinyml-experiments", create_if_missing=True)
-+model_access_secrets = [modal.Secret.from_name("tinyml-llama-hf", required_keys=["HF_TOKEN"])]
++model_access_secrets = [modal.Secret.from_name(access_secret_name, required_keys=["HF_TOKEN"])] if access_secret_name else []
 +
 +# Separate Apps let the hardware check run without building either ML image.
 +check_app = modal.App("tinyml-b200-check")
@@ -138,7 +138,7 @@ new file mode 100644
 +def run_logged(arguments: list[str], cwd: Path, log: Path) -> None:
 +    """Run a Python command and copy its console output to `log` as well as to ours.
 +
-+    The local `modal run` loses the console when this machine sleeps or disconnects,
++    The local console may disconnect when the client sleeps or loses connectivity,
 +    while the job carries on; the copy on the Volume is the complete record. A thread
 +    does the copying so that a server left running by a crashed command, which would
 +    keep the pipe open, cannot hold the job up after the command itself has exited.
@@ -180,7 +180,7 @@ new file mode 100644
 +            and arguments[1] in {"sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
 +                                  "sglang_engine.divergence", "sglang_engine.gemm_bench"})
 +    ):
-+        raise ValueError("Use 'run.py ...' or '-m sglang_engine.{prepare,profile,runtime,divergence,gemm_bench} ...'")
++        raise ValueError("Expected the study runner or a supported SGLang module")
 +    volume.reload()
 +    for name in ("data", "checkpoints", "runs", "results"):
 +        directory = STORAGE / name
@@ -291,7 +291,7 @@ new file mode 100644
 +
 +@grade_app.local_entrypoint()
 +def grade_humaneval(export: str, output: str):
-+    """Grade `run.py export-humaneval` directories: --export DIR[,DIR...] --output FILE."""
++    """Grade one or more HumanEval sample and problem exports."""
 +    import json
 +
 +    samples, problems = [], {}
@@ -314,7 +314,7 @@ new file mode 100644
 --- /dev/null
 +++ b/modal_one_server_retest.py
 @@ -0,0 +1,352 @@
-+"""Run the existing scripts on one Modal B200; see README for commands."""
++"""One-server pilot with optional model access."""
 +
 +import os
 +import shlex
@@ -325,8 +325,8 @@ new file mode 100644
 +
 +import modal
 +
-+# One GPU of this type per job. Read on the launching machine, so another Modal GPU type
-+# is `TINYML_GPU=L40S modal run ...`; the default stays the B200 the study targets.
++# The pilot used a single L40S selected by the launch environment.
++# The GPU type is resolved locally before registering the functions.
 +GPU = os.environ.get("TINYML_GPU", "B200")
 +LOCAL = Path(__file__).resolve().parent
 +REMOTE = Path("/root/tinyml")
@@ -453,7 +453,7 @@ new file mode 100644
 +def run_logged(arguments: list[str], cwd: Path, log: Path) -> None:
 +    """Run a Python command and copy its console output to `log` as well as to ours.
 +
-+    The local `modal run` loses the console when this machine sleeps or disconnects,
++    The local console may disconnect when the client sleeps or loses connectivity,
 +    while the job carries on; the copy on the Volume is the complete record. A thread
 +    does the copying so that a server left running by a crashed command, which would
 +    keep the pipe open, cannot hold the job up after the command itself has exited.
@@ -495,7 +495,7 @@ new file mode 100644
 +            and arguments[1] in {"sglang_engine.prepare", "sglang_engine.profile", "sglang_engine.runtime",
 +                                  "sglang_engine.divergence", "sglang_engine.gemm_bench"})
 +    ):
-+        raise ValueError("Use 'run.py ...' or '-m sglang_engine.{prepare,profile,runtime,divergence,gemm_bench} ...'")
++        raise ValueError("Expected the study runner or a supported SGLang module")
 +    volume.reload()
 +    for name in ("data", "checkpoints", "runs", "results"):
 +        directory = STORAGE / name
@@ -606,7 +606,7 @@ new file mode 100644
 +
 +@grade_app.local_entrypoint()
 +def grade_humaneval(export: str, output: str):
-+    """Grade `run.py export-humaneval` directories: --export DIR[,DIR...] --output FILE."""
++    """Grade one or more HumanEval sample and problem exports."""
 +    import json
 +
 +    samples, problems = [], {}

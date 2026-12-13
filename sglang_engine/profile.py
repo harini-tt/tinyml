@@ -10,11 +10,11 @@ roofline (weight bytes one pass must read / HBM bandwidth) next to the measured 
 so the share of the floor that memory bandwidth can explain is visible instead of
 assumed. The BF16 curve sets the buffer cap K, the replica curve the inner block size.
 
-The measurement loop is transport-agnostic and unit-tested with a fake engine and a fake
-clock. Nothing here has run on a GPU yet.
+The measurement loop is transport-agnostic and unit-tested with a fake engine and clock.
 """
 
 import argparse
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -209,11 +209,12 @@ def _pass_bytes(path: str | None) -> float | None:
         return None
     local = Path(path)
     if not local.exists():
-        try:
-            from huggingface_hub import snapshot_download
+        from huggingface_hub import snapshot_download
+        from huggingface_hub.errors import HFValidationError, LocalEntryNotFoundError
 
+        try:
             local = Path(snapshot_download(path, local_files_only=True))
-        except Exception:
+        except (LocalEntryNotFoundError, HFValidationError):
             return None
     try:
         return float(buffer.safetensors_pass_bytes(local)["pass_bytes"])
@@ -221,7 +222,7 @@ def _pass_bytes(path: str | None) -> float | None:
         return None
 
 
-def main(argv=None):  # UNTESTED: launches real servers.
+def main(argv=None):
     from steve.config import Experiment, load_study
     from benchmarks.datasets import format_prompt
     from steve.utils import read_jsonl
@@ -244,6 +245,7 @@ def main(argv=None):  # UNTESTED: launches real servers.
     args = parser.parse_args(argv)
     study = load_study(args.study)
     widths = [int(w) for w in args.widths.split(",")]
+    manifest_sha = hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest()
     prompts = read_jsonl(args.manifest)[: args.prompts]
     measured = {}
     experiments = [("target", Experiment(args.model, "bf16_ar"))]
@@ -278,6 +280,7 @@ def main(argv=None):  # UNTESTED: launches real servers.
         snap_to_grid=not args.no_grid,
     )
     result.update(
+        manifest_sha256=manifest_sha,
         model=args.model,
         replica_precision=args.replica_precision,
         decode={role: m["decode"] for role, m in measured.items()},

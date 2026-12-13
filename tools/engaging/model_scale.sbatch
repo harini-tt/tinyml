@@ -16,12 +16,11 @@ import json,sys
 from pathlib import Path
 from huggingface_hub import snapshot_download
 from sglang_engine import CHECKPOINTS
-from tools.engaging_bench import MODEL,TARGET,BASE,digest
-from steve.config import load_study
+from tools.engaging_bench import MODEL,TARGET,HEAD,digest
 assert MODEL=="qwen3_4b"
 f=Path(sys.argv[1])/"assets.json"
 data={}
-for model in (TARGET,load_study(BASE)["models"][MODEL]["head"]):
+for model in (TARGET,HEAD):
  rev=CHECKPOINTS[model]
  p=Path(snapshot_download(model,revision=rev,allow_patterns=["*.json","*.txt","*.jinja","*.py","*.safetensors","*.model"],max_workers=4))
  weights=sorted(p.glob("*.safetensors"))

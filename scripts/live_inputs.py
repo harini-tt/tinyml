@@ -126,9 +126,7 @@ def ensure_checkpoints(volume, precision=False):
     ids = [r["prompt_id"] for r in read_jsonl(prep.CALIBRATION)]
     spec = load_study(prep.STUDY)["models"]["qwen3_8b"]
     token_hash = None
-    for stage, command in prep.commands(precision_sweep=precision):
-        if command[0] != "run":
-            continue  # Volume and panels were checked before starting billable work.
+    for stage, command in prep.checkpoint_jobs(precision_sweep=precision):
         if verified(volume, stage, ids, spec, token_hash):
             print(f"Reusing {stage}", flush=True)
         else:

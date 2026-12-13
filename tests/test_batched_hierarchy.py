@@ -184,7 +184,6 @@ def test_fixed_round_relaxed_delta_forgives_near_misses_but_protects_stops():
 
 def test_asynchronous_replacement_requires_one_request_to_change_partners():
     from tools.engaging.lane_arrivals import check_turnover
-    import pytest
 
     rows = [
         dict(request_ids=[r], generation_budget=len(ids), token_ids=ids)

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from uuid import uuid4
@@ -16,6 +17,7 @@ DELTAS = (0.0, 1.0)
 MANIFEST_SHA = "e68e4977b32fbbe382eb0dca34c999e6138664a22a7f5b94fcb3b90b6d3b27ed"
 RUN = STORAGE / "runs" / "llama-l40s-batch-v1"
 app = modal.App("tinyml-llama-l40s-batch")
+access_secret_name = os.environ.get("TINYML_MODEL_ACCESS_SECRET")
 if modal.is_local():
     serve_image = serve_image.add_local_python_source("modal_b200")
 
@@ -74,7 +76,7 @@ def summarize_pairs(directory: Path, summary: dict) -> list[dict]:
     gpu="L40S",
     cpu=8,
     memory=65536,
-    secrets=[modal.Secret.from_name("tinyml-llama-hf", required_keys=["HF_TOKEN"])],
+    secrets=[modal.Secret.from_name(access_secret_name, required_keys=["HF_TOKEN"])] if access_secret_name else [],
     volumes={str(STORAGE): volume},
     timeout=4 * 60 * 60,
     max_containers=1,
