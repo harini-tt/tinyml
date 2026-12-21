@@ -90,3 +90,30 @@ def test_screening_compares_only_paired_candidates(tmp_path, monkeypatch):
     assert int(res["all_submitted", "raw"]["n"]) == 3
     assert float(res["reached", "raw"]["reject_pct"]) == 100
     assert float(res["reached", "screened"]["reject_pct"]) == 50
+
+
+def test_reasoning_matching_and_counts(tmp_path):
+    import json
+    import pytest
+    from .reasoning import METHODS, grade_set, paired
+
+    def grade(pid):
+        return dict(
+            prompt_id=pid,
+            token_sha256="b" * 64,
+            level=3,
+            n=99,
+            cap_hit=False,
+            closed=True,
+            boxed=True,
+            correct=True,
+        )
+
+    for arm in METHODS:
+        (tmp_path / (arm + ".jsonl")).write_text("".join(json.dumps(grade(k)) + "\n" for k in "ba"))
+    g = grade_set(tmp_path, list("ab"), {"a": 3, "b": 3})
+    assert g["bf16"]["a"]["correct"]
+    with pytest.raises(AssertionError):
+        grade_set(tmp_path, list("ab"), {"a": 4, "b": 3})
+    pair = paired([0, 1, 1, 0], [1, 1, 0, 1], np.arange(4).reshape(1, 4))
+    assert (pair["a_only"], pair["b_only"], pair["both"], pair["estimate"]) == (1, 2, 1, -25)
