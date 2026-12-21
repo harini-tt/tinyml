@@ -68,14 +68,18 @@ def screen(root, out):
                             raw in eos or rep in eos or best in eos,
                         )
                     )
+        tasks = sorted({row["dataset"] for row, _ in items})
+        if cfg["args"]["panel"] == "standard":
+            assert set(tasks) == {"gsm8k", "humaneval", "mbpp", "chat"}
         for use in ("reached", "all_submitted"):
-            for task in ("all", "gsm8k", "humaneval", "mbpp", "chat"):
+            for task in ("all", *tasks):
                 grouped = []
                 for pid, rows in sorted(people.items()):
                     subset = [
                         z
                         for z in rows
-                        if (task == "all" or z[0] == task) and (use == "all_submitted" or z[1])
+                        if (task == "all" or z[0] == task)
+                        and (use == "all_submitted" or z[1])
                     ]
                     if not subset:
                         continue
@@ -198,18 +202,30 @@ def divergence(roots, out):
             for row, traces in items:
                 pid = row["prompt_id"]
                 bucket = prompts[pid]
-                info = bucket.setdefault(seed, dict(n=row["n"], dataset=row["dataset"], vals={}))
+                info = bucket.setdefault(
+                    seed, dict(n=row["n"], dataset=row["dataset"], vals={})
+                )
                 assert info["n"] == row["n"] and info["dataset"] == row["dataset"]
                 # Direct DFlash's prefill is BF16, hence term zero.
                 assert sum(tr["n"] for tr in traces) + int(typ == "direct") == row["n"]
                 arrays = defaultdict(lambda: np.zeros(3))
+                # A one-token completion can end in the common BF16 prefill.
+                # Keep it in the Monte Carlo denominator for all direct arms.
+                if typ == "direct" and not traces:
+                    assert row["n"] == 1
+                    for slack in (0.0, 0.25, 0.5, 1.0, 2.0):
+                        arrays["d" + str(slack)] = np.zeros(3)
                 for tr in traces:
                     for key, values in tr["sums"].items():
                         arrays[key] += np.array(values)
                 for key, arr in arrays.items():
                     if typ == "native" and key != "r":
                         continue
-                    k = "native_4bit" if typ == "native" else ("shared_4bit" if key == "r" else key)
+                    k = (
+                        "native_4bit"
+                        if typ == "native"
+                        else ("shared_4bit" if key == "r" else key)
+                    )
                     assert k not in info["vals"]
                     info["vals"][k] = arr
     names = sorted(next(iter(next(iter(prompts.values())).values()))["vals"])
@@ -284,7 +300,10 @@ def divergence(roots, out):
                         continue
                     compare.append(
                         dict(
-                            task=dataset, method=key, reference=baseline, **ci_ratio(v[:, 0], other, idx)
+                            task=dataset,
+                            method=key,
+                            reference=baseline,
+                            **ci_ratio(v[:, 0], other, idx),
                         )
                     )
     outcsv(out, "kl", summary)
