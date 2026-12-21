@@ -74,7 +74,10 @@ def create_worker(original, algorithm, server_args):
         from .draft_projection import build_draft_projection_worker
 
         delta = _delta(os.environ.get(DELTA_ENV, "0"))
-        return build_draft_projection_worker(build_worker_class(worker_class, "relaxed") if delta else worker_class)
+        extension = os.getenv("STEVE_T1") == "1" or bool(os.getenv("STEVE_TEACHER"))
+        return build_draft_projection_worker(
+            build_worker_class(worker_class, "relaxed") if delta or extension else worker_class
+        )
     if mode in ("build", "hier") and serves_the_target(server_args):
         delta = _delta(os.environ.get(DELTA_ENV, "0")) if mode == "hier" else 0.0
         if delta > 0:

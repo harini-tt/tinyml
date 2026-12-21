@@ -1,0 +1,381 @@
+"""One L40S, one SGLang engine, one arm. Run from the repository root.
+
+Every timed arm uses the same requested panel and hardware within a shard.
+No answer keys, problem tests, remote code, or untrusted generated code are run.
+"""
+
+import argparse, hashlib, json, os, platform, subprocess, threading, time
+from dataclasses import replace
+from importlib import metadata
+from pathlib import Path
+from sglang_engine.exp2_runner import table1_arms, build_arm_study, build_server_argv_and_env
+from sglang_engine.client import fill_request, parse_fill
+from steve.config import load_study
+from .panels import read, write, digest
+
+STUDY = "experiments/studies/study.exp2.l40s.toml"
+ARMS = (
+    "bf16",
+    "direct_d0",
+    "direct_d05",
+    "direct_d1",
+    "replica_dflash",
+    "hier_d0",
+    "hier_d05",
+    "hier_d1",
+)
+
+
+def dump(path, value):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2, allow_nan=False, default=str) + "\n")
+    tmp.replace(path)
+
+
+def gpu_info():
+    rows = (
+        subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,uuid,memory.total,driver_version",
+                "--format=csv,noheader,nounits",
+            ],
+            text=True,
+        )
+        .strip()
+        .splitlines()
+    )
+    assert len(rows) == 1 and "L40S" in rows[0]
+    return rows[0]
+
+
+class Vram:
+    """Whole-device high-water sample, separate from PyTorch allocated bytes."""
+
+    def __init__(self):
+        import pynvml as nv
+
+        nv.nvmlInit()
+        self.nv = nv
+        self.h = nv.nvmlDeviceGetHandleByIndex(0)
+        self.samples = 0
+        self.stop = threading.Event()
+        self.state = "init"
+        self.maximum = {}
+        self.before = self.value()
+        self.t = threading.Thread(target=self.loop, daemon=True)
+        self.t.start()
+
+    def value(self):
+        return self.nv.nvmlDeviceGetMemoryInfo(self.h).used / 1024**2
+
+    def loop(self):
+        while not self.stop.is_set():
+            kind = self.state
+            v = self.value()
+            self.maximum[kind] = max(v, self.maximum.get(kind, 0))
+            self.samples += 1
+            self.stop.wait(0.05)
+
+    def finish(self):
+        self.stop.set()
+        self.t.join()
+        assert self.samples > 2
+        return dict(
+            initial_mib=self.before,
+            peak_mib=self.maximum,
+            sample_count=self.samples,
+            period_ms=50,
+            measurement="NVML total used on an exclusive GPU",
+        )
+
+
+def selection(args):
+    lock = json.loads((args.inputs / "inputs.json").read_text())
+    panel = args.inputs / (args.panel + ".jsonl")
+    assert digest(panel) == lock["hashes"][panel.name]
+    items = read(panel)
+    if args.ids:
+        selection_ids = json.loads(args.ids.read_text())
+        sel = {r["prompt_id"]: r for r in items}
+        items = [sel[pid] for pid in selection_ids]
+    if args.limit:
+        items = items[: args.limit]
+    if args.parts:
+        a, b = map(int, args.parts.split("/"))
+        assert 0 <= a < b
+        items = items[a::b]
+    if args.panel == "math500":
+        assert all(r["thinking"] and r["cap"] == 8192 for r in items)
+    if args.panel == "standard":
+        assert all(not r["thinking"] and len(r["input_ids"]) + r["cap"] == 1024 for r in items)
+    if args.teacher:
+        assert args.temp == 0 and args.arm in ("hier_d1", "direct_d1")
+        teach = {r["prompt_id"]: r["token_ids"] for r in read(args.teacher)}
+        if args.allow_subset:
+            items = [r for r in items if r["prompt_id"] in teach]
+        for x in items:
+            x["token_ids"] = teach[x["prompt_id"]]
+            assert 0 < len(x["token_ids"]) <= x["cap"]
+            x["cap"] = len(x["token_ids"])
+    assert items and len({r["prompt_id"] for r in items}) == len(items)
+    for x in items:
+        x["rid"] = hashlib.sha256((x["prompt_id"] + f"/{args.seed}/{args.arm}").encode()).hexdigest()[
+            :32
+        ]
+    return items, frozenset(lock["eos"]), lock
+
+
+def configure(args, check=True):
+    smoke = args.panel == "smoke"
+    study = load_study(STUDY)
+    cfg = table1_arms()[args.arm]
+    is_hier = cfg.hier_mode == "hier"
+    if is_hier and (args.temp or args.teacher or args.screen):
+        cfg = replace(cfg, early_risk=False, buffer_cap=64)
+    if args.temp and args.arm == "replica_dflash":
+        cfg = replace(cfg, hier_mode="passthrough")
+    if args.teacher:
+        cfg = replace(cfg, disable_overlap=True)
+    if args.panel == "math500" or args.long:
+        study.update(max_new_tokens=8192, max_seq_len=10240, thinking=True)
+        cfg = replace(cfg, context_length=10368, max_total_tokens=12288)
+    dest = args.out
+    trace = (
+        dest / "greedy_trace.jsonl" if is_hier and smoke and not args.temp and not args.teacher else None
+    )
+    study, trial = build_arm_study(
+        study, cfg, smoke=smoke, trace_path=str(trace.resolve()) if trace else None
+    )
+    argv, env, role = build_server_argv_and_env(study, trial, 1, check_checkpoints=check)
+    # All generation seeds are fixed before launch. No request shares cached prefixes.
+    argv += ["--random-seed", str(args.seed), "--disable-radix-cache"]
+    # Do not inherit opt-in modes or model overrides from the calling terminal.
+    for k in list(os.environ):
+        if k.startswith("TINYML_") or k.startswith("STEVE_"):
+            os.environ.pop(k)
+    if args.temp and cfg.hier_mode != "off":
+        env["STEVE_T1"] = "1"
+        if args.stock:
+            env["STEVE_NATIVE"] = "1"
+        if smoke:
+            env["STEVE_CHECK"] = "1"
+    if args.screen:
+        assert is_hier and not args.temp and not args.teacher
+        env["STEVE_SCREEN"] = "1"
+    if args.teacher:
+        env["STEVE_TEACHER"] = str((dest / "forced.jsonl").resolve())
+        if args.kl:
+            env["STEVE_KL"] = "1"
+        if args.native:
+            assert is_hier
+            env["TINYML_HIER_PREFILL_COMPONENTS"] = "replica-replica"
+    if args.teacher or args.screen or (smoke and args.temp and is_hier):
+        env["STEVE_DIAGNOSTICS"] = str((dest / "diagnostics.jsonl").resolve())
+    return argv, env, role, cfg
+
+
+def sampling(x, eos, temp):
+    prm = fill_request(tuple(x["input_ids"]), x["cap"], eos)["sampling_params"]
+    if temp:
+        prm.update(temperature=1.0, top_k=-1, top_p=1.0, min_p=0.0, repetition_penalty=1.0)
+    return prm
+
+
+def run(args):
+    assert __debug__
+    items, eos, lock = selection(args)
+    argv, env, role, cfg = configure(args, not args.dry)
+    if args.dry:
+        print(
+            "DRY",
+            args.arm,
+            args.panel,
+            len(items),
+            "temperature",
+            args.temp,
+            role,
+            {k: v for k, v in env.items() if k.startswith("STEVE_") or "MODE" in k},
+        )
+        return
+    dest = args.out
+    dest.mkdir(exist_ok=False, parents=True)
+    begin = time.time()
+    os.environ.update(env)
+    gpu = gpu_info()
+    watch = Vram()
+    if args.teacher:
+        write(dest / "forced.jsonl", [dict(rid=x["rid"], token_ids=x["token_ids"]) for x in items])
+    info = dict(
+        args=vars(args),
+        argv=argv,
+        role=role,
+        env=env,
+        start=begin,
+        gpu=gpu,
+        engine_versions={
+            p: metadata.version(p)
+            for p in (
+                "sglang",
+                "torch",
+                "transformers",
+                "compressed-tensors",
+                "flashinfer-python",
+                "sglang-kernel",
+            )
+        },
+        inputs=lock,
+        expected=len(items),
+        eos=sorted(eos),
+        python=platform.python_version(),
+        pod=os.getenv("RUNPOD_POD_ID", "local"),
+        git=os.getenv("CODE_VERSION", "unknown"),
+        teacher_sha256=digest(args.teacher) if args.teacher else None,
+    )
+    dump(dest / "configuration.json", info)
+    import sglang
+    from sglang.srt.server_args import prepare_server_args
+
+    options = prepare_server_args(argv)
+    assert options.max_running_requests == 1
+    engine = sglang.Engine(server_args=options)
+
+    def one(x):
+        prm = sampling(x, eos, args.temp)
+        start = time.perf_counter()
+        y = engine.generate(input_ids=[x["input_ids"]], sampling_params=[prm], rid=[x["rid"]])
+        elapsed = time.perf_counter() - start
+        if isinstance(y, list):
+            assert len(y) == 1
+            y = y[0]
+        assert y["meta_info"]["id"] == x["rid"]
+        ans = parse_fill(y, eos)
+        tokens = list(ans.tokens)
+        if not 0 < len(tokens) <= x["cap"] or any(t in eos for t in tokens[:-1]):
+            raise ValueError(f"bad stopping {x['rid']} {len(tokens)}")
+        if len(tokens) != x["cap"] and tokens[-1] not in eos:
+            raise ValueError("missing stop token")
+        assert all(0 <= t < 151936 for t in tokens)
+        if args.teacher:
+            assert tokens == x["token_ids"], ("teacher mismatch", x["prompt_id"])
+        if ans.cached_tokens not in (None, 0):
+            raise ValueError("Unexpected prompt cache hit")
+        return dict(
+            prompt_id=x["prompt_id"],
+            dataset=x["dataset"],
+            rid=x["rid"],
+            arm=args.arm,
+            seed=args.seed,
+            temperature=args.temp,
+            prompt_tokens=len(x["input_ids"]),
+            cap=x["cap"],
+            token_ids=tokens,
+            n=len(tokens),
+            cap_hit=tokens[-1] not in eos,
+            ended=tokens[-1] in eos,
+            checks=ans.rounds,
+            proposed=ans.proposed,
+            reported_correct=ans.accepted,
+            seconds=elapsed if not (args.teacher or args.screen) else None,
+            cached=ans.cached_tokens,
+            level=x.get("level"),
+        )
+
+    try:
+        resolved = engine.get_server_info()
+        dump(
+            dest / "resolved.json",
+            {
+                k: resolved.get(k)
+                for k in (
+                    "model_path",
+                    "speculative_algorithm",
+                    "quantization",
+                    "speculative_draft_model_quantization",
+                    "attention_backend",
+                    "kv_cache_dtype",
+                    "disable_overlap_schedule",
+                    "disable_radix_cache",
+                    "context_length",
+                    "max_total_num_tokens",
+                    "random_seed",
+                    "version",
+                )
+            },
+        )
+        watch.state = "warmup"
+        if not args.teacher:
+            smoke = read(args.inputs / "smoke.jsonl")
+            for j, x in enumerate((smoke[0], smoke[3])):
+                one(dict(x, rid="warmup" + str(j)))
+            engine.flush_cache()
+        watch.state = "decode"
+        total = 0
+        with (dest / "records.jsonl").open("x", buffering=1) as f:
+            for j, x in enumerate(items, 1):
+                r = one(x)
+                total += r["n"]
+                f.write(json.dumps(r, separators=(",", ":"), allow_nan=False) + "\n")
+                if j <= 5 or j % 10 == 0 or j == len(items) or args.panel == "math500":
+                    print(
+                        "RESULT",
+                        args.panel,
+                        args.arm,
+                        j,
+                        len(items),
+                        r["prompt_id"],
+                        "tokens",
+                        r["n"],
+                        "checks",
+                        r["checks"],
+                        "cap",
+                        int(r["cap_hit"]),
+                        "elapsed",
+                        round(time.time() - begin, 2),
+                        "total_tokens",
+                        total,
+                        flush=True,
+                    )
+        memory = watch.finish()
+    finally:
+        engine.shutdown()
+    dump(
+        dest / "complete.json",
+        dict(
+            gpu=gpu,
+            seconds=time.time() - begin,
+            tokens=total,
+            records_sha256=digest(dest / "records.jsonl"),
+            n=len(items),
+            memory=memory,
+        ),
+    )
+    print("FINISHED ARM", args.arm, flush=True)
+
+
+def arguments(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--inputs", type=Path, default=Path("acl-inputs"))
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--panel", choices=("smoke", "standard", "math500"), required=True)
+    ap.add_argument("--arm", choices=ARMS, required=True)
+    ap.add_argument("--temp", type=int, choices=(0, 1), required=True)
+    ap.add_argument("--seed", type=int, default=17)
+    ap.add_argument("--parts")
+    ap.add_argument("--limit", type=int)
+    ap.add_argument("--ids", type=Path)
+    ap.add_argument("--teacher", type=Path)
+    for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
+        ap.add_argument("--" + flag, action="store_true")
+    a = ap.parse_args(argv)
+    if (a.kl or a.native or a.allow_subset) and not a.teacher:
+        ap.error("teacher replay needs teacher tokens")
+    if a.teacher and a.arm.startswith("direct") and not a.kl:
+        ap.error("use direct diagnostic only for KL")
+    if a.stock and not (a.temp and a.arm in ("direct_d0", "replica_dflash")):
+        ap.error("native T=1 sampling needs an exact direct or 4-bit arm")
+    return a
+
+
+if __name__ == "__main__":
+    run(arguments())

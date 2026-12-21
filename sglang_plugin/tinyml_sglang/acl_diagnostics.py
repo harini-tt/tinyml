@@ -1,0 +1,249 @@
+"""Opt-in single-request sampling and evaluation hooks for the pinned server.
+
+Sampling never reads evaluation labels or reference outputs. Teacher forcing
+runs only in a separate process, carries no timings, and must reproduce every
+input continuation verbatim. The normal greedy path never imports this file.
+"""
+
+import json
+import os
+from pathlib import Path
+import torch
+from .sampling import block_draw, outer_check, relaxed_law, direct_law
+
+
+def score(p_logits, tokens, stops, replica_logits=None, draft=None):
+    """Sufficient statistics at aligned causal histories. No vocabulary truncation."""
+    ids = tokens.long().reshape(-1, 1)
+    z = p_logits.float()
+    top, best = z.max(-1)
+    gap = top - z.gather(1, ids).flatten()
+    if len(z) != len(tokens):
+        raise ValueError("causal replay shape")
+    stats = dict(n=len(tokens), gaps=gap.tolist(), argmax_miss=(best != ids.flatten()).tolist())
+    if replica_logits is None and draft is None:
+        return stats
+    # Compute reference KL in float64 and do not use top-k or empirical token counts.
+    p = z.double().softmax(-1)
+
+    def measures(a, b):
+        assert torch.isfinite(b).all() and (b > 0).all()
+        t = a.log() - b.log()
+        return torch.stack(((a * t).sum(-1), (-b * t).sum(-1), (a - b).abs().sum(-1) * 0.5), 1)
+
+    metrics = {}
+    if replica_logits is not None:
+        r = replica_logits.double().softmax(-1)
+        metrics["r"] = measures(p, r)
+        for d in (0.0, 0.25, 0.5, 1.0, 2.0):
+            s = relaxed_law(p, r, d, stops)
+            v = measures(p, s)
+            assert torch.all(v <= metrics["r"] + 2e-10)
+            assert torch.allclose(s.sum(1), torch.ones_like(s[:, 0]), rtol=1e-10, atol=1e-12)
+            assert torch.equal(s[:, stops], p[:, stops])
+            metrics["s" + str(d)] = v
+    else:
+        # -1 denotes a bonus row. It has no proposal and must keep p.
+        valid = draft >= 0
+        padded = torch.cat([p, p[-1:]], 0)
+        for d in (0.0, 0.25, 0.5, 1.0, 2.0):
+            s = direct_law(padded, draft.clamp_min(0), d, stops)[:-1]
+            s[~valid] = p[~valid]
+            metrics["d" + str(d)] = measures(p, s)
+    stats["sums"] = {k: v.sum(0).tolist() for k, v in metrics.items()}
+    return stats
+
+
+class Extension:
+    def __init__(self, mode, delta, block):
+        self.mode = mode
+        self.k = int(block)
+        self.delta = delta
+        self.sampling = os.getenv("STEVE_T1") == "1"
+        self.stock = os.getenv("STEVE_NATIVE") == "1"
+        self.audit = os.getenv("STEVE_CHECK") == "1"
+        self.screen = os.getenv("STEVE_SCREEN") == "1"
+        self.replay = os.getenv("STEVE_TEACHER")
+        self.dump = os.getenv("STEVE_DIAGNOSTICS")
+        self.kl = os.getenv("STEVE_KL") == "1"
+        self.forced = None
+        self.rid = None
+        self.cache = None
+        self.gen = None
+        self.verbose = False
+        if sum([self.sampling, self.screen, bool(self.replay)]) != 1:
+            raise ValueError("one of sampling, screening, teacher forcing is required")
+        if self.replay:
+            assert self.dump
+            self.data = {
+                row["rid"]: row["token_ids"] for row in (json.loads(l) for l in Path(self.replay).open())
+            }
+        if self.screen:
+            assert self.dump and mode == "hier"
+        self.fp = None
+
+    def save(self, **obj):
+        if not self.dump:
+            return
+        if self.fp is None:
+            self.fp = open(self.dump, "x", buffering=1)
+        self.fp.write(json.dumps(dict(rid=self.rid, **obj), allow_nan=False) + "\n")
+
+    def start(self, batch, stops):
+        if len(batch.reqs) != 1:
+            raise ValueError("requires one active sequence")
+        req = batch.reqs[0]
+        rid = str(req.rid)
+        if rid == self.rid:
+            return
+        self.rid = rid
+        self.stops = tuple(sorted(stops))
+        self.offset = 1
+        self.remaining = req.sampling_params.max_new_tokens
+        if self.sampling:
+            p = req.sampling_params
+            if (
+                p.temperature != 1.0
+                or p.top_p != 1.0
+                or p.min_p != 0.0
+                or 0 < p.top_k < 151936
+                or p.repetition_penalty != 1.0
+                or p.frequency_penalty != 0.0
+                or p.presence_penalty != 0.0
+            ):
+                raise ValueError("only unmodified unit-temperature full-vocabulary sampling")
+        if self.replay:
+            if rid not in self.data:
+                raise KeyError("teacher request missing")
+            self.forced = torch.tensor(
+                self.data[rid] + [0] * self.k, dtype=torch.long, device=batch.seq_lens.device
+            )
+            assert self.remaining == len(self.data[rid])
+        if self.sampling and not self.verbose:
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "STEVE T1 active: mode=%s slack=%g stops=%s", self.mode, self.delta, self.stops
+            )
+            self.verbose = True
+
+    def prompt(self, z, replica_z):
+        """Score position zero, where the shared BF16 prefill has zero KL by construction."""
+        assert self.replay and len(z) == 1
+        q = replica_z if replica_z is not None else z
+        stats = score(z, self.forced[:1], self.stops, replica_logits=q if self.kl else None)
+        # The first token always comes from the target for all STEVE variants.
+        if self.kl:
+            for key in stats["sums"]:
+                if key.startswith("s"):
+                    stats["sums"][key] = [0.0, 0.0, 0.0]
+        self.save(start=0, prefill=True, **stats)
+
+    def prefill(self, result):
+        if self.replay:
+            # Both KV pools represent the prompt. Feed the prescribed first token
+            # into the seeded row of the first draft, replacing the prefill sample.
+            result.next_token_ids.copy_(self.forced[:1].view_as(result.next_token_ids))
+            result.next_draft_input.bonus_tokens.copy_(
+                self.forced[:1].view_as(result.next_draft_input.bonus_tokens)
+            )
+        return result
+
+    def block(self, kwargs):
+        logits = kwargs["next_token_logits"]
+        if logits is None or int(kwargs["bs"]) != 1 or kwargs.get("cutoff_verify_lens") is not None:
+            raise ValueError("full logits on one uncapped block required")
+        z = logits.view(self.k, -1)
+        d = kwargs["candidates"].reshape(self.k)[1:].long()
+        if self.screen or (self.replay and self.mode != "hier"):
+            self.raw = d.clone()
+        if self.sampling:
+            info = kwargs["sampling_info"]
+            if info is None or info.is_all_greedy:
+                raise ValueError("unexpected greedy fallback")
+            if self.stock:
+                assert self.delta == 0 and self.mode != "hier" and kwargs.get("target_predict") is None
+                return
+            pred, r = block_draw(z, d, self.delta if self.mode != "hier" else 0.0, self.stops)
+            self.block_scores = r
+            kwargs["target_predict"] = pred[None]
+        elif self.replay:
+            self.block_scores = z.clone() if self.kl else None
+            kwargs["target_predict"] = self.forced[self.offset : self.offset + self.k].view(1, -1)
+
+    def after_block(self, out):
+        if self.mode != "hier" and self.replay:
+            n = min(int(out[1].reshape(-1)[0]), self.remaining - self.offset)
+            assert n > 0
+            assert torch.equal(out[3].flatten()[:n].long(), self.forced[self.offset : self.offset + n])
+            bonus = torch.full((1,), -1, dtype=torch.long, device=self.raw.device)
+            raw = torch.cat([self.raw, bonus])[:n]
+            self.save(
+                start=self.offset,
+                **score(
+                    self.block_scores[:n],
+                    self.forced[self.offset : self.offset + n],
+                    self.stops,
+                    draft=raw,
+                ),
+            )
+            self.offset += n
+
+    def append(self, total, take, width, device):
+        if self.screen:
+            if total == 0:
+                self.inner = torch.full((width,), -1, device=device, dtype=torch.long)
+            n = min(take, self.k - 1)
+            self.inner[total : total + n].copy_(self.raw[:n])
+        if self.sampling or (self.replay and self.kl):
+            if self.cache is None:
+                self.cache = self.block_scores.new_empty((width, self.block_scores.shape[1]))
+            self.cache[total : total + take].copy_(self.block_scores[:take])
+        if self.replay:
+            self.offset += take
+
+    def check(self, logits, cand, delta):
+        if self.sampling:
+            accepted, out = outer_check(
+                logits, self.cache[: len(cand)], cand, delta, self.stops, audit=self.audit
+            )
+            if self.dump:
+                n = min(accepted + 1, len(cand))
+                self.save(
+                    start=self.offset,
+                    accepted=accepted,
+                    drafted=len(cand),
+                    emitted=out[:n].tolist(),
+                    candidate=cand.tolist(),
+                )
+                self.offset += n
+            return accepted, out
+        if self.replay:
+            start = self.offset - len(cand)
+            assert torch.equal(cand.long(), self.forced[start : self.offset])
+            self.save(
+                start=start,
+                **score(
+                    logits, cand, self.stops, replica_logits=self.cache[: len(cand)] if self.kl else None
+                ),
+            )
+            return len(cand), cand
+        raise AssertionError("screening must use standard greedy verification")
+
+    def report_screen(self, logits, cand, accepted):
+        # A proposal and a possible correction are evaluated on the same history.
+        # Rows past the first outer rejection were never reached during decoding.
+        n = len(cand)
+        z = logits.float()
+        top, idx = z.max(1)
+        raw = self.inner[:n]
+        self.save(
+            start=self.offset,
+            accepted=accepted,
+            raw=raw.tolist(),
+            replica=cand.tolist(),
+            target=idx.tolist(),
+            raw_gap=(top - z.gather(1, raw.clamp_min(0)[:, None]).flatten()).tolist(),
+            replica_gap=(top - z.gather(1, cand.long()[:, None]).flatten()).tolist(),
+        )
+        self.offset += min(accepted + 1, n)

@@ -135,6 +135,12 @@ class PrefillFromVerifier:
                     if torch.equal(sk, dk):
                         raise ValueError("Quantized and target prompt KV intervention is inert")
             copy_kv = sources is None or sources.startswith("bf16-")
+            observer = getattr(self, "_steve_observer", None)
+            if observer is not None:
+                observer.prompt(
+                    result.logits_output.next_token_logits,
+                    None if replica_output is None else replica_output.logits_output.next_token_logits,
+                )
             if copy_kv:
                 copy_prompt_kv(torch, v.runner.token_to_kv_pool, replica.token_to_kv_pool, src, dst, verify=verify)
             if sources is not None and not getattr(v, "_reported_prefill_components", False):
@@ -157,6 +163,9 @@ def shared_prefill_target(owner, verifier):
     # its publish, draft-KV append, sampling, and request-state bookkeeping.
     old = owner._target_worker
     proxy = PrefillFromVerifier(old, verifier)
+    extension = getattr(owner, "_acl", None)
+    if extension is not None and extension.replay:
+        proxy._steve_observer = extension
     owner._target_worker = proxy
     try:
         yield

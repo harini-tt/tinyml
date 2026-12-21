@@ -820,12 +820,19 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def __init__(self, *args, **kwargs):
             self._hier_verifier = None
+            self._acl = None
             self._fixed_hier_rounds = int(os.environ.get("TINYML_BATCHED_HIER_ROUNDS", "0"))
             self._seen_hier_batches = set()
             self._shared_prefill = _flag(os.environ.get("TINYML_HIER_SHARED_PREFILL", "0"), default=False)
             self._relaxed_stop_sets = ()
             self._relaxed_stop_key = self._relaxed_stop_tensor = None
             super().__init__(*args, **kwargs)
+            if (os.getenv("STEVE_T1") == "1" or os.getenv("STEVE_SCREEN") == "1"
+                    or os.getenv("STEVE_TEACHER")):
+                from .acl_diagnostics import Extension
+                self._acl = Extension(mode, relax_delta, int(self.block_size))
+                if self._fixed_hier_rounds or (mode == "hier" and not self._shared_prefill):
+                    raise ValueError("ACL evaluation requires the single-request shared-prefill worker")
             logger.warning(
                 "tinyml_sglang: %s constructed over %s (mode=%s)",
                 type(self).__name__,
@@ -858,7 +865,7 @@ def build_worker_class(base: type, mode: str) -> type:
         # only the acceptance test changes.
 
         def _can_skip_verify_logits(self, batch, sampling_info):
-            if relax_delta > 0:
+            if relax_delta > 0 or self._acl is not None:
                 return False  # The gap test needs the logits, not just their argmax.
             verifier = getattr(self, "_hier_verifier", None)
             if mode == "hier" and verifier is not None and verifier.config["margin"] is not None:
@@ -867,7 +874,15 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def _accept_block(self, **kwargs):
             logits = kwargs.get("next_token_logits")
-            if relax_delta > 0 and logits is not None:
+            if self._acl is not None:
+                if self._acl.stock and not getattr(self, "_steve_checked_stock", False):
+                    if (not module.is_dflash_sampling_verify_available()
+                            or getattr(self, "_selector_sample", None) is not None):
+                        raise RuntimeError("Pinned native DFlash sampling kernel is unavailable")
+                    logger.warning("STEVE using native DFlash sampling verification kernel")
+                    self._steve_checked_stock = True
+                self._acl.block(kwargs)
+            elif relax_delta > 0 and logits is not None:
                 device = logits.device
                 key = (self._relaxed_stop_sets, device)
                 if key != self._relaxed_stop_key:
@@ -894,6 +909,8 @@ def build_worker_class(base: type, mode: str) -> type:
                 self._hier_margins = (top[..., 0] - top[..., 1])[0]
                 self._hier_top_two = top_two.indices[0]  # [block, 2] token ids, best first.
             out = super()._accept_block(**kwargs)
+            if self._acl is not None:
+                self._acl.after_block(out)
             if mode == "hier" and verifier is not None:
                 # Tuple layout (dflash_worker_v2.py:2925):
                 # (accept_len, commit_lens, bonus, out_tokens, new_seq_lens, cap_trim_lens).
@@ -935,15 +952,22 @@ def build_worker_class(base: type, mode: str) -> type:
 
         def forward_batch_generation(self, batch, *args, **kwargs):
             verifier = self._hier_verifier
+            extension = self._acl
+            if extension is not None and not batch.forward_mode.is_idle():
+                extension.start(batch, request_stops(batch.reqs[0]))
             if mode == "relaxed" and not batch.forward_mode.is_idle():
                 self._relaxed_stop_sets = tuple(request_stops(req) for req in batch.reqs)
             if verifier is None or mode != "hier" or batch.forward_mode.is_idle():
+                if (extension is not None and extension.replay and not batch.forward_mode.is_idle()
+                        and (batch.forward_mode.is_extend() or batch.is_extend_in_batch)):
+                    return extension.prefill(super().forward_batch_generation(batch, *args, **kwargs))
                 return super().forward_batch_generation(batch, *args, **kwargs)
             if batch.forward_mode.is_extend() or batch.is_extend_in_batch:
                 if self._shared_prefill:
                     from .shared_prefill import shared_prefill_target
                     with shared_prefill_target(self, verifier):
-                        return super().forward_batch_generation(batch, *args, **kwargs)
+                        result = super().forward_batch_generation(batch, *args, **kwargs)
+                        return extension.prefill(result) if extension is not None else result
                 # The verifier decides the first token; the replica and drafter then
                 # start from it. Verifier first: the stock step rewrites the batch.
                 with verifier.watch.phase("prefill BF16"):
@@ -1075,6 +1099,8 @@ def build_worker_class(base: type, mode: str) -> type:
                 usable = (stop_pos + 1) if has_stop else emitted
                 take = min(usable, width - total, remaining - total)
                 if take > 0:
+                    if self._acl is not None:
+                        self._acl.append(total, take, width, device)
                     candidates[total : total + take].copy_(
                         result.next_token_ids.reshape(-1)[:take]
                     )
@@ -1131,13 +1157,20 @@ def build_worker_class(base: type, mode: str) -> type:
                 )
             logits = logits[:count]
 
-            top_values, best = logits.max(dim=-1)
             delta = verifier.config["delta"]
-            matches = best == cand
-            if delta > 0:
-                chosen = logits.gather(1, cand.unsqueeze(1)).squeeze(1)
-                matches = relaxed_matches(top_values, best, chosen, cand, delta, stops_gpu)
-            accepted = int(matches.to(torch.int32).cumprod(0).sum().item())
+            if self._acl is not None and not self._acl.screen:
+                if tracing or threshold is not None:
+                    raise ValueError("Use independent diagnostics for sampling or teacher replay")
+                accepted, best = self._acl.check(logits, cand, delta)
+            else:
+                top_values, best = logits.max(dim=-1)
+                matches = best == cand
+                if delta > 0:
+                    chosen = logits.gather(1, cand.unsqueeze(1)).squeeze(1)
+                    matches = relaxed_matches(top_values, best, chosen, cand, delta, stops_gpu)
+                accepted = int(matches.to(torch.int32).cumprod(0).sum().item())
+                if self._acl is not None:
+                    self._acl.report_screen(logits, cand, accepted)
 
             # --- 3) Commit on GPU: positions are shared by all three KV pools, so
             # rejecting the tail is only a shorter sequence length; its slots are overwritten.

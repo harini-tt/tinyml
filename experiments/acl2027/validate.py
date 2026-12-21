@@ -1,0 +1,190 @@
+"""Independent checks on complete JSONL runs. Missing rows invalidate an arm."""
+
+from collections import defaultdict
+from pathlib import Path
+import argparse
+import json
+import math
+from tools.analyze import validate_trace_decision
+from .panels import read, digest
+
+
+def check_diagnostics(row, traces, args, eos):
+    tokens = row["token_ids"]
+    total = 0 if args["teacher"] and args["arm"].startswith("hier") else 1
+    count = 0
+    for tr in traces:
+        if "request" in tr:
+            assert tr["request"] == row["rid"]
+            assert tr["start"] == row["prompt_tokens"] + total - 1, (
+                tr["start"],
+                row["prompt_tokens"],
+                total,
+            )
+            validate_trace_decision(tr)
+            seq = tr["emitted"]
+        else:
+            assert tr["rid"] == row["rid"] and tr["start"] == total, (
+                row["prompt_id"],
+                total,
+                tr["start"],
+            )
+            if args["teacher"]:
+                n = tr["n"]
+                assert n > 0 and len(tr["gaps"]) == len(tr["argmax_miss"]) == n
+                assert all(math.isfinite(v) and v >= 0 for v in tr["gaps"])
+                if args["kl"]:
+                    assert tr["sums"]
+                    for k, metrics in tr["sums"].items():
+                        assert len(metrics) == 3 and all(
+                            math.isfinite(v) and v >= -1e-8 for v in metrics
+                        )
+                        assert metrics[2] <= n + 1e-8
+                        if k in ("s0.0", "d0.0"):
+                            assert max(map(abs, metrics)) < 1e-7
+                        if k.startswith("s"):
+                            assert all(a <= b + 1e-7 for a, b in zip(metrics, tr["sums"]["r"]))
+                        if k[0] in "sd":
+                            delta = float(k[1:])
+                            assert max(metrics[:2]) <= n * delta * math.tanh(delta / 2) + 1e-7
+                if tr.get("prefill"):
+                    assert total == 0 and n == 1
+                    count -= 1
+                total += n
+                count += 1
+                continue
+            if args["screen"]:
+                c, t = tr["replica"], tr["target"]
+                n = len(c)
+                assert n == len(t) == len(tr["raw"]) == len(tr["raw_gap"]) == len(tr["replica_gap"])
+                assert all(math.isfinite(x) and x >= 0 for x in tr["raw_gap"] + tr["replica_gap"])
+                delta = {"hier_d1": 1.0, "hier_d05": 0.5, "hier_d0": 0.0}[args["arm"]]
+                ok = [
+                    x == y or (x not in eos and y not in eos and delta > 0 and gap <= delta)
+                    for x, y, gap in zip(c, t, tr["replica_gap"])
+                ]
+                nacc = next((i for i, b in enumerate(ok) if not b), n)
+                assert tr["accepted"] == nacc
+                seq = c[:nacc] + t[nacc : nacc + 1]
+            else:
+                n = tr["accepted"]
+                seq = tr["emitted"]
+                assert 0 <= n <= tr["drafted"] == len(tr["candidate"]) <= 64
+                assert seq[:n] == tr["candidate"][:n] and len(seq) == min(n + 1, tr["drafted"])
+                if n < tr["drafted"]:
+                    assert seq[n] != tr["candidate"][n]
+        assert seq and tokens[total : total + len(seq)] == seq, (row["prompt_id"], total, len(seq))
+        total += len(seq)
+        count += 1
+    assert total == len(tokens), (row["prompt_id"], total, len(tokens))
+    assert count == row["checks"], (count, row["checks"], row["prompt_id"])
+
+
+def validate(root, log=None):
+    root = Path(root)
+    cfg = json.loads((root / "configuration.json").read_text())
+    resolved = json.loads((root / "resolved.json").read_text())
+    done = json.loads((root / "complete.json").read_text())
+    args = cfg["args"]
+    assert __debug__ and "L40S" in cfg["gpu"] and cfg["gpu"] == done["gpu"]
+    assert done["records_sha256"] == digest(root / "records.jsonl")
+    rows = read(root / "records.jsonl")
+    eos = frozenset(cfg["eos"])
+    assert eos == {151643, 151645}
+    assert done["n"] == len(rows) == len({r["prompt_id"] for r in rows}) == cfg["expected"] > 0
+    assert done["tokens"] == sum(r["n"] for r in rows)
+    assert not resolved.get("disable_radix_cache") is False
+    arm = args["arm"]
+    smoke = args["panel"] == "smoke"
+    hier = arm.startswith("hier")
+    teacher = bool(args["teacher"])
+    gpu_peak = done["memory"]["peak_mib"]
+    assert 1000 < gpu_peak["decode"] <= 50000 and done["memory"]["sample_count"] > 1
+    assert resolved.get("random_seed") in (None, args["seed"])
+    if log is not None:
+        txt = Path(log).read_text(errors="replace")
+        assert "FINISHED ARM " + arm in txt
+        if args["stock"]:
+            assert "STEVE using native DFlash sampling verification kernel" in txt
+        if args["temp"] and arm != "bf16":
+            assert "STEVE T1 active:" in txt, arm
+        if hier:
+            assert "(mode=hier)" in txt and "tinyml shared BF16 prefill active" in txt
+            assert f"verified copies={smoke}" in txt
+            if args["native"]:
+                assert "dual-forward prompt sources=replica-replica" in txt
+        if arm.startswith("direct"):
+            assert "tinyml draft W8 ready" in txt
+            assert (
+                "tinyml draft W8 graph sampler installed" in txt
+                or "tinyml draft W8 eager sampler used" in txt
+            )
+        if not hier:
+            assert "(mode=hier)" not in txt
+    traces = defaultdict(list)
+    diagnostic = teacher or args["screen"] or (hier and smoke)
+    if diagnostic:
+        file = (
+            "greedy_trace.jsonl"
+            if hier and smoke and not (teacher or args["screen"] or args["temp"])
+            else "diagnostics.jsonl"
+        )
+        for t in read(root / file):
+            rid = t.get("rid", t.get("request"))
+            if rid not in ("warmup0", "warmup1"):
+                traces[rid].append(t)
+        assert set(traces) <= set(r["rid"] for r in rows)
+    if teacher:
+        teacher_rows = read(root / "forced.jsonl")
+        forced = {x["rid"]: x["token_ids"] for x in teacher_rows}
+        assert len(forced) == len(rows)
+    for row in rows:
+        assert row["temperature"] == args["temp"] and row["arm"] == arm
+        assert row["seed"] == args["seed"] and row["cached"] in (None, 0)
+        tokens = row["token_ids"]
+        assert 0 < len(tokens) == row["n"] <= row["cap"]
+        assert not any(t in eos for t in tokens[:-1])
+        assert row["ended"] == (tokens[-1] in eos) and row["cap_hit"] == (not row["ended"])
+        assert row["ended"] or row["n"] == row["cap"]
+        if teacher:
+            assert tokens == forced[row["rid"]]
+        if arm != "bf16" and row["n"] > 1:
+            assert row["checks"] > 0
+        if teacher or args["screen"]:
+            assert row["seconds"] is None
+        else:
+            assert math.isfinite(row["seconds"]) and row["seconds"] > 0
+        if diagnostic:
+            check_diagnostics(row, traces[row["rid"]], args, eos)
+    if smoke and not teacher:
+        same = [tuple(r["token_ids"]) for r in rows if r["prompt_id"].startswith("smoke/sample")]
+        if len(same) >= 2:
+            assert len(set(same)) > 1 if args["temp"] else len(set(same)) == 1
+        assert any(r["ended"] for r in rows), "no EOS in smoke"
+    if args["panel"] == "standard" and not (
+        args["parts"] or args["limit"] or args["ids"] or args["allow_subset"]
+    ):
+        assert len(rows) == 464
+    if args["panel"] == "math500":
+        assert all(r["n"] <= 8192 and r["cap"] == 8192 for r in rows)
+    seconds = sum(r["seconds"] or 0 for r in rows)
+    return dict(
+        gpu=cfg["gpu"],
+        arm=arm,
+        temp=args["temp"],
+        records=len(rows),
+        tokens=done["tokens"],
+        cap=sum(r["cap_hit"] for r in rows),
+        tps=round(done["tokens"] / seconds, 2) if seconds else None,
+        memory_mib=round(gpu_peak["decode"]),
+        checks=sum(r["checks"] for r in rows),
+        sha=done["records_sha256"],
+        code=cfg["git"],
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("arms", type=Path, nargs="+")
+    for arm in parser.parse_args().arms:
+        print(arm, validate(arm, arm.parent / "logs" / (arm.name + ".txt")))
