@@ -184,3 +184,16 @@ python -m experiments.acl2027.suite pilot-width --root runs/wpilot
 python -m experiments.acl2027.suite width --root runs/width43 --seed 43 --gate runs/wsmoke runs/wpilot
 python -m experiments.acl2027.suite width --root runs/width109 --seed 109 --gate runs/wsmoke runs/wpilot
 ```
+
+Once both pairs have been graded, use `sampling_width` to verify that the
+only difference in the two STEVE server configurations is the buffer cap.
+Use `reasoning` to compare the 128-problem intersection across policies.
+The complete audit covers 14,576 timed generations in 78 files, including
+the two extra cap settings, and verifies the replay sources independently.
+
+```sh
+python -m experiments.acl2027.sampling_width --main runs/s43 runs/s109 --width runs/width43 runs/width109 --grades grade43 grade109 --short-grades gradeW43 gradeW109 --out ANALYSIS
+python -m experiments.acl2027.reasoning --panel acl-inputs/math500.jsonl --greedy grades --recommended sampled_grades --out ANALYSIS
+python -m experiments.acl2027.audit_study --inputs acl-inputs --runs runs/s17 runs/s43 runs/s109 runs/kl17 runs/kl43 runs/kl109 runs/screen runs/replay runs/math-[0-8] runs/reason-[0-3] runs/width43 runs/width109 --out ANALYSIS
+python -m experiments.acl2027.paper_tables ANALYSIS paper-tables
+```

@@ -15,6 +15,7 @@ from .paper_tables import LONG, SAMPLE
 
 STAGES = {
     "sample": SAMPLE,
+    "width": ["hier_d0"],
     "long": LONG,
     "reason": LONG,
     "kl": ["direct", "shared", "native"],
@@ -49,11 +50,14 @@ def verify(root, inputs, sampled=None):
         assert seed == 17
     elif stage in ("sample", "kl"):
         assert seed in lock["sampling_seeds"]
-    expected_temperature = {"sample": 1, "reason": 0.6}.get(stage, 0)
+    expected_temperature = {"sample": 1, "width": 1, "reason": 0.6}.get(stage, 0)
+    if stage == "width":
+        assert seed in (43, 109)
     ledger = []
     for arm, (summary, config, records) in group.items():
         cfg = config["args"]
         assert config["inputs"] == lock and config["git"] == report["code"]
+        assert bool(cfg.get("short_buffer")) == (stage == "width")
         assert cfg["panel"] == panel and cfg["seed"] == seed and cfg["temp"] == expected_temperature
         assert len(records) == len(items) == config["expected"] == summary["records"]
         expected_teacher = None
@@ -113,15 +117,23 @@ def audit(roots, inputs, out):
         groups[key] = path
     required = {(k, s, None) for k in ("sample", "kl") for s in (17, 43, 109)}
     required.update((k, 17, None) for k in ("screen", "greedy-replay"))
+    required.update(("width", s, None) for s in (43, 109))
     for study, denominator in [("long", 9), ("reason", 4)]:
         required.update((study, 17, f"{i}/{denominator}") for i in range(denominator))
     assert set(groups) == required, (required - set(groups), set(groups) - required)
     rows = []
     for key, path in sorted(groups.items()):
         rows.extend(verify(path, inputs, groups.get(("sample", key[1], None))))
-    timed = [r for r in rows if r["stage"] in ("sample", "long", "reason")]
-    assert len(timed) == 76 and sum(r["prompts"] for r in timed) == 464 * 8 * 3 + 500 * 4 + 128 * 4
-    assert len({r["device"] for r in timed if r["stage"] == "sample"}) == 1
+    for arm in SAMPLE:
+        panels = []
+        for seed in (17, 43, 109):
+            records = read(groups["sample", seed, None] / arm / "records.jsonl")
+            panels.append([row["token_ids"] for row in records])
+        for i, j in ((0, 1), (0, 2), (1, 2)):
+            assert panels[i] != panels[j], ("unchanged across seeds", arm, i, j)
+    timed = [r for r in rows if r["stage"] in ("sample", "width", "long", "reason")]
+    assert len(timed) == 78 and sum(r["prompts"] for r in timed) == 464 * 26 + 500 * 4 + 128 * 4
+    assert len({r["device"] for r in timed if r["stage"] in ("sample", "width")}) == 1
     outcsv(out, "run_audit", rows)
     print(
         f"Checked {len(groups)} groups, {len(rows)} raw files and {sum(r['prompts'] for r in timed)} timed outputs."
