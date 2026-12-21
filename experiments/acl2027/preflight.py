@@ -39,7 +39,7 @@ def download():
                 snapshot_download(
                     MODEL,
                     revision=TARGET,
-                    allow_patterns=["*.safetensors", "*.json", "merges.txt", "*.jinja"],
+                    # A complete snapshot includes the license and model card for offline checks.
                     max_workers=4,
                 )
             )
