@@ -96,6 +96,7 @@ def verify_package():
     assert sha(manifest) == code
     entries = json.loads(manifest.read_text())
     assert "experiments/acl2027/run_arm.py" in entries
+    assert "tools/engaging/head_kernel.py" in entries
     assert "sglang_plugin/tinyml_sglang/sampling.py" in entries
     for rel, h in entries.items():
         src = Path(rel)
@@ -113,6 +114,10 @@ def check():
 
     assert __debug__ and sys.version_info[:2] == (3, 12)
     code = verify_package()
+    # The W8 worker imports its Marlin path lazily inside the scheduler.
+    from tools.engaging.head_kernel import error, projection, reference
+
+    assert all(callable(x) for x in (error, projection, reference))
     packages = {name: metadata.version(name).split("+")[0] for name in PIN}
     assert packages == PIN, packages
     version = json.loads(
