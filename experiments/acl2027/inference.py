@@ -7,6 +7,7 @@ resampling. Each paired bootstrap therefore preserves within-prompt dependence.
 import argparse
 from collections import Counter, defaultdict
 import csv
+import hashlib
 import json
 from pathlib import Path
 import numpy as np
@@ -43,6 +44,23 @@ def ci_diff(a, b, index):
     a = np.array(a, dtype=float)
     b = np.array(b, dtype=float)
     return ci_ratio(a - b, np.ones_like(a), index)
+
+
+def ci_throughput(tokens, seconds, base_tokens, base_seconds, index):
+    """Paired ratio of pooled end-to-end token rates, including prefill."""
+    values = []
+    for data in (tokens, seconds, base_tokens, base_seconds):
+        data = np.asarray(data, dtype=float)
+        assert data.shape == (index.shape[1],) and np.all(np.isfinite(data) & (data > 0))
+        values.append(np.r_[data.sum(), data[index].sum(1)])
+    n, t, n0, t0 = values
+    ratio = (n / t) / (n0 / t0)
+    lo, hi = np.quantile(ratio[1:], [0.025, 0.975])
+    return dict(estimate=float(ratio[0]), lo=float(lo), hi=float(hi))
+
+
+def token_hash(tokens):
+    return hashlib.sha256(json.dumps(tokens, separators=(",", ":")).encode()).hexdigest()
 
 
 def outcsv(out, name, rows):
@@ -82,13 +100,16 @@ def decode(args):
             for row in rows:
                 tokens = row["token_ids"]
                 completion = tokenizer.decode(
-                    tokens, skip_special_tokens=False, clean_up_tokenization_spaces=False
+                    tokens,
+                    skip_special_tokens=False,
+                    clean_up_tokenization_spaces=False,
                 )
                 merged[arm].append(
                     dict(
                         prompt_id=row["prompt_id"],
                         n=row["n"],
                         level=row["level"],
+                        token_sha256=token_hash(tokens),
                         completion=completion,
                         cap_hit=row["cap_hit"],
                     )
@@ -155,7 +176,14 @@ def measured(args):
                 assert current == order
             order = current
             if args.math:
-                grading = {x["prompt_id"]: x["correct"] for x in read(gdir / (arm + ".jsonl"))}
+                grade_rows = read(gdir / (arm + ".jsonl"))
+                answer = {x["prompt_id"]: x for x in grade_rows}
+                assert len(answer) == len(grade_rows) == args.expected
+                for r in rows:
+                    grade = answer[r["prompt_id"]]
+                    assert grade["token_sha256"] == token_hash(r["token_ids"])
+                    assert all(grade[k] == r[k] for k in ("n", "level", "cap_hit"))
+                grading = {k: v["correct"] for k, v in answer.items()}
             else:
                 g = json.loads((gdir / f"qwen3-8b-{arm}.json").read_text())
                 assert g["source"] == summary["sha"]
@@ -207,10 +235,10 @@ def measured(args):
         if not p:
             continue
 
-        def pool(arm, field):
+        def pool(arm, field, p=p):
             return np.array([sum(records[arm][x, s]["row"][field] for s in seeds) for x in p])
 
-        def score(arm):
+        def score(arm, p=p):
             return np.array(
                 [
                     np.mean([records[arm][x, s]["correct"] for s in seeds])
@@ -221,7 +249,7 @@ def measured(args):
 
         strata = [(tasks[x], tuple(records["bf16"][x, s]["gpu"] for s in seeds)) for x in p]
         index = sample_index(strata)
-        scored = [v for x, v in zip(p, strata) if tasks[x] != "chat"]
+        scored = [v for x, v in zip(p, strata, strict=True) if tasks[x] != "chat"]
         quality_idx = sample_index(scored) if scored else None
         for arm in records:
             sec = pool(arm, "seconds")
@@ -241,26 +269,51 @@ def measured(args):
                     speed_vs_bf16=pool("bf16", "seconds").sum() / sec.sum(),
                     mean_tokens=tok.sum() / answers,
                     checks=checks.sum(),
-                    committed_per_check=(tok.sum() - answers) / checks.sum() if checks.sum() else "",
+                    committed_per_check=(tok.sum() - answers) / checks.sum()
+                    if checks.sum()
+                    else "",
                     capped=pool(arm, "cap_hit").sum(),
                     passed=round(rates.sum() * len(seeds)) if scored else "",
                     graded=len(rates) * len(seeds),
                     pct_pass=100 * rates.mean() if scored else "",
                 )
             )
-            for base in ["bf16", "direct_d0", "direct_d05", "direct_d1", "replica_dflash"]:
+            for base in [
+                "bf16",
+                "direct_d0",
+                "direct_d05",
+                "direct_d1",
+                "replica_dflash",
+            ]:
                 if base not in records or base == arm:
                     continue
                 if not arm.startswith("hier") and base != "bf16":
                     continue
 
-                def push(metric, v):
-                    intervals.append(dict(task=task, method=arm, reference=base, metric=metric, **v))
+                def push(metric, v, task=task, arm=arm, base=base):
+                    intervals.append(
+                        dict(task=task, method=arm, reference=base, metric=metric, **v)
+                    )
 
                 push("completion_speedup", ci_ratio(pool(base, "seconds"), sec, index))
                 push("output_length_ratio", ci_ratio(tok, pool(base, "n"), index))
+                push(
+                    "throughput_ratio",
+                    ci_throughput(tok, sec, pool(base, "n"), pool(base, "seconds"), index),
+                )
+                push(
+                    "cap_delta_pp",
+                    ci_diff(
+                        100 * pool(arm, "cap_hit") / len(seeds),
+                        100 * pool(base, "cap_hit") / len(seeds),
+                        index,
+                    ),
+                )
                 if scored:
-                    push("accuracy_delta_pp", ci_diff(rates * 100, score(base) * 100, quality_idx))
+                    push(
+                        "accuracy_delta_pp",
+                        ci_diff(rates * 100, score(base) * 100, quality_idx),
+                    )
     outcsv(args.out, "summary", detailed)
     outcsv(args.out, "paired", intervals)
     outcsv(args.out, "vram", memory)

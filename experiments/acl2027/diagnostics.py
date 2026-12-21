@@ -10,7 +10,7 @@ from .inference import ci_ratio, entries, outcsv, sample_index
 
 def selected(root):
     group = entries(root)
-    for arm, (summary, config, rows) in group.items():
+    for arm, (_, config, rows) in group.items():
         byid = {r["rid"]: r for r in rows}
         traces = defaultdict(list)
         for tr in read(root / arm / "diagnostics.jsonl"):
@@ -47,7 +47,7 @@ def screen(root, out):
                     if raw < 0:
                         continue
 
-                    def fail(token, gap):
+                    def fail(token, gap, best=best, delta=delta):
                         return token != best and (
                             token in eos or best in eos or gap > delta or delta == 0
                         )
@@ -78,8 +78,7 @@ def screen(root, out):
                     subset = [
                         z
                         for z in rows
-                        if (task == "all" or z[0] == task)
-                        and (use == "all_submitted" or z[1])
+                        if (task == "all" or z[0] == task) and (use == "all_submitted" or z[1])
                     ]
                     if not subset:
                         continue
@@ -188,6 +187,30 @@ def full_greedy(root, out):
     outcsv(out, "greedy_prompts", prompt_rows)
 
 
+def retention_bounds(tv, kl, lengths, delta):
+    """Check the coupling / bounded likelihood ratio result per replayed path.
+
+    Arrays contain sums on BF16 histories, before pooling over prompts.
+    TV(p,s) is exactly the gain in local overlap with the proposal law.
+    """
+    tv, kl, lengths = [np.asarray(x, dtype=float) for x in (tv, kl, lengths)]
+    assert tv.shape == kl.shape == lengths.shape
+    assert np.all(np.isfinite(tv) & np.isfinite(kl) & (lengths > 0))
+    assert delta >= 0 and np.all(tv >= 0)
+    eps = 1e-9 * lengths
+    assert np.all(2 * tv**2 / lengths <= kl + eps)
+    assert np.all(kl <= delta * tv + eps)
+    assert np.all(tv <= np.tanh(delta / 2) * lengths + eps)
+    mean_m = tv.sum() / lengths.sum()
+    return dict(
+        gain_pp=100 * mean_m,
+        lower_per_token=2 * mean_m**2,
+        measured_per_token=kl.sum() / lengths.sum(),
+        upper_per_token=delta * mean_m,
+        worst_per_token=delta * np.tanh(delta / 2),
+    )
+
+
 def divergence(roots, out):
     # The direct proposal is deterministic. Observing the reference history
     # identifies the block boundary, since every mismatch ends its block.
@@ -202,9 +225,7 @@ def divergence(roots, out):
             for row, traces in items:
                 pid = row["prompt_id"]
                 bucket = prompts[pid]
-                info = bucket.setdefault(
-                    seed, dict(n=row["n"], dataset=row["dataset"], vals={})
-                )
+                info = bucket.setdefault(seed, dict(n=row["n"], dataset=row["dataset"], vals={}))
                 assert info["n"] == row["n"] and info["dataset"] == row["dataset"]
                 # Direct DFlash's prefill is BF16, hence term zero.
                 assert sum(tr["n"] for tr in traces) + int(typ == "direct") == row["n"]
@@ -221,11 +242,7 @@ def divergence(roots, out):
                 for key, arr in arrays.items():
                     if typ == "native" and key != "r":
                         continue
-                    k = (
-                        "native_4bit"
-                        if typ == "native"
-                        else ("shared_4bit" if key == "r" else key)
-                    )
+                    k = "native_4bit" if typ == "native" else ("shared_4bit" if key == "r" else key)
                     assert k not in info["vals"]
                     info["vals"][k] = arr
     names = sorted(next(iter(next(iter(prompts.values())).values()))["vals"])
@@ -265,6 +282,14 @@ def divergence(roots, out):
     N = np.array(length)
     ds = np.array(datasets)
     assert X.shape == (len(prompts), len(names), 3)
+    # One assertion per sampled history, not just per prompt or pooled result.
+    per_law = defaultdict(list)
+    for row in raw:
+        if row["method"] not in {"shared_4bit", "native_4bit"}:
+            per_law[row["method"]].append((row["tv"], row["forward_kl"], row["n"]))
+    for name, data in per_law.items():
+        retention_bounds(*np.asarray(data).T, delta=float(name[1:]))
+    bounds = []
     summary = []
     compare = []
     for dataset in ("all", *sorted(set(ds))):
@@ -277,6 +302,17 @@ def divergence(roots, out):
             v = group[:, i, :]
             per_token = ci_ratio(v[:, 0], tokens, idx)
             per_seq = ci_ratio(v[:, 0], np.full(len(v), len(seeds)), idx)
+            if key in per_law:
+                gain = ci_ratio(100 * v[:, 2], tokens, idx)
+                bounds.append(
+                    dict(
+                        task=dataset,
+                        method=key,
+                        lo_pp=gain["lo"],
+                        hi_pp=gain["hi"],
+                        **retention_bounds(v[:, 2], v[:, 0], tokens, float(key[1:])),
+                    )
+                )
             summary.append(
                 dict(
                     task=dataset,
@@ -309,6 +345,7 @@ def divergence(roots, out):
     outcsv(out, "kl", summary)
     outcsv(out, "paired_kl_ratio", compare)
     outcsv(out, "kl_prompts", raw)
+    outcsv(out, "retention_bounds", bounds)
 
 
 if __name__ == "__main__":

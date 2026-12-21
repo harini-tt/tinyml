@@ -65,7 +65,12 @@ def criterion(gold, completion):
     ended = "</think>" in completion
     final = completion.rsplit("</think>", 1)[-1] if ended else ""
     answer = last_box(final)
-    return dict(closed=ended, boxed=bool(answer), answer=answer, correct=equivalent(gold, answer))
+    return dict(
+        closed=ended,
+        boxed=bool(answer),
+        answer=answer,
+        correct=equivalent(gold, answer),
+    )
 
 
 def smoke(questions):
@@ -75,12 +80,19 @@ def smoke(questions):
     assert not criterion("3", r"\boxed{3}")["correct"]
     assert not criterion("3", r"<think>\boxed{3}</think> Final \boxed{5}")["correct"]
     assert criterion("3", r"<think>\boxed{5}</think> Final \boxed{3}")["correct"]
-    for a, b in [(r"\frac{1}{2}", r"0.5"), ("2", "2.0"), ("x^2", "x \\cdot x"), (r"\sqrt{16}", "4")]:
+    for a, b in [
+        (r"\frac{1}{2}", r"0.5"),
+        ("2", "2.0"),
+        ("x^2", "x \\cdot x"),
+        (r"\sqrt{16}", "4"),
+    ]:
         assert equivalent(a, b), (a, b)
     for a, b in [("2", "3"), ("2", "-2"), ("x+2", "x"), ("1", ""), ("3", "0.3")]:
         assert not equivalent(a, b)
     for p in questions.values():
-        assert criterion(p["answer"], r"</think>\boxed{" + p["answer"] + "}")["correct"], p["answer"]
+        assert criterion(p["answer"], r"</think>\boxed{" + p["answer"] + "}")["correct"], p[
+            "answer"
+        ]
     print("Passed math tests including 500 official boxed self-checks")
 
 
@@ -104,6 +116,7 @@ def main(args):
             results.append(
                 dict(
                     prompt_id=pid,
+                    token_sha256=r.get("token_sha256"),
                     subject=source["subject"],
                     level=r["level"],
                     cap_hit=r["cap_hit"],

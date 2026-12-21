@@ -52,7 +52,7 @@ def balanced_order(data, key, seed):
     for row in data:
         by[row[key]].append(row)
     ranked = []
-    for k, values in sorted(by.items()):
+    for _, values in sorted(by.items()):
         rng.shuffle(values)
         for i, x in enumerate(values):
             ranked.append(((i + 0.5) / len(values), rng.random(), x))
@@ -84,7 +84,9 @@ def main(args):
         return dict(prompt_id=pid, dataset=ds, input_ids=ids, cap=limit, thinking=thinking)
 
     standard = read(args.standard)
-    assert Counter(x["dataset"] for x in standard) == dict(gsm8k=128, humaneval=128, mbpp=128, chat=80)
+    assert Counter(x["dataset"] for x in standard) == dict(
+        gsm8k=128, humaneval=128, mbpp=128, chat=80
+    )
     history = read(args.raw / "exp2_std_table1/bf16/records.jsonl")
     std = [row(x["prompt_id"], x["dataset"], format_prompt(x), False, None) for x in standard]
     for s, old in zip(std, history, strict=True):
@@ -111,7 +113,11 @@ def main(args):
         for p in problems
     ]
     smoke = [row("smoke/" + tag, "smoke", text, tag == "long", cap) for tag, text, cap in SYNTHETIC]
-    panels = {"standard": balanced_order(std, "dataset", PANEL_SEED), "math500": long, "smoke": smoke}
+    panels = {
+        "standard": balanced_order(std, "dataset", PANEL_SEED),
+        "math500": long,
+        "smoke": smoke,
+    }
     args.out.mkdir(parents=True, exist_ok=True)
     hashes = {}
     for name, items in panels.items():

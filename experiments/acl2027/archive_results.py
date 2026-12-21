@@ -72,7 +72,9 @@ def main(raw, out):
         large = np.array(
             [float((diff.get(x["prompt_id"], {}).get("gap") or 0.0) > 0.25 + 1e-4) for x in rec]
         )
-        identical = np.array([int(x["token_ids"] == y["token_ids"]) for x, y in zip(rec, ids)])
+        identical = np.array(
+            [int(x["token_ids"] == y["token_ids"]) for x, y in zip(rec, ids, strict=True)]
+        )
         if arm != "bf16":
             assert sum(identical) == div["summary"][arm]["identical"]
             assert sum(large) == div["summary"][arm]["clear"]
@@ -105,13 +107,19 @@ def main(raw, out):
             "identity_difference_pp": estimate(e * 100, e0 * 100, bidx, False),
             "length_ratio": estimate(n, n0, bidx),
         }.items():
-            contrasts.append(dict(ref=ref, method=method, quantity=key, estimate=point, lo=lo, hi=hi))
+            contrasts.append(
+                dict(ref=ref, method=method, quantity=key, estimate=point, lo=lo, hi=hi)
+            )
     write(out, "archived_arms", stats)
     write(out, "paired_inference", contrasts)
     quality = []
     for name in ("qwen3-4b", "llama31-8b", "gemma4-12b", "llama-original"):
         original = name == "llama-original"
-        f = "llama-l40s-standard-quality-v1.json" if original else f"q276-standard-quality-{name}.json"
+        f = (
+            "llama-l40s-standard-quality-v1.json"
+            if original
+            else f"q276-standard-quality-{name}.json"
+        )
         j = load(FOUR / f)
         assert j["manifest_sha256"] == PANEL
         for d in (0, 1):

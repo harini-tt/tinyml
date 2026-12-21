@@ -157,7 +157,7 @@ def study(args):
         print("grade", model, arm, "new programs", len(code), flush=True)
         with args.cache.open("a", buffering=1) as cache, ThreadPoolExecutor(3) as pool:
 
-            def dispatch(key):
+            def dispatch(key, code=code):
                 return key, execute(args.context, code[key])
 
             for key, status in pool.map(dispatch, code):
@@ -183,7 +183,9 @@ def study(args):
             )
         )
         (args.out / f"{model}-{arm}.json").write_text(
-            json.dumps(dict(image=IMAGE, source=digest(path), manifest=STD, samples=details), indent=1)
+            json.dumps(
+                dict(image=IMAGE, source=digest(path), manifest=STD, samples=details), indent=1
+            )
             + "\n"
         )
         with (args.out / "accuracy.csv").open("w") as stream:

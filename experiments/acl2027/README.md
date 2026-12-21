@@ -41,12 +41,19 @@ on the same device and identical prompts.
 * Long reasoning uses Qwen3-8B with thinking enabled, greedy decoding, a cap
   of 8,192 new tokens and the public MATH-500 split at commit
   `6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be`. Use the entire 500-problem
-  set when feasible. The locked order interleaves levels with a fixed shuffle
-  inside each level. A smaller panel, if required by the time budget, is a
-  prespecified prefix of that order, determined by runtime only. Every method
+  set split into nine disjoint groups. The locked order interleaves levels
+  with a fixed shuffle inside each level. Every method
   in a shard runs on the same card. Score the final boxed answer after the
   reasoning block with Math-Verify 0.9.0. Count missing answers as incorrect.
   Report token counts and generation cap rates.
+* The long greedy pilots included traces truncated at 8,192 tokens.
+  Test sensitivity to the generation policy on the first 128 questions
+  of the same order, comparing the greedy subset to the Qwen3 thinking
+  recommendations (temperature 0.6, top-k 20, top-p 0.95, min-p 0).
+  Keep seed 17, identical caps and prompts, and all four methods. The
+  controls test the distribution transform against an independent oracle
+  and allow disjoint target/proposal support after truncation. Do not use
+  these truncated distributions for the full-vocabulary KL measurement.
 * Sample NVML memory used on the exclusive device every 50 ms, separately
   during initialization, warmup and evaluation. This includes reserved pools.
   It estimates deployment demand under this runtime configuration. The sample
@@ -73,6 +80,8 @@ python -m experiments.acl2027.fetch_archive RAW
 python -m experiments.acl2027.survival RAW ANALYSIS
 python -m experiments.acl2027.mechanism RAW ANALYSIS
 python -m experiments.acl2027.archive_results RAW ANALYSIS
+python -m experiments.acl2027.width_model RAW ANALYSIS
+python -m experiments.acl2027.plot_mechanism ANALYSIS > ANALYSIS/mechanism.tex
 python -m experiments.acl2027.panels --raw RAW --standard STANDARD_JSONL \
   --math MATH500_JSONL --tokenizer TOKENIZER_DIR --out acl-inputs
 ```
@@ -106,7 +115,10 @@ python -m experiments.acl2027.suite kl --seed 17 --root runs/kl17 \
   --teacher runs/s17/bf16/records.jsonl --gate runs/audit
 python -m experiments.acl2027.suite screen --root runs/screen --gate runs/audit
 python -m experiments.acl2027.suite greedy-replay --root runs/replay --gate runs/audit
-python -m experiments.acl2027.suite long --root runs/math-0 --parts 0/4 --gate runs/long-smoke runs/long-pilot
+python -m experiments.acl2027.suite long --root runs/math-0 --parts 0/9 --gate runs/long-smoke runs/long-pilot
+python -m experiments.acl2027.suite smoke-reason --root runs/qsmoke
+python -m experiments.acl2027.suite pilot-reason --root runs/qpilot
+python -m experiments.acl2027.suite reason --root runs/reason-0 --parts 0/4 --gate runs/qsmoke runs/qpilot
 ```
 
 Repeat sampling at the remaining seeds and long reasoning at the remaining shard
@@ -125,3 +137,27 @@ and predictive KL. `inference.py` combines paired tasks and memory by arm.
 The primary tables include every measured point. Every script can print its
 arguments via `--help`. Raw telemetry and generated code are kept separate
 from the paper and its anonymized tables.
+
+Collect the completed shard directories under `runs`. Keep the inference
+environment isolated from the grading environment. Use the same locked
+tokenizer as in the benchmark. Use the matching project prompt manifest,
+including test programs, only on the grading side.
+
+```sh
+python -m experiments.acl2027.diagnostics kl --runs runs/kl17 runs/kl43 runs/kl109 --out ANALYSIS/diagnostics
+python -m experiments.acl2027.diagnostics screen --runs runs/screen --out ANALYSIS/diagnostics
+python -m experiments.acl2027.diagnostics greedy --runs runs/replay --out ANALYSIS/diagnostics
+python -m experiments.acl2027.inference decode --runs runs/math-* --tokenizer TOKENIZER_DIR --out decoded
+MATH_PYTHON=path/to/math-venv/bin/python
+"$MATH_PYTHON" experiments/acl2027/grade_math.py --questions MATH500_JSONL --decoded decoded/*.jsonl --out grades
+python -m experiments.acl2027.inference measure --math --expected 500 --runs runs/math-* --grade grades --out ANALYSIS/math
+python -m experiments.acl2027.inference measure --runs runs/s17 runs/s43 runs/s109 --grade grade17 grade43 grade109 --out ANALYSIS/sampling
+```
+
+For the 128-problem sensitivity analysis, substitute `reason-*`, use
+fresh decoded and grade directories, and supply `--math --qwen-sampling
+--expected 128` at measurement time. Each graded reasoning response
+carries the hash of the original token sequence. The full-vocabulary
+analysis verifies the KL bounds on every observed target trajectory
+before pooling. Its retention increment is the gain in overlap at a
+fixed BF16 history. Actual generation may visit different histories.

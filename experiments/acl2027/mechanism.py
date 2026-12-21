@@ -33,7 +33,7 @@ def rescue(raw, output):
         ids = sorted(sample)
         index = sample_index([sample[x] for x in ids])
 
-        def collect(data, d):
+        def collect(data, d, sample=sample, ids=ids):
             counts = defaultdict(lambda: np.zeros(6, dtype=int))
             for c in data:
                 pid = c["pid"]

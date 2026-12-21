@@ -43,7 +43,9 @@ def check_diagnostics(row, traces, args, eos):
                         if k in ("s0.0", "d0.0"):
                             assert max(map(abs, metrics)) < 1e-7
                         if k.startswith("s"):
-                            assert all(a <= b + 1e-7 for a, b in zip(metrics, tr["sums"]["r"]))
+                            assert all(
+                                a <= b + 1e-7 for a, b in zip(metrics, tr["sums"]["r"], strict=True)
+                            )
                         if k[0] in "sd":
                             delta = float(k[1:])
                             assert max(metrics[:2]) <= n * delta * math.tanh(delta / 2) + 1e-7
@@ -61,7 +63,7 @@ def check_diagnostics(row, traces, args, eos):
                 delta = {"hier_d1": 1.0, "hier_d05": 0.5, "hier_d0": 0.0}[args["arm"]]
                 ok = [
                     x == y or (x not in eos and y not in eos and delta > 0 and gap <= delta)
-                    for x, y, gap in zip(c, t, tr["replica_gap"])
+                    for x, y, gap in zip(c, t, tr["replica_gap"], strict=True)
                 ]
                 nacc = next((i for i, b in enumerate(ok) if not b), n)
                 assert tr["accepted"] == nacc
