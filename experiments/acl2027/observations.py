@@ -11,6 +11,50 @@ import json
 from pathlib import Path
 from .inference import outcsv, token_hash
 from .panels import digest, read
+from .paper_tables import LK, SAMPLE, rows
+
+
+def by_seed(cases, kl, seeds):
+    """Report variability across sampling runs separately from prompt CIs."""
+    results = []
+    for seed in seeds:
+        data = [r for r in cases if r["study"] == "sample" and r["seed"] == seed]
+        total = {a: sum(r["seconds"] for r in data if r["arm"] == a) for a in SAMPLE}
+        reference_length = sum(r["generated"] for r in data if r["arm"] == "bf16")
+        for arm in SAMPLE:
+            requests = [r for r in data if r["arm"] == arm]
+            assert len({r["prompt"] for r in requests}) == len(requests) == 464
+            outputs = sum(r["generated"] for r in requests)
+            correct = [r["correct"] for r in requests if r["correct"] is not None]
+            assert len(correct) == 384
+            score = 0.0
+            if arm != "bf16":
+                scores = [
+                    r for r in kl if int(r["seed"]) == seed and r["method"] == LK[arm]
+                ]
+                assert (
+                    len(scores)
+                    == len({r["prompt_id"] for r in scores})
+                    == len(requests)
+                )
+                assert sum(int(r["n"]) for r in scores) == reference_length
+                score = sum(float(r["forward_kl"]) for r in scores) / len(scores)
+            direct = arm.replace("hier_", "direct_")
+            results.append(
+                dict(
+                    seed=seed,
+                    arm=arm,
+                    tokens_per_s=outputs / total[arm],
+                    speed_vs_bf16=total["bf16"] / total[arm],
+                    speed_vs_direct=total[direct] / total[arm]
+                    if arm.startswith("hier")
+                    else None,
+                    passed=sum(correct),
+                    graded=len(correct),
+                    forward_kl_per_sequence=score,
+                )
+            )
+    return results
 
 
 def scores(stage, seed, arm, source, analysis, grading):
@@ -108,6 +152,13 @@ def export(args):
         set((r["study"], r["arm"], r["seed"], r["prompt"]) for r in cases)
     ) == len(cases)
     outcsv(args.analysis, "requests", cases)
+    outcsv(
+        args.analysis,
+        "sample_seeds",
+        by_seed(
+            cases, rows(args.analysis / "diagnostics" / "kl_prompts.csv"), (17, 43, 109)
+        ),
+    )
     print(
         f"Verified and exported {len(cases)} request measurements in {len(seen)} groups"
     )

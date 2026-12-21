@@ -44,9 +44,14 @@ def checked(base, n, seeds, arms):
     for r in d.values():
         assert (int(r["prompts"]), int(r["seeds"])) == (n, seeds)
         assert int(r["graded"]) == (384 if n == 464 else n) * seeds
-        assert abs(float(r["pct_pass"]) - 100 * int(r["passed"]) / int(r["graded"])) < 1e-6
         assert (
-            abs(float(r["speed_vs_bf16"]) - float(d["bf16"]["seconds"]) / float(r["seconds"]))
+            abs(float(r["pct_pass"]) - 100 * int(r["passed"]) / int(r["graded"])) < 1e-6
+        )
+        assert (
+            abs(
+                float(r["speed_vs_bf16"])
+                - float(d["bf16"]["seconds"]) / float(r["seconds"])
+            )
             < 1e-6
         )
     return d
@@ -93,13 +98,20 @@ def extra(root):
     lines = [r"\begin{table*}[t]", r"\centering\small\setlength{\tabcolsep}{2pt}"]
     lines += beginpanel(r"(a) Standard, temperature 1", "lcrrrr")
     lines.extend(
-        [formatrow(["Method", r"$\delta$", r"Speed", "Tok/s", "Acc.", r"KL"]), r"\midrule"]
+        [
+            formatrow(["Method", r"$\delta$", r"Speed", "Tok/s", "Acc.", r"KL"]),
+            r"\midrule",
+        ]
     )
     for arm in SAMPLE:
         if arm in ("direct_d0", "hier_d0"):
             lines.append(r"\addlinespace[1.5pt]")
         r = sample[arm]
-        kl = 0.0 if arm == "bf16" else float(divergence[LK[arm]]["forward_kl_per_sequence"])
+        kl = (
+            0.0
+            if arm == "bf16"
+            else float(divergence[LK[arm]]["forward_kl_per_sequence"])
+        )
         v = "0" if abs(kl) < 1e-9 else (f"{kl:.2f}" if kl >= 0.01 else f"{kl:.3f}")
         lines.append(
             formatrow(
@@ -116,7 +128,9 @@ def extra(root):
     lines += endpanel()
     lines.append(r"\hfill")
     lines += beginpanel(r"(b) MATH-500, thinking enabled", "lcrrrr")
-    lines.extend([formatrow(["Method", r"$T$", "Speed", "Tok/s", "Cap", "Acc."]), r"\midrule"])
+    lines.extend(
+        [formatrow(["Method", r"$T$", "Speed", "Tok/s", "Cap", "Acc."]), r"\midrule"]
+    )
     for t, study in (("0", greedy), ("0.6", recommended)):
         if t != "0":
             lines.append(r"\addlinespace[3pt]")
@@ -161,8 +175,13 @@ def memory(root):
         def peaks(stage, metric, model=model):
             return [float(r[metric]) / 1024 for r in m[stage] if r["arm"] == model]
 
-        assert len(peaks("sampling", "max_mib")) == 3 and len(peaks("math", "max_mib")) == 9
-        cells = [max(peaks("sampling", k)) for k in ("init_mib", "inference_mib", "max_mib")]
+        assert (
+            len(peaks("sampling", "max_mib")) == 3
+            and len(peaks("math", "max_mib")) == 9
+        )
+        cells = [
+            max(peaks("sampling", k)) for k in ("init_mib", "inference_mib", "max_mib")
+        ]
         cells.append(max(peaks("math", "max_mib") + peaks("reason", "max_mib")))
         lines.append(formatrow([name(model)] + [f"{x:.1f}" for x in cells]))
     lines.extend(
@@ -177,6 +196,49 @@ def memory(root):
     return "\n".join(lines)
 
 
+def sampling_plot(sample, divergence):
+    """Column-width companion to the greedy agreement plot, using only timed points."""
+
+    def xy(arm):
+        kl = float(divergence[LK[arm]]["forward_kl_per_sequence"])
+        speed = float(sample[arm]["speed_vs_bf16"])
+        return f"({kl:.5f},{speed:.5f})"
+
+    lines = [
+        r"\begin{figure}[t]",
+        r"\centering",
+        r"\begin{tikzpicture}",
+        r"\begin{axis}[base,width=.81\linewidth,height=3.85cm,",
+        r"xmin=-.18,xmax=6.85,ymin=2.25,ymax=8.1,",
+        r"xtick={0,1,2,3,4,5,6},ytick={3,4,5,6,7,8},",
+        r"ylabel={Speedup over BF16 ($\times$)},",
+        r"xlabel={Forward KL (nats per sequence)}]",
+    ]
+    for prefix, style in [("hier", "steve lossy"), ("direct", "dflash lossy")]:
+        pts = " ".join(xy(prefix + "_d" + d) for d in ("0", "05", "1"))
+        lines.append(r"\addplot[" + style + r"] coordinates {" + pts + "};")
+    lines.extend(
+        [
+            r"\addplot[fixed,only marks,mark=diamond*,mark size=3pt] coordinates {"
+            + xy("replica_dflash")
+            + "};",
+            r"\node[anchor=west,font=\small,text=screen] at (axis cs:"
+            + xy("hier_d1")[1:-1]
+            + r") {\ours};",
+            r"\node[anchor=west,font=\small,text=fixed] at (axis cs:"
+            + xy("replica_dflash")[1:-1]
+            + r") {4-bit verifier};",
+            r"\node[anchor=south,font=\small,text=direct] at (axis cs:4.55,3.45) {\intdflash};",
+            r"\end{axis}",
+            r"\end{tikzpicture}",
+            r"\caption{Completion speed and forward KL from BF16 on Standard at temperature one, with markers at zero, half and one nat of slack from left to right.}",
+            r"\label{fig:sampletrade}",
+            r"\end{figure}",
+        ]
+    )
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("analysis", type=Path)
@@ -185,3 +247,8 @@ if __name__ == "__main__":
     args.out.mkdir(parents=True, exist_ok=True)
     for name_, render in (("extended", extra), ("memory", memory)):
         (args.out / (name_ + ".tex")).write_text(render(args.analysis) + "\n")
+    fig = sampling_plot(
+        aggregate(args.analysis / "sampling" / "summary.csv"),
+        aggregate(args.analysis / "diagnostics" / "kl.csv", "method"),
+    )
+    (args.out / "sampling-plot.tex").write_text(fig + "\n")
