@@ -26,9 +26,11 @@ def screen(root, out):
     table = []
     prompt_rows = []
     contrast = []
-    eos = {151643, 151645}
+    transitions = []
     for arm, cfg, items in selected(root):
         assert cfg["args"]["screen"]
+        eos = set(cfg["eos"])
+        assert eos
         delta = float(cfg["env"]["TINYML_HIER_DELTA"])
         people = defaultdict(list)
         for r, trs in items:
@@ -47,7 +49,7 @@ def screen(root, out):
                     if raw < 0:
                         continue
 
-                    def fail(token, gap, best=best, delta=delta):
+                    def fail(token, gap, best=best, delta=delta, eos=eos):
                         return token != best and (
                             token in eos or best in eos or gap > delta or delta == 0
                         )
@@ -66,6 +68,8 @@ def screen(root, out):
                             raw != best,
                             rep != best,
                             raw in eos or rep in eos or best in eos,
+                            fail(raw, x, delta=1),
+                            fail(rep, y, delta=1),
                         )
                     )
         tasks = sorted({row["dataset"] for row, _ in items})
@@ -78,7 +82,8 @@ def screen(root, out):
                     subset = [
                         z
                         for z in rows
-                        if (task == "all" or z[0] == task) and (use == "all_submitted" or z[1])
+                        if (task == "all" or z[0] == task)
+                        and (use == "all_submitted" or z[1])
                     ]
                     if not subset:
                         continue
@@ -89,9 +94,33 @@ def screen(root, out):
                 counts = np.array([len(x) for _, _, x in grouped])
                 sums = np.array([x.sum(0) for _, _, x in grouped])
                 subkey = dict(arm=arm, selection=use, task=task)
+                raw_f, rep_f = pop[:, 8].astype(bool), pop[:, 9].astype(bool)
+                assert (pop[:, 8:10] <= pop[:, 5:7]).all()
+                both = int((raw_f & rep_f).sum())
+                transitions.append(
+                    dict(
+                        **subkey,
+                        n=len(pop),
+                        both_pass=int((~raw_f & ~rep_f).sum()),
+                        fixed=int((raw_f & ~rep_f).sum()),
+                        induced=int((~raw_f & rep_f).sum()),
+                        both_fail=both,
+                        better=int((pop[:, 2] < pop[:, 1]).sum()),
+                        worse=int((pop[:, 2] > pop[:, 1]).sum()),
+                    )
+                )
                 for label, cols in [("raw", (1, 3, 5)), ("screened", (2, 4, 6))]:
                     col, fail, miss = cols
                     gap = pop[:, col]
+                    # Compare at one nat on fixed prefixes from each policy.
+                    # Only disagreements with the BF16 argmax enter the denominator.
+                    disagreements = sums[:, miss]
+                    waived = disagreements - sums[:, miss + 3]
+                    rescue = (
+                        ci_ratio(100 * waived, disagreements, idx)
+                        if disagreements.sum()
+                        else {}
+                    )
                     table.append(
                         dict(
                             **subkey,
@@ -105,6 +134,11 @@ def screen(root, out):
                             above_one_pct=100 * np.mean(gap > 1.0),
                             reject_pct=100 * np.mean(pop[:, fail]),
                             argmax_miss_pct=100 * np.mean(pop[:, miss]),
+                            argmax_misses=int(disagreements.sum()),
+                            kept_at_one_nat=int(waived.sum()),
+                            kept_of_misses_pct=rescue.get("estimate"),
+                            kept_lo=rescue.get("lo"),
+                            kept_hi=rescue.get("hi"),
                             stop_positions=int(pop[:, 7].sum()),
                         )
                     )
@@ -133,6 +167,7 @@ def screen(root, out):
     outcsv(out, "screen", table)
     outcsv(out, "paired_screen", contrast)
     outcsv(out, "screen_prompts", prompt_rows)
+    outcsv(out, "screen_transitions_at_one_nat", transitions)
 
 
 def full_greedy(root, out):
@@ -225,7 +260,9 @@ def divergence(roots, out):
             for row, traces in items:
                 pid = row["prompt_id"]
                 bucket = prompts[pid]
-                info = bucket.setdefault(seed, dict(n=row["n"], dataset=row["dataset"], vals={}))
+                info = bucket.setdefault(
+                    seed, dict(n=row["n"], dataset=row["dataset"], vals={})
+                )
                 assert info["n"] == row["n"] and info["dataset"] == row["dataset"]
                 # Direct DFlash's prefill is BF16, hence term zero.
                 assert sum(tr["n"] for tr in traces) + int(typ == "direct") == row["n"]
@@ -242,7 +279,11 @@ def divergence(roots, out):
                 for key, arr in arrays.items():
                     if typ == "native" and key != "r":
                         continue
-                    k = "native_4bit" if typ == "native" else ("shared_4bit" if key == "r" else key)
+                    k = (
+                        "native_4bit"
+                        if typ == "native"
+                        else ("shared_4bit" if key == "r" else key)
+                    )
                     assert k not in info["vals"]
                     info["vals"][k] = arr
     names = sorted(next(iter(next(iter(prompts.values())).values()))["vals"])
@@ -345,7 +386,9 @@ def divergence(roots, out):
                             task=dataset,
                             method=key,
                             reference=baseline,
-                            **ci_ratio(v[:, 0] - other, np.full(len(v), len(seeds)), idx),
+                            **ci_ratio(
+                                v[:, 0] - other, np.full(len(v), len(seeds)), idx
+                            ),
                         )
                     )
                     if other.sum() <= 1e-8:

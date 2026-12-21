@@ -77,7 +77,11 @@ def test_tight_binary_retention_bound():
 
 
 def test_screening_compares_only_paired_candidates(tmp_path, monkeypatch):
-    cfg = dict(args={"screen": True, "panel": "smoke"}, env={"TINYML_HIER_DELTA": "1"})
+    cfg = dict(
+        eos=[151643, 151645],
+        args={"screen": True, "panel": "smoke"},
+        env={"TINYML_HIER_DELTA": "1"},
+    )
     row = dict(prompt_id="smoke/one", dataset="smoke")
     block = dict(
         accepted=2,
@@ -94,11 +98,46 @@ def test_screening_compares_only_paired_candidates(tmp_path, monkeypatch):
     monkeypatch.setattr(diagnostics, "selected", selected)
     diagnostics.screen(tmp_path, tmp_path)
     with (tmp_path / "screen.csv").open() as f:
-        res = {(r["selection"], r["method"]): r for r in csv.DictReader(f) if r["task"] == "all"}
+        res = {
+            (r["selection"], r["method"]): r
+            for r in csv.DictReader(f)
+            if r["task"] == "all"
+        }
     assert int(res["reached", "raw"]["n"]) == 2
     assert int(res["all_submitted", "raw"]["n"]) == 3
     assert float(res["reached", "raw"]["reject_pct"]) == 100
     assert float(res["reached", "screened"]["reject_pct"]) == 50
+    assert int(res["reached", "screened"]["kept_at_one_nat"]) == 0
+    with (tmp_path / "screen_transitions_at_one_nat.csv").open() as f:
+        transitions = next(csv.DictReader(f))
+    assert tuple(int(transitions[k]) for k in ("fixed", "induced", "both_fail")) == (
+        1,
+        0,
+        1,
+    )
+
+
+def test_conditional_one_nat_rescue_guards_stop_and_replays_zero(tmp_path, monkeypatch):
+    cfg = dict(
+        eos=[9], args={"screen": True, "panel": "smoke"}, env={"TINYML_HIER_DELTA": "0"}
+    )
+    row = dict(prompt_id="a", dataset="smoke")
+    tr = dict(
+        accepted=2,
+        raw=[9, 1, 2],
+        replica=[2, 2, 1],
+        target=[2, 2, 2],
+        raw_gap=[0.1, 0.1, 0],
+        replica_gap=[0, 0, 1],
+    )
+    monkeypatch.setattr(
+        diagnostics, "selected", lambda _: [("screen", cfg, [(row, [tr])])]
+    )
+    diagnostics.screen(tmp_path, tmp_path)
+    with (tmp_path / "screen.csv").open() as f:
+        x, y = list(csv.DictReader(f))[:2]
+    assert (int(x["argmax_misses"]), int(x["kept_at_one_nat"])) == (2, 1)
+    assert float(y["kept_of_misses_pct"]) == 100
 
 
 def test_reasoning_matching_and_counts(tmp_path):
@@ -119,10 +158,17 @@ def test_reasoning_matching_and_counts(tmp_path):
         )
 
     for arm in METHODS:
-        (tmp_path / (arm + ".jsonl")).write_text("".join(json.dumps(grade(k)) + "\n" for k in "ba"))
+        (tmp_path / (arm + ".jsonl")).write_text(
+            "".join(json.dumps(grade(k)) + "\n" for k in "ba")
+        )
     g = grade_set(tmp_path, list("ab"), {"a": 3, "b": 3})
     assert g["bf16"]["a"]["correct"]
     with pytest.raises(AssertionError):
         grade_set(tmp_path, list("ab"), {"a": 4, "b": 3})
     pair = paired([0, 1, 1, 0], [1, 1, 0, 1], np.arange(4).reshape(1, 4))
-    assert (pair["a_only"], pair["b_only"], pair["both"], pair["estimate"]) == (1, 2, 1, -25)
+    assert (pair["a_only"], pair["b_only"], pair["both"], pair["estimate"]) == (
+        1,
+        2,
+        1,
+        -25,
+    )
