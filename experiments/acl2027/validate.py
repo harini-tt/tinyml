@@ -107,7 +107,11 @@ def validate(root, log=None):
         if args["stock"]:
             assert "STEVE using native DFlash sampling verification kernel" in txt
         if args["temp"] and arm != "bf16":
-            assert "STEVE T1 active:" in txt, arm
+            if args["temp"] == 0.6:
+                assert cfg["env"]["STEVE_QWEN_SAMPLE"] == "1"
+                assert "STEVE Qwen T0.6 K20 P0.95 active:" in txt, arm
+            else:
+                assert "STEVE T1 active:" in txt, arm
         if hier:
             assert "(mode=hier)" in txt and "tinyml shared BF16 prefill active" in txt
             assert f"verified copies={smoke}" in txt

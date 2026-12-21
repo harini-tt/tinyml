@@ -9,7 +9,7 @@ import json
 import os
 from pathlib import Path
 import torch
-from .sampling import block_draw, outer_check, relaxed_law, direct_law
+from .sampling import block_draw, outer_check, relaxed_law, direct_law, qwen_probs
 
 
 def score(p_logits, tokens, stops, replica_logits=None, draft=None):
@@ -60,6 +60,10 @@ class Extension:
         self.k = int(block)
         self.delta = delta
         self.sampling = os.getenv("STEVE_T1") == "1"
+        self.qwen = os.getenv("STEVE_QWEN_SAMPLE") == "1"
+        self.sample_info = None
+        if self.qwen and not self.sampling:
+            raise ValueError("Qwen control requires stochastic verification")
         self.stock = os.getenv("STEVE_NATIVE") == "1"
         self.audit = os.getenv("STEVE_CHECK") == "1"
         self.screen = os.getenv("STEVE_SCREEN") == "1"
@@ -76,7 +80,8 @@ class Extension:
         if self.replay:
             assert self.dump
             self.data = {
-                row["rid"]: row["token_ids"] for row in (json.loads(l) for l in Path(self.replay).open())
+                row["rid"]: row["token_ids"]
+                for row in (json.loads(l) for l in Path(self.replay).open())
             }
         if self.screen:
             assert self.dump and mode == "hier"
@@ -103,15 +108,15 @@ class Extension:
         if self.sampling:
             p = req.sampling_params
             if (
-                p.temperature != 1.0
-                or p.top_p != 1.0
+                p.temperature != (0.6 if self.qwen else 1.0)
+                or p.top_p != (0.95 if self.qwen else 1.0)
                 or p.min_p != 0.0
-                or 0 < p.top_k < 151936
+                or (p.top_k != 20 if self.qwen else 0 < p.top_k < 151936)
                 or p.repetition_penalty != 1.0
                 or p.frequency_penalty != 0.0
                 or p.presence_penalty != 0.0
             ):
-                raise ValueError("only unmodified unit-temperature full-vocabulary sampling")
+                raise ValueError("unrecognized temperature, truncation, or penalty configuration")
         if self.replay:
             if rid not in self.data:
                 raise KeyError("teacher request missing")
@@ -123,7 +128,11 @@ class Extension:
             import logging
 
             logging.getLogger(__name__).warning(
-                "STEVE T1 active: mode=%s slack=%g stops=%s", self.mode, self.delta, self.stops
+                "STEVE %s active: mode=%s slack=%g stops=%s",
+                "Qwen T0.6 K20 P0.95" if self.qwen else "T1",
+                self.mode,
+                self.delta,
+                self.stops,
             )
             self.verbose = True
 
@@ -163,10 +172,23 @@ class Extension:
             info = kwargs["sampling_info"]
             if info is None or info.is_all_greedy:
                 raise ValueError("unexpected greedy fallback")
+            filtered = None
+            if self.qwen:
+                self.sample_info = info
+                if self.audit or not self.stock:
+                    filtered = qwen_probs(z, info, audit=self.audit)
             if self.stock:
-                assert self.delta == 0 and self.mode != "hier" and kwargs.get("target_predict") is None
+                assert (
+                    self.delta == 0 and self.mode != "hier" and kwargs.get("target_predict") is None
+                )
                 return
-            pred, r = block_draw(z, d, self.delta if self.mode != "hier" else 0.0, self.stops)
+            pred, r = block_draw(
+                z,
+                d,
+                self.delta if self.mode != "hier" else 0.0,
+                self.stops,
+                distribution=filtered,
+            )
             self.block_scores = r
             kwargs["target_predict"] = pred[None]
         elif self.replay:
@@ -177,7 +199,9 @@ class Extension:
         if self.mode != "hier" and self.replay:
             n = min(int(out[1].reshape(-1)[0]), self.remaining - self.offset)
             assert n > 0
-            assert torch.equal(out[3].flatten()[:n].long(), self.forced[self.offset : self.offset + n])
+            assert torch.equal(
+                out[3].flatten()[:n].long(), self.forced[self.offset : self.offset + n]
+            )
             bonus = torch.full((1,), -1, dtype=torch.long, device=self.raw.device)
             raw = torch.cat([self.raw, bonus])[:n]
             self.save(
@@ -206,8 +230,15 @@ class Extension:
 
     def check(self, logits, cand, delta):
         if self.sampling:
+            filtered = qwen_probs(logits, self.sample_info, audit=self.audit) if self.qwen else None
             accepted, out = outer_check(
-                logits, self.cache[: len(cand)], cand, delta, self.stops, audit=self.audit
+                logits,
+                self.cache[: len(cand)],
+                cand,
+                delta,
+                self.stops,
+                audit=self.audit,
+                distribution=filtered,
             )
             if self.dump:
                 n = min(accepted + 1, len(cand))
@@ -226,7 +257,10 @@ class Extension:
             self.save(
                 start=start,
                 **score(
-                    logits, cand, self.stops, replica_logits=self.cache[: len(cand)] if self.kl else None
+                    logits,
+                    cand,
+                    self.stops,
+                    replica_logits=self.cache[: len(cand)] if self.kl else None,
                 ),
             )
             return len(cand), cand

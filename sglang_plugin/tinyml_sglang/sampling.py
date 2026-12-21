@@ -1,4 +1,4 @@
-"""Temperature-one STEVE, single request, untruncated vocabulary.
+"""STEVE sampling for a single request.
 
 DFlash proposes greedily. The inner model *samples* and only retains proposals
 that match that draw. Its emitted token therefore has exactly the replica law r.
@@ -50,7 +50,9 @@ def relaxed_law(p, r, delta, stops=()):
     v = loss.sum(-1, keepdim=True)
     m = torch.minimum(u, v)
     # Compute p - m/v * loss as an interpolation when m is near v.
-    minus = torch.where(loss > 0, lower + loss * _ratio(v - m, v), p)
+    # A truncated replica can have entirely disjoint support. When m=0
+    # re-use p exactly, avoiding an extra rounding of lower + (p - lower).
+    minus = torch.where((loss > 0) & (m > 0), lower + loss * _ratio(v - m, v), p)
     return minus + gain * _ratio(m, u)
 
 
@@ -93,7 +95,64 @@ def direct_law(p, candidates, delta, stops=()):
     return res
 
 
-def block_draw(logits, draft, delta=0.0, stops=(), generator=None):
+def qwen_probs(logits, info, *, audit=False):
+    """Use the pinned native DFlash transform for the Qwen thinking control.
+
+    The full-vocabulary KL study never uses truncation. The separate reasoning
+    sensitivity study transforms both the target and replica before coupling.
+    """
+    import torch
+    from sglang.srt.speculative.dflash_utils import build_speculative_verify_target_probs
+
+    if not info.need_top_k_sampling or not info.need_top_p_sampling or info.need_min_p_sampling:
+        raise ValueError("expected Qwen top-k and top-p filtering")
+    if logits.ndim != 2 or logits.shape[1] < 20:
+        raise ValueError("expected a matrix of next-token logits")
+    z = logits.contiguous()
+    out = build_speculative_verify_target_probs(
+        next_token_logits=z,
+        sampling_info=info,
+        draft_token_num=len(z),
+        bs=1,
+        max_top_k=20,
+        uniform_top_k_value=20,
+        use_sparse_topk=True,
+    )[0].float()
+    if audit:
+        assert torch.allclose(
+            info.temperatures.float(), torch.full_like(info.temperatures.float(), 0.6)
+        )
+        assert (info.top_ks == 20).all()
+        assert torch.allclose(info.top_ps.float(), torch.full_like(info.top_ps.float(), 0.95))
+        audit_qwen_probs(z, out)
+    return out
+
+
+def audit_qwen_probs(logits, out):
+    """Independently verify support, renormalization, and top-p boundary.
+
+    The pinned kernel intersects top-k and top-p on the temperature-adjusted
+    vocabulary. A tie at the nucleus cutoff can retain several equal tokens.
+    """
+    import torch
+
+    assert logits.shape == out.shape
+    assert torch.isfinite(out).all() and (out >= 0).all()
+    assert (out.sum(-1) - 1).abs().max() < 1e-5
+    count = (out > 0).sum(-1)
+    assert count.min() >= 1 and count.max() <= 20
+    raw = torch.softmax(logits.float() / 0.6, -1)
+    kept = torch.where(out > 0, raw, torch.zeros_like(raw))
+    mass = kept.sum(-1)
+    assert (out - kept / mass[:, None]).abs().max() < 1e-4
+    last = torch.where(out > 0, raw, torch.ones_like(raw)).amin(-1)
+    missed = torch.where(out == 0, raw, torch.zeros_like(raw)).amax(-1)
+    assert (missed <= last + 1e-6).all()
+    assert ((mass >= 0.95 - 5e-5) | (count == 20)).all()
+    assert (torch.where(raw > last[:, None], raw, 0.0).sum(-1) <= 0.95 + 5e-5).all()
+
+
+def block_draw(logits, draft, delta=0.0, stops=(), generator=None, *, distribution=None):
     """Draw one corrected token per candidate context and one bonus.
 
     Returning the draws as target_predict lets the stock DFlash worker commit
@@ -104,7 +163,7 @@ def block_draw(logits, draft, delta=0.0, stops=(), generator=None):
 
     if logits.ndim != 2 or len(draft) + 1 != len(logits):
         raise ValueError("expected one block with a seeded position")
-    p = logits.softmax(-1, dtype=torch.float32)
+    p = logits.softmax(-1, dtype=torch.float32) if distribution is None else distribution
     law = direct_law(p, draft, delta, stops) if delta else p
     return categorical(law, generator), p
 
@@ -121,7 +180,9 @@ def couple_rows(s, r, candidates, generator=None):
     return torch.where(keep, candidates, correction), keep
 
 
-def outer_check(logits, r, candidates, delta, stops=(), generator=None, audit=False):
+def outer_check(
+    logits, r, candidates, delta, stops=(), generator=None, audit=False, *, distribution=None
+):
     """Return accepted count and BF16-corrected fallback vector.
 
     Synchronize exactly once to read the first rejection. Only that row needs
@@ -129,7 +190,7 @@ def outer_check(logits, r, candidates, delta, stops=(), generator=None, audit=Fa
     """
     import torch
 
-    p = logits.softmax(-1, dtype=torch.float32)
+    p = logits.softmax(-1, dtype=torch.float32) if distribution is None else distribution
     s = relaxed_law(p, r, delta, stops)
     idx = candidates.long().view(-1, 1)
     r_i = r.gather(1, idx).flatten()

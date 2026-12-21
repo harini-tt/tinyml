@@ -156,6 +156,8 @@ def configure(args, check=True):
             os.environ.pop(k)
     if args.temp and cfg.hier_mode != "off":
         env["STEVE_T1"] = "1"
+        if args.temp == 0.6:
+            env["STEVE_QWEN_SAMPLE"] = "1"
         if args.stock:
             env["STEVE_NATIVE"] = "1"
         if smoke:
@@ -177,8 +179,12 @@ def configure(args, check=True):
 
 def sampling(x, eos, temp):
     prm = fill_request(tuple(x["input_ids"]), x["cap"], eos)["sampling_params"]
-    if temp:
+    if temp == 0.6:
+        prm.update(temperature=0.6, top_k=20, top_p=0.95, min_p=0.0, repetition_penalty=1.0)
+    elif temp == 1:
         prm.update(temperature=1.0, top_k=-1, top_p=1.0, min_p=0.0, repetition_penalty=1.0)
+    elif temp != 0:
+        raise ValueError("invalid temperature")
     return prm
 
 
@@ -359,7 +365,7 @@ def arguments(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--panel", choices=("smoke", "standard", "math500"), required=True)
     ap.add_argument("--arm", choices=ARMS, required=True)
-    ap.add_argument("--temp", type=int, choices=(0, 1), required=True)
+    ap.add_argument("--temp", type=float, choices=(0, 0.6, 1), required=True)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--parts")
     ap.add_argument("--limit", type=int)
@@ -368,12 +374,17 @@ def arguments(argv=None):
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
+    if a.temp == 0.6:
+        if a.panel != "math500" and not (a.panel == "smoke" and a.long):
+            ap.error("Qwen sampling is a separate long-reasoning control")
+    else:
+        a.temp = int(a.temp)
     if (a.kl or a.native or a.allow_subset) and not a.teacher:
         ap.error("teacher replay needs teacher tokens")
     if a.teacher and a.arm.startswith("direct") and not a.kl:
         ap.error("use direct diagnostic only for KL")
     if a.stock and not (a.temp and a.arm in ("direct_d0", "replica_dflash")):
-        ap.error("native T=1 sampling needs an exact direct or 4-bit arm")
+        ap.error("native sampling needs an exact direct or 4-bit arm")
     return a
 
 

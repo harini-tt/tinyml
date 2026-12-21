@@ -16,6 +16,9 @@ SEEDS = (17, 43, 109)
 STAGES = (
     "smoke-sampling",
     "smoke-long",
+    "smoke-reason",
+    "pilot-reason",
+    "reason",
     "smoke-audit",
     "pilot-standard",
     "pilot-long",
@@ -33,7 +36,7 @@ def plan(args):
     panel = (
         "smoke"
         if smoke
-        else ("math500" if args.stage in ("long", "pilot-long") else "standard")
+        else ("math500" if args.stage in ("long", "pilot-long", "reason", "pilot-reason") else "standard")
     )
 
     def add(name, arm, temp, *opts):
@@ -60,8 +63,15 @@ def plan(args):
             command += ["--limit", "8"]
         if args.stage == "pilot-long" and not args.limit:
             command += ["--limit", "2"]
-        if args.stage == "smoke-long":
+        if args.stage in ("smoke-long", "smoke-reason"):
             command.append("--long")
+        if args.stage == "pilot-reason":
+            # One moderate and one easy problem, independent of pilot scores.
+            assert not args.limit and not args.parts
+            command += ["--limit", "6", "--parts", "2/3"]
+        if args.stage == "reason":
+            assert not args.limit and args.seed == 17
+            command += ["--limit", "128"]
         return name, command
 
     def sampled(arm):
@@ -106,6 +116,12 @@ def plan(args):
         if args.stage == "long":
             random.Random(211 + int((args.parts or "0/1").split("/")[0])).shuffle(arms)
         return [add(arm, arm, 0) for arm in arms]
+    if args.stage in ("smoke-reason", "pilot-reason", "reason"):
+        assert not args.custom
+        arms = MATCH.copy()
+        if args.stage == "reason":
+            random.Random(211 + int((args.parts or "0/1").split("/")[0])).shuffle(arms)
+        return [add(a, a, 0.6, *(["--stock"] if a in STOCK else [])) for a in arms]
     if args.stage == "kl":
         assert args.teacher
         return kl(args.teacher)
@@ -132,11 +148,12 @@ def main(args):
         preflight = json.loads(Path("runs/preflight.json").read_text())
         code = Path("build.sha256").read_text().strip()
         assert preflight["code"] == code
-        if args.stage in ("sample", "long", "screen", "kl", "greedy-replay"):
+        if args.stage in ("sample", "long", "reason", "screen", "kl", "greedy-replay"):
             assert args.gate, "verify the smoke and pilot summaries first"
             required = {
                 "sample": {"smoke-sampling", "pilot-standard"},
                 "long": {"smoke-long", "pilot-long"},
+                "reason": {"smoke-reason", "pilot-reason"},
                 "screen": {"smoke-audit"},
                 "kl": {"smoke-audit"},
                 "greedy-replay": {"smoke-audit"},

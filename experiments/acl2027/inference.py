@@ -149,7 +149,7 @@ def measured(args):
             cfg = info["args"]
             assert cfg["arm"] == arm
             assert cfg["panel"] == ("math500" if args.math else "standard")
-            assert cfg["temp"] == (0 if args.math else 1)
+            assert cfg["temp"] == ((0.6 if args.qwen_sampling else 0) if args.math else 1)
             current = [(r["prompt_id"], r["prompt_tokens"], r["cap"]) for r in rows]
             if order is not None:
                 assert current == order
@@ -274,6 +274,7 @@ if __name__ == "__main__":
     ap.add_argument("--runs", type=Path, nargs="+")
     ap.add_argument("--tokenizer", type=Path)
     ap.add_argument("--math", action="store_true")
+    ap.add_argument("--qwen-sampling", action="store_true")
     ap.add_argument("--grade", type=Path, nargs="+")
     ap.add_argument("--expected", type=int, default=464)
     a = ap.parse_args()
