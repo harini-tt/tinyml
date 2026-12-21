@@ -197,3 +197,24 @@ python -m experiments.acl2027.reasoning --panel acl-inputs/math500.jsonl --greed
 python -m experiments.acl2027.audit_study --inputs acl-inputs --runs runs/s17 runs/s43 runs/s109 runs/kl17 runs/kl43 runs/kl109 runs/screen runs/replay runs/math-[0-8] runs/reason-[0-3] runs/width43 runs/width109 --out ANALYSIS
 python -m experiments.acl2027.paper_tables ANALYSIS paper-tables
 ```
+
+## Numeric evidence and independent check
+
+After the full audit, export one numeric row per timed request. Place the
+seed-specific grades under ANALYSIS/grade17, grade43, grade109, gradeW43 and
+gradeW109. The two directories of math grades are GRADING/math/grades and
+GRADING/reason/grades. Generated text, token IDs, test programs, model
+weights, server logs and account information never enter this export.
+
+```sh
+python -m experiments.acl2027.observations --inputs acl-inputs --grading GRADING --analysis ANALYSIS \
+  --runs runs/s17 runs/s43 runs/s109 runs/math-[0-8] runs/reason-[0-3] runs/width43 runs/width109
+python experiments/acl2027/check_release.py ANALYSIS
+```
+
+The second command uses only the Python standard library. It independently
+checks prompt and device pairing, recomputes aggregate and per-task speed,
+length, accuracy and cap metrics, checks the identity of the subsets and
+verifies the empirical forward KL inequality on the shared BF16 histories.
+Prompt numbers are zero-based positions within the fixed Standard or MATH
+manifest. Width and sample use Standard. Long and reason use MATH.
