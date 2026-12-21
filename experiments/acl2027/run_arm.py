@@ -132,7 +132,7 @@ def configure(args, check=True):
     cfg = table1_arms()[args.arm]
     is_hier = cfg.hier_mode == "hier"
     if is_hier and (args.temp or args.teacher or args.screen):
-        cfg = replace(cfg, early_risk=False, buffer_cap=64)
+        cfg = replace(cfg, early_risk=False, buffer_cap=32 if args.short_buffer else 64)
     if args.temp and args.arm == "replica_dflash":
         cfg = replace(cfg, hier_mode="passthrough")
     if args.teacher:
@@ -371,9 +371,12 @@ def arguments(argv=None):
     ap.add_argument("--limit", type=int)
     ap.add_argument("--ids", type=Path)
     ap.add_argument("--teacher", type=Path)
+    ap.add_argument("--short-buffer", action="store_true")
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
+    if a.short_buffer and (a.panel == "math500" or a.arm != "hier_d0" or a.temp != 1 or a.long):
+        ap.error("The 32-token sensitivity is for exact temperature-one decoding only")
     if a.temp == 0.6:
         if a.panel != "math500" and not (a.panel == "smoke" and a.long):
             ap.error("Qwen sampling is a separate long-reasoning control")

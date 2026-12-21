@@ -71,7 +71,8 @@ def check_diagnostics(row, traces, args, eos):
             else:
                 n = tr["accepted"]
                 seq = tr["emitted"]
-                assert 0 <= n <= tr["drafted"] == len(tr["candidate"]) <= 64
+                ceiling = 32 if args.get("short_buffer") else 64
+                assert 0 <= n <= tr["drafted"] == len(tr["candidate"]) <= ceiling
                 assert seq[:n] == tr["candidate"][:n] and len(seq) == min(n + 1, tr["drafted"])
                 if n < tr["drafted"]:
                     assert seq[n] != tr["candidate"][n]
@@ -100,6 +101,8 @@ def validate(root, log=None):
     smoke = args["panel"] == "smoke"
     hier = arm.startswith("hier")
     teacher = bool(args["teacher"])
+    if hier and args["temp"]:
+        assert cfg["env"]["TINYML_HIER_BUFFER"] == ("32" if args.get("short_buffer") else "64")
     gpu_peak = done["memory"]["peak_mib"]
     assert 1000 < gpu_peak["decode"] <= 50000 and done["memory"]["sample_count"] > 1
     assert resolved.get("random_seed") in (None, args["seed"])

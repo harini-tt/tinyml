@@ -97,7 +97,10 @@ def test_block_sampling(tmp_path, monkeypatch):
     )
     with pytest.raises(AssertionError):
         check_diagnostics(
-            record([4, 2, 3], 1), read(output), dict(arm="hier_d0", teacher=False, screen=False), EOS
+            record([4, 2, 3], 1),
+            read(output),
+            dict(arm="hier_d0", teacher=False, screen=False),
+            EOS,
         )
 
 
@@ -116,7 +119,9 @@ def test_diagnostics_screen(tmp_path, monkeypatch):
     check_diagnostics(record([4, 5], 1), tr, dict(arm="hier_d1", teacher=False, screen=True), EOS)
     tr[0]["accepted"] = 1
     with pytest.raises(AssertionError):
-        check_diagnostics(record([4, 5], 1), tr, dict(arm="hier_d1", teacher=False, screen=True), EOS)
+        check_diagnostics(
+            record([4, 5], 1), tr, dict(arm="hier_d1", teacher=False, screen=True), EOS
+        )
 
 
 def test_sample_inputs():
@@ -155,7 +160,9 @@ def test_configuration(tmp_path, monkeypatch):
             if not arg.temp:
                 assert "STEVE_T1" not in env
             if arg.arm.startswith("hier"):
-                assert env["TINYML_HIER_BUFFER"] == "64" and env["TINYML_HIER_SHARED_PREFILL"] == "1"
+                assert (
+                    env["TINYML_HIER_BUFFER"] == "64" and env["TINYML_HIER_SHARED_PREFILL"] == "1"
+                )
                 assert "int4" in argv[argv.index("--speculative-draft-model-path") + 1]
             if arg.arm.startswith("direct"):
                 assert "int8" in argv[argv.index("--speculative-draft-model-path") + 1]
@@ -172,3 +179,23 @@ def test_strata():
     for n in (50, 100, 200, 300, 400):
         for lev, num in enumerate((43, 90, 105, 128, 134)):
             assert abs(sum(v["level"] == lev for v in order[:n]) - n * num / 500) <= 2
+
+
+def test_width_isolated(tmp_path):
+    for stage, seed in (("smoke-width", 17), ("pilot-width", 17), ("width", 43), ("width", 109)):
+        jobs = plan(parse([stage, "--root", str(tmp_path), "--seed", str(seed)]))
+        assert len(jobs) == 1
+        arm, cmd = jobs[0]
+        a = arguments(cmd)
+        assert arm == a.arm == "hier_d0" and a.temp == 1 and a.short_buffer
+        assert a.panel == ("smoke" if stage == "smoke-width" else "standard")
+        assert a.limit == (8 if stage == "pilot-width" else None)
+        argv, env, _, _ = configure(a, False)
+        assert env["TINYML_HIER_BUFFER"] == "32"
+        a.short_buffer = False
+        baseline, control_env, _, _ = configure(a, False)
+        assert env == {**control_env, "TINYML_HIER_BUFFER": "32"}
+        assert control_env["TINYML_HIER_BUFFER"] == "64"
+        assert argv == baseline
+    with pytest.raises(AssertionError):
+        plan(parse(["width", "--root", str(tmp_path), "--seed", "17"]))

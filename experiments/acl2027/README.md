@@ -161,3 +161,26 @@ carries the hash of the original token sequence. The full-vocabulary
 analysis verifies the KL bounds on every observed target trajectory
 before pooling. Its retention increment is the gain in overlap at a
 fixed BF16 history. Actual generation may visit different histories.
+
+### Exact sampling sensitivity
+
+The first Standard sampling seed (17) gave 25.5 committed tokens per BF16
+pass for exact STEVE at cap 64. It took 644.3 s versus 565.5 s for exact
+DFlash. Before running either remaining seed, we chose one shorter cap,
+32, and kept the full 64-token study unchanged. Inverting the fixed-length
+formula at nominal length 56 suggests an effective rejection rate of 3.3%.
+With that illustrative rate and the historical phase times, the cost model
+prefers 32 among 16, 32, 48 and 64 for 3.46 to 4.14 tokens per replica
+round. The rate is inferred from aggregate length rather than a measured
+per-token hazard. Report the paired comparison on seeds 43 and 109 only.
+
+Run these checks on the sampling GPU with the same software and checkpoints.
+The template, target, draft weights, precision, sampling parameters and cap
+on generated tokens remain fixed.
+
+```sh
+python -m experiments.acl2027.suite smoke-width --root runs/wsmoke
+python -m experiments.acl2027.suite pilot-width --root runs/wpilot
+python -m experiments.acl2027.suite width --root runs/width43 --seed 43 --gate runs/wsmoke runs/wpilot
+python -m experiments.acl2027.suite width --root runs/width109 --seed 109 --gate runs/wsmoke runs/wpilot
+```

@@ -19,6 +19,9 @@ STAGES = (
     "smoke-reason",
     "pilot-reason",
     "reason",
+    "smoke-width",
+    "pilot-width",
+    "width",
     "smoke-audit",
     "pilot-standard",
     "pilot-long",
@@ -85,6 +88,14 @@ def plan(args):
             add("direct", "direct_d1", 0, "--teacher", path, "--kl"),
         ]
 
+    if args.stage in ("smoke-width", "pilot-width", "width"):
+        assert not (args.custom or args.parts or args.limit or args.teacher)
+        if args.stage == "width":
+            assert args.seed in (43, 109)
+        else:
+            assert args.seed == 17
+        opts = ["--limit", "8"] if args.stage == "pilot-width" else []
+        return [add("hier_d0", "hier_d0", 1, "--short-buffer", *opts)]
     if args.stage == "smoke-sampling":
         # Exercise difficult code paths early in the gate.
         return [
@@ -148,12 +159,13 @@ def main(args):
         preflight = json.loads(Path("runs/preflight.json").read_text())
         code = Path("build.sha256").read_text().strip()
         assert preflight["code"] == code
-        if args.stage in ("sample", "long", "reason", "screen", "kl", "greedy-replay"):
+        if args.stage in ("sample", "long", "reason", "width", "screen", "kl", "greedy-replay"):
             assert args.gate, "verify the smoke and pilot summaries first"
             required = {
                 "sample": {"smoke-sampling", "pilot-standard"},
                 "long": {"smoke-long", "pilot-long"},
                 "reason": {"smoke-reason", "pilot-reason"},
+                "width": {"smoke-width", "pilot-width"},
                 "screen": {"smoke-audit"},
                 "kl": {"smoke-audit"},
                 "greedy-replay": {"smoke-audit"},
