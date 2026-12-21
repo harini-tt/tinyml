@@ -292,6 +292,7 @@ def divergence(roots, out):
     bounds = []
     summary = []
     compare = []
+    contrasts = []
     for dataset in ("all", *sorted(set(ds))):
         mask = np.ones(len(N), bool) if dataset == "all" else ds == dataset
         group = X[mask]
@@ -329,9 +330,24 @@ def divergence(roots, out):
                     mean_tv=v[:, 2].sum() / tokens.sum(),
                 )
             )
-            if key.startswith("s") and key != "shared_4bit":
-                for baseline in ("shared_4bit", "native_4bit", "d" + key[1:]):
+            if key.startswith("s"):
+                refs = ["native_4bit"]
+                if key != "shared_4bit":
+                    refs.extend(["shared_4bit", "d" + key[1:]])
+                # Reuse the greedy matched-gap operating points. We do not fit or
+                # interpolate a tolerance on the sampled continuations.
+                if key == "s1.0":
+                    refs.append("d0.5")
+                for baseline in refs:
                     other = group[:, names.index(baseline), 0]
+                    contrasts.append(
+                        dict(
+                            task=dataset,
+                            method=key,
+                            reference=baseline,
+                            **ci_ratio(v[:, 0] - other, np.full(len(v), len(seeds)), idx),
+                        )
+                    )
                     if other.sum() <= 1e-8:
                         continue
                     compare.append(
@@ -344,6 +360,7 @@ def divergence(roots, out):
                     )
     outcsv(out, "kl", summary)
     outcsv(out, "paired_kl_ratio", compare)
+    outcsv(out, "paired_kl_difference", contrasts)
     outcsv(out, "kl_prompts", raw)
     outcsv(out, "retention_bounds", bounds)
 

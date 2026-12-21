@@ -49,6 +49,15 @@ def test_prefill_only_and_pairing(tmp_path, monkeypatch):
         assert int(summary[method]["positions"]) == 3
         assert float(summary[method]["forward_kl_per_sequence"]) == 0.005
         assert float(summary[method]["forward_kl_per_token"]) == 0.01 / 3
+    with (tmp_path / "paired_kl_difference.csv").open() as f:
+        diff = {
+            (r["method"], r["reference"]): float(r["estimate"])
+            for r in csv.DictReader(f)
+            if r["task"] == "all"
+        }
+    assert diff["shared_4bit", "native_4bit"] == 0
+    assert np.isclose(diff["s1.0", "d0.5"], 0.005 - 0.00125)
+    assert np.isclose(diff["s1.0", "shared_4bit"], 0.005 - 0.025)
 
 
 def test_tight_binary_retention_bound():
