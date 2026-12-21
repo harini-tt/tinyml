@@ -81,6 +81,10 @@ def test_disjoint_truncated_support():
 
 @pytest.mark.skipif(DEV != "cuda", reason="requires the actual SGLang CUDA kernel")
 def test_pinned_gpu_transform():
+    from sglang.srt.runtime_context import create_context, use_context
+    from sglang.srt.server_args import ServerArgs
+    from .panels import TARGET
+
     params = SimpleNamespace(
         temperatures=torch.tensor([[0.6]], device=DEV),
         top_ks=torch.tensor([20], dtype=torch.int32, device=DEV),
@@ -93,6 +97,17 @@ def test_pinned_gpu_transform():
     gen = torch.Generator(device=DEV).manual_seed(517)
     z = torch.randn((16, 151936), device=DEV, generator=gen)
     z[:8] *= 6
-    actual = sp.qwen_probs(z, params, audit=True)
+    # Pinned SGLang reads the worker's deterministic and parallel settings when
+    # picking a top-p kernel. A standalone pytest process has no active worker.
+    server = ServerArgs(
+        model_path="Qwen/Qwen3-8B",
+        revision=TARGET,
+        dtype="bfloat16",
+        skip_tokenizer_init=True,
+        max_running_requests=1,
+    )
+    context = create_context(server, role="scheduler")
+    with use_context(context):
+        actual = sp.qwen_probs(z, params, audit=True)
     ref = _oracle(z)
     assert torch.allclose(actual, ref, atol=2e-5)
