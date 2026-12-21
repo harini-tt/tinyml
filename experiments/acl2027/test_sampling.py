@@ -21,7 +21,9 @@ def reference(p, r, delta, eos):
     u, v = sum(up), sum(down)
     if u * v == 0:
         return p
-    return [a + min(u, v) * (x / u - y / v) for a, x, y in zip(p, up, down, strict=True)]
+    return [
+        a + min(u, v) * (x / u - y / v) for a, x, y in zip(p, up, down, strict=True)
+    ]
 
 
 def kl(p, r):
@@ -37,14 +39,18 @@ def test_law_and_dominance(delta, eos):
     r[0] = p[0]
     s = sp.relaxed_law(p, r, delta, eos)
     expected = torch.tensor(
-        [reference(a, b, delta, eos) for a, b in zip(p.tolist(), r.tolist())], device=DEV, dtype=p.dtype
+        [reference(a, b, delta, eos) for a, b in zip(p.tolist(), r.tolist())],
+        device=DEV,
+        dtype=p.dtype,
     )
     assert torch.allclose(s, expected, rtol=1e-9, atol=1e-12)
     assert s.min() > 0
     assert (s.sum(-1) - 1).abs().max() < 1e-12
     assert (s >= math.exp(-delta) * p - 1e-12).all()
     assert (s <= math.exp(delta) * p + 1e-12).all()
-    assert (s >= torch.minimum(p, r) - 1e-12).all() and (s <= torch.maximum(p, r) + 1e-12).all()
+    assert (s >= torch.minimum(p, r) - 1e-12).all() and (
+        s <= torch.maximum(p, r) + 1e-12
+    ).all()
     assert (kl(s, p) <= kl(r, p) + 1e-12).all() and (kl(p, s) <= kl(p, r) + 1e-12).all()
     for div in [kl(s, p), kl(p, s)]:
         assert (div <= delta * math.tanh(delta / 2) + 1e-12).all()
@@ -108,7 +114,9 @@ def test_first_rejection_and_deterministic_bonus():
         assert n == 2 and corrected[: n + 1].tolist() == [0, 1, 3]
         n, corrected = sp.outer_check(z, r, draw, delta, (4,), audit=True)
         assert n == 4 and corrected.tolist() == draw.tolist()
-        n, corrected = sp.outer_check(z[:1], m[2:3], candidates[2:3], delta, (4,), audit=True)
+        n, corrected = sp.outer_check(
+            z[:1], m[2:3], candidates[2:3], delta, (4,), audit=True
+        )
         assert n == 0 and corrected.tolist() == [0]
 
 
@@ -141,3 +149,28 @@ def test_invalid_slack():
     for value in (float("inf"), float("nan"), -1):
         with pytest.raises(ValueError):
             sp._cap(value)
+
+
+def test_teacher_prefill_replaces_both_inference_buffers():
+    from types import SimpleNamespace
+    from tinyml_sglang.acl_diagnostics import Extension
+
+    ext = Extension.__new__(Extension)
+    ext.replay = True
+    ext.forced = torch.tensor([47, 9], dtype=torch.long, device=DEV)
+    with torch.inference_mode():
+        result = SimpleNamespace(
+            next_token_ids=torch.zeros((1, 1), dtype=torch.int32, device=DEV),
+            next_draft_input=SimpleNamespace(
+                bonus_tokens=torch.zeros((1,), dtype=torch.long, device=DEV)
+            ),
+        )
+    assert ext.prefill(result) is result
+    assert (
+        result.next_token_ids.item()
+        == result.next_draft_input.bonus_tokens.item()
+        == 47
+    )
+    ext.replay = False
+    ext.forced[0] = 55
+    assert ext.prefill(result).next_token_ids.item() == 47

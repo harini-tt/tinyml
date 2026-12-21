@@ -143,10 +143,12 @@ class Extension:
         if self.replay:
             # Both KV pools represent the prompt. Feed the prescribed first token
             # into the seeded row of the first draft, replacing the prefill sample.
-            result.next_token_ids.copy_(self.forced[:1].view_as(result.next_token_ids))
-            result.next_draft_input.bonus_tokens.copy_(
-                self.forced[:1].view_as(result.next_draft_input.bonus_tokens)
-            )
+            # SGLang returns inference tensors outside the lifetime of its context.
+            with torch.inference_mode():
+                result.next_token_ids.copy_(self.forced[:1].view_as(result.next_token_ids))
+                result.next_draft_input.bonus_tokens.copy_(
+                    self.forced[:1].view_as(result.next_draft_input.bonus_tokens)
+                )
         return result
 
     def block(self, kwargs):
