@@ -58,6 +58,12 @@ def test_prefill_only_and_pairing(tmp_path, monkeypatch):
     assert diff["shared_4bit", "native_4bit"] == 0
     assert np.isclose(diff["s1.0", "d0.5"], 0.005 - 0.00125)
     assert np.isclose(diff["s1.0", "shared_4bit"], 0.005 - 0.025)
+    with (tmp_path / "reference_rejection.csv").open() as f:
+        first = {r["method"]: r for r in csv.DictReader(f) if r["task"] == "all"}
+    assert int(first["s1.0"]["positions"]) == 1
+    assert np.isclose(float(first["s0.0"]["reject_pct"]), 5)
+    assert np.isclose(float(first["s1.0"]["reject_pct"]), 4)
+    assert np.isclose(float(first["s1.0"]["relative_reduction_pct"]), 20)
 
 
 def test_tight_binary_retention_bound():

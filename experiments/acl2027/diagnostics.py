@@ -334,17 +334,42 @@ def divergence(roots, out):
     summary = []
     compare = []
     contrasts = []
+    hazards = []
     for dataset in ("all", *sorted(set(ds))):
         mask = np.ones(len(N), bool) if dataset == "all" else ds == dataset
         group = X[mask]
         tokens = N[mask]
         idx = sample_index(ds[mask])
         nseq = len(group) * len(seeds)
+        # One rejection probability at each BF16 prefix after prompt prefill.
+        # Every sampled target prefix contributes, irrespective of where a
+        # particular replica draw would have been rejected during decoding.
+        exact = group[:, names.index("shared_4bit"), 2]
+        post = tokens - len(seeds)
+        assert (post >= 0).all()
         for i, key in enumerate(names):
             v = group[:, i, :]
             per_token = ci_ratio(v[:, 0], tokens, idx)
             per_seq = ci_ratio(v[:, 0], np.full(len(v), len(seeds)), idx)
             if key in per_law:
+                if key.startswith("s") and post.sum() and exact.sum() > 0:
+                    q = exact - v[:, 2]
+                    assert (q >= -1e-9 * tokens).all()
+                    reject = ci_ratio(100 * q, post, idx)
+                    avoided = ci_ratio(100 * v[:, 2], exact, idx)
+                    hazards.append(
+                        dict(
+                            task=dataset,
+                            method=key,
+                            positions=int(post.sum()),
+                            reject_pct=reject["estimate"],
+                            reject_lo=reject["lo"],
+                            reject_hi=reject["hi"],
+                            relative_reduction_pct=avoided["estimate"],
+                            reduction_lo=avoided["lo"],
+                            reduction_hi=avoided["hi"],
+                        )
+                    )
                 gain = ci_ratio(100 * v[:, 2], tokens, idx)
                 bounds.append(
                     dict(
@@ -406,6 +431,8 @@ def divergence(roots, out):
     outcsv(out, "paired_kl_difference", contrasts)
     outcsv(out, "kl_prompts", raw)
     outcsv(out, "retention_bounds", bounds)
+    if hazards:
+        outcsv(out, "reference_rejection", hazards)
 
 
 if __name__ == "__main__":
