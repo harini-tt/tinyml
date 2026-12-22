@@ -96,7 +96,7 @@ def extra(root):
     assert all(int(r["n"]) == 1392 for r in divergence.values())
     assert int(divergence["shared_4bit"]["positions"]) == int(sample["bf16"]["n"])
     lines = [r"\begin{table*}[t]", r"\centering\small\setlength{\tabcolsep}{2pt}"]
-    lines += beginpanel(r"(a) Standard, temperature 1", "lcrrrr")
+    lines += beginpanel(r"(a) Standard, $T=1$, three seeds", "lcrrrr")
     lines.extend(
         [
             formatrow(["Method", r"$\delta$", r"Speed", "Tok/s", "Acc.", r"KL"]),
@@ -151,7 +151,8 @@ def extra(root):
     lines += endpanel()
     lines.extend(
         [
-            r"\caption{Qwen3-8B on the L40S with completion speed relative to BF16 under the same sampling policy, accuracy and cap rates in percent, and forward KL in nats per sequence.}",
+            r"\caption{Qwen3-8B on the L40S, with completion speed relative to BF16 at each temperature, accuracy and cap rates in percent, and forward KL from BF16 in nats per sequence.",
+            r"On MATH-500, DFlash and \ours use one nat of slack on all 500 problems at $T=0$ and a fixed subset of 128 at $T=0.6$.}",
             r"\label{tab:extended}",
             r"\end{table*}",
         ]
@@ -178,6 +179,7 @@ def memory(root):
         assert (
             len(peaks("sampling", "max_mib")) == 3
             and len(peaks("math", "max_mib")) == 9
+            and len(peaks("reason", "max_mib")) == 4
         )
         cells = [
             max(peaks("sampling", k)) for k in ("init_mib", "inference_mib", "max_mib")
@@ -188,7 +190,7 @@ def memory(root):
         [
             r"\bottomrule",
             r"\end{tabular*}",
-            r"\caption{Maximum observed memory in GiB during initialization, timed generation and all phases on Standard at temperature one, with the overall maximum across both long reasoning runs in the last column.}",
+            r"\caption{Peak device memory (GiB) during setup, generation and all phases on Standard at $T=1$, and across both MATH-500 runs (Long), with $\delta=1$ for DFlash and \ours.}",
             r"\label{tab:memory}",
             r"\end{table}",
         ]
