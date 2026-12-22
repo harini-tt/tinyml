@@ -16,6 +16,7 @@ import re
 from math_verify import LatexExtractionConfig, parse, verify
 
 MATH = "35dc41080a3680858b27fa7e0533d2d547825316fc5dafe5d316f4ccc5a06132"
+TIMEOUT_SECONDS = 60
 
 
 def read(path):
@@ -47,7 +48,9 @@ def extract(text):
         "$" + text.strip().strip("$").strip() + "$",
         extraction_config=[LatexExtractionConfig()],
         extraction_mode="first_match",
-        parsing_timeout=4,
+        parsing_timeout=TIMEOUT_SECONDS,
+        # A timeout is an infrastructure failure, never an incorrect answer.
+        raise_on_error=True,
     )
 
 
@@ -58,7 +61,13 @@ def equivalent(gold, answer):
         return True
     g = extract(gold)
     p = extract(answer)
-    return bool(g and p and verify(g, p, strict=True, timeout_seconds=4))
+    return bool(
+        g
+        and p
+        and verify(
+            g, p, strict=True, timeout_seconds=TIMEOUT_SECONDS, raise_on_error=True
+        )
+    )
 
 
 def criterion(gold, completion):
@@ -85,14 +94,18 @@ def smoke(questions):
         ("2", "2.0"),
         ("x^2", "x \\cdot x"),
         (r"\sqrt{16}", "4"),
+        (
+            r"\left[ \frac{\pi^2}{8}, \frac{5 \pi^2}{4} \right]",
+            r"\left[ \dfrac{\pi^2}{8}, \dfrac{5\pi^2}{4} \right]",
+        ),
     ]:
         assert equivalent(a, b), (a, b)
     for a, b in [("2", "3"), ("2", "-2"), ("x+2", "x"), ("1", ""), ("3", "0.3")]:
         assert not equivalent(a, b)
     for p in questions.values():
-        assert criterion(p["answer"], r"</think>\boxed{" + p["answer"] + "}")["correct"], p[
-            "answer"
-        ]
+        assert criterion(p["answer"], r"</think>\boxed{" + p["answer"] + "}")[
+            "correct"
+        ], p["answer"]
     print("Passed math tests including 500 official boxed self-checks")
 
 
@@ -129,7 +142,9 @@ def main(args):
             counts["capped"] += int(r["cap_hit"])
         assert len(results) == len({r["prompt_id"] for r in results})
         out = args.out / path.name
-        out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results))
+        out.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results)
+        )
         print(path.name, len(results), counts, flush=True)
 
 
