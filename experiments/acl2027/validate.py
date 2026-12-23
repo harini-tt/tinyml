@@ -35,6 +35,13 @@ def check_diagnostics(row, traces, args, eos):
                 assert all(math.isfinite(v) and v >= 0 for v in tr["gaps"])
                 if args["kl"]:
                     assert tr["sums"]
+                    if args.get("marginal"):
+                        assert n==1 and set(tr["sums"])=={"point","full"}
+                        assert abs(tr["mass"]-1.)<1.e-8 and 0<tr["posterior_max"]<=1.+1.e-8
+                        assert tr["sums"]["full"][0]<=tr["conditional_bound"]+1.e-8
+                        assert -1.e-8<=tr["conditional_bound"]<=math.tanh(.5)+1.e-8
+                        assert max(abs(tr["realized"]),abs(tr["realized_point"]))<=1.+1.e-8
+                        assert math.isfinite(tr["surprisal"]) and math.isfinite(tr["entropy"])
                     for k, metrics in tr["sums"].items():
                         assert len(metrics) == 3 and all(
                             math.isfinite(v) and v >= -1e-8 for v in metrics
@@ -103,6 +110,8 @@ def validate(root, log=None):
         assert float(cfg["env"]["STEVE_PREFIX_BOUND"]) == args["prefix_bound"]
     if args.get("score_replay"):
         assert cfg["env"]["STEVE_SCORE_REPLAY"]=="1"
+    if args.get("marginal"):
+        assert cfg["env"]["STEVE_MARGINAL"]=="1" and args["teacher"] and args["arm"]=="direct_d1"
     for opt in ("adaptive","full_draft","shortcut"):
         assert bool(args.get(opt)) == (cfg["env"].get("STEVE_" + opt.upper()) == "1")
     if "--speculative-num-draft-tokens" in cfg["argv"]:

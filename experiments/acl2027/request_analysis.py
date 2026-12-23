@@ -64,6 +64,9 @@ COMPARE = [
     ("mixS","s0"), ("mixD","direct0"), ("s1","s32"), ("sg","sb"),
     ("sg","mixB2"), ("sg","d4"), ("sg","direct1"), ("s0","d4"),
     ("s1","fdb"), ("s1","dbfast"), ("adapt","fd1"),
+    ("s1","fdpoint"), ("fd1","fdpoint"), ("fdpoint","direct1"),
+    ("fd1","replica"), ("fd1","shared4"), ("sg","fdpoint"),
+    ("s1","direct0"), ("d4","direct0"), ("direct1","d4"),
 ]
 COMPARE = list(dict.fromkeys(COMPARE))
 

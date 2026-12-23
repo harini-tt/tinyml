@@ -51,7 +51,7 @@ def build_draft_projection_worker(base):
                     raise ValueError(f"Invalid draft projection or changed BF16 target: RMS {rms}")
             self._tinyml_eager_seen = False
             self._sample_rows = None
-            if getattr(getattr(self, "_acl", None), "full", False):
+            if getattr(getattr(self, "_acl", None), "full", False) or getattr(getattr(self, "_acl", None), "marginal", False):
                 from .distribution_draft import DraftRows
                 self._sample_rows = self._acl.draft_rows = DraftRows(w, int(self.block_size))
             logger.warning("tinyml draft W8 ready; BF16 target unchanged; sampled_rms=%.6g", rms)

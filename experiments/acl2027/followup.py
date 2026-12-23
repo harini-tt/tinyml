@@ -189,6 +189,56 @@ def add_log_paths(d,paths,meta,*,partial=False):
                           memory_mib=v["memory_mib"],role="path replay",grade_sha=""))
 
 
+def marginal_paths(folder,reference):
+    stats=defaultdict(list)
+    for v in read(folder/"diagnostics.jsonl"):
+        stats[v["rid"]].append(v)
+    for r in read(folder/"records.jsonl"):
+        rid,pid=r["rid"],r["prompt_id"]
+        assert reference[pid]["token_ids"]==r["token_ids"]
+        traces=stats[rid]
+        assert len(traces)==r["n"]-1==r["checks"]
+        assert all(x["start"]==j and x["n"]==1 for j,x in enumerate(traces,1))
+        def total(key):
+            return math.fsum(x[key] for x in traces)
+        def kl(k):
+            return max(0.,math.fsum(x["sums"][k][0] for x in traces))
+        k=kl("full")
+        assert k<=total("conditional_bound")+1.e-7
+        yield pid,dict(kl=k,ref_n=r["n"],upper_kl=total("conditional_bound"),
+                       sample_kl=total("realized"),ambiguous=sum(x["posterior_max"]<.99 for x in traces)),dict(
+                           kl=kl("point"),ref_n=r["n"],sample_kl=total("realized_point"))
+
+
+def add_marginal(d,paths,meta):
+    root=Path(meta["marginal"])
+    model,seed=meta["model"],meta["seed"]
+    assert root.name=="m"+str(seed)
+    pf,v1=obj(root.parent/"preflight.json"),obj(Path(meta["timed"]).parent/"preflight.json")
+    for k in ("gpu","model","weights","sglang","inputs","packages"):assert pf[k]==v1[k]
+    report=obj(root/"validated.json")
+    assert report["complete"] and report["gpu"]==pf["gpu"] and report["code"]==pf["code"]
+    ref=Path(meta["reference"])
+    target={r["prompt_id"]:r for r in read(ref)}
+    folder=root/"marginal"
+    cfg=obj(folder/"configuration.json")
+    a=cfg["args"]
+    assert cfg["gpu"]==pf["gpu"] and cfg["git"]==pf["code"] and cfg["inputs"]==pf["inputs"]
+    assert cfg["teacher_sha256"]==digest(ref) and a["temp"]==0 and a["teacher"] and a["kl"] and a["marginal"]
+    assert a["arm"]=="direct_d1" and not a["draft4"] and a["seed"]==seed and a["panel"]=="standard"
+    assert a["model"]==("qwen3_8b" if model=="qwen" else "llama31_8b")
+    v=validate(folder,root/"logs/marginal.txt")
+    assert [dict(name="marginal",**v)]==report["results"] and v["records"]==len(target)==464
+    for pid,metrics,point in marginal_paths(folder,target):
+        r=d[pid,"fd1"]
+        assert "kl" not in r and "seconds" in r
+        r.update(metrics)
+        d[pid,"fdpoint"]=dict(model=model,seed=seed,prompt_id=pid,task=r["task"],method="fdpoint",**point)
+    paths.append(dict(model=model,seed=seed,arm="marginal",gpu_sha=hashlib.sha256(v["gpu"].encode()).hexdigest()[:10],
+                      source=v["sha"],code=v["code"],requests=v["records"],tokens=v["tokens"],
+                      memory_mib=v["memory_mib"],role="marginal replay",grade_sha=""))
+
+
 def collect(meta,partial=False):
     m,b=meta["model"],meta["seed"]
     timed=Path(meta["timed"])
@@ -226,6 +276,8 @@ def collect(meta,partial=False):
             add_additional(d,paths,meta,group,partial=partial)
     if meta.get("pathkl"):
         add_log_paths(d,paths,meta,partial=partial)
+    if meta.get("marginal"):
+        add_marginal(d,paths,meta)
     assert len({r["gpu_sha"] for r in paths if r["role"]!="previous reference only"})==1
     if not partial:
         # Make omissions fail even if every method drops the same task.

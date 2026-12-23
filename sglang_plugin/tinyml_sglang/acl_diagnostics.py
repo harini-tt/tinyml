@@ -160,6 +160,9 @@ class Extension:
         self.audit = os.getenv("STEVE_CHECK") == "1"
         self.screen = os.getenv("STEVE_SCREEN") == "1"
         self.replay = os.getenv("STEVE_TEACHER")
+        self.marginal = os.getenv("STEVE_MARGINAL") == "1"
+        if self.marginal:
+            assert self.replay and not self.sampling and mode!="hier" and not self.full
         self.dump = os.getenv("STEVE_DIAGNOSTICS")
         self.kl = os.getenv("STEVE_KL") == "1"
         self.forced = None
@@ -204,6 +207,9 @@ class Extension:
             self.exhausted = False
         self.balances = {b: b for b in (0.5, 2., 5.)} if self.kl else None
         self.offset = 1
+        if self.marginal:
+            from .marginal import Marginal
+            self.dp = Marginal(self.k,self.stops,audit=self.audit)
         self.remaining = req.sampling_params.max_new_tokens
         if self.sampling:
             p = req.sampling_params
@@ -344,11 +350,26 @@ class Extension:
             )
             self.block_scores = r
             kwargs["target_predict"] = pred[None]
+        elif self.marginal:
+            # Force exactly one reference token using the worker's normal
+            # verification cutoff. Only the first BF16 logit row is used.
+            assert self.replay and self.offset<self.remaining and self.kl
+            if self.audit:
+                assert torch.equal(self.draft_rows.ids,d)
+            self.one_step=self.dp.score(z[0],self.draft_rows.prob,self.forced[self.offset])
+            kwargs["target_predict"]=self.forced[self.offset:self.offset+self.k].view(1,-1)
+            kwargs["cutoff_verify_lens"]=torch.ones(1,device=z.device,dtype=torch.int32)
         elif self.replay:
             self.block_scores = z.clone() if self.kl else None
             kwargs["target_predict"] = self.forced[self.offset : self.offset + self.k].view(1, -1)
 
     def after_block(self, out):
+        if self.marginal:
+            assert int(out[1].reshape(-1)[0])==1
+            assert int(out[3].flatten()[0])==int(self.forced[self.offset])
+            self.save(start=self.offset,**self.one_step)
+            self.offset+=1
+            return
         if self.mode != "hier" and self.guard is not None:
             n = out[1].reshape(-1)[0]
             if not self.exhausted:
