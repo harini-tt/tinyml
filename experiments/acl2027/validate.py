@@ -264,10 +264,10 @@ def validate(root, log=None):
                 check_returned_blocks(row,group,resolved)
             for tr in group:
                 assert tr["start"]==len(tokens)
-                done=abs(score)>=bound-1.-2.e-6
-                assert done==tr["exact"]
+                closed=abs(score)>=bound-1.-2.e-6
+                assert closed==tr["exact"]
                 if args.get("adaptive"):
-                    assert tr["drafted"]<=tr["active_cap"]==(32 if done else 64)
+                    assert tr["drafted"]<=tr["active_cap"]==(32 if closed else 64)
                 new=tr["emitted" if hier else "committed"]
                 assert len(new)==len(tr["log_ratio"])
                 for w in tr["log_ratio"]:

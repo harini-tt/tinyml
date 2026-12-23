@@ -47,3 +47,41 @@ def test_corrupt_returned_blocks(fault):
         seq[-1]['committed'] = []
     with pytest.raises(AssertionError):
         check_returned_blocks(row, seq, opts)
+
+
+@pytest.mark.parametrize("hier", [True, False])
+def test_prefix_guard_end_to_end(tmp_path, hier):
+    """Require both the causal audit and the final per-run statistics."""
+    import json
+    from .panels import digest
+    from .validate import validate
+    def save(name, x):
+        (tmp_path/name).write_text(json.dumps(x)+"\n")
+    args=dict(seed=43,model="qwen3_8b",arm="hier_d1" if hier else "direct_d1",
+              temp=1,teacher=False,screen=False,native=False,adaptive=hier,
+              panel="smoke",prefix_bound=1.0001)
+    env={"STEVE_PREFIX_BOUND":"1.0001"}
+    if hier:
+        env.update(STEVE_ADAPTIVE="1",TINYML_HIER_BUFFER="64")
+    save("configuration.json",dict(env=env,args=args,gpu="L40S",git="test",expected=1,
+                                   eos=[151643,151645],argv=[]))
+    save("resolved.json",dict(disable_overlap_schedule=False,random_seed=43))
+    save("records.jsonl",dict(prompt_id="smoke/math",rid="test",arm=args["arm"],
+         n=3,token_ids=[5,2,151645],seed=43,temperature=1,cached=0,ended=True,
+         cap_hit=False,cap=4,seconds=1.,checks=1))
+    meta=dict(gpu="L40S",records_sha256=digest(tmp_path/"records.jsonl"),
+              memory=dict(peak_mib=dict(decode=20000),sample_count=2),tokens=3,n=1)
+    save("complete.json",meta)
+    step=dict(rid="test",start=1,exact=False,log_ratio=[.2,0.],score=.2)
+    if hier:
+        step.update(accepted=2,drafted=2,emitted=[2,151645],candidate=[2,151645],active_cap=64)
+    else:
+        step.update(committed=[2,151645])
+    save("diagnostics.jsonl",step)
+    result=validate(tmp_path)
+    assert result["tokens"]==3 and result["records"]==1 and result["sha"]==meta["records_sha256"]
+    step["log_ratio"]=[.2,.02]
+    step["score"]=.22
+    save("diagnostics.jsonl",step)
+    with pytest.raises(AssertionError):
+        validate(tmp_path)
