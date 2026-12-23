@@ -161,6 +161,12 @@ def configure(args, check=True):
             os.environ.pop(k)
     if args.temp and cfg.hier_mode != "off":
         env["STEVE_T1"] = "1"
+        if getattr(args,"full_draft",False):
+            env["STEVE_FULL_DRAFT"] = "1"
+        if getattr(args,"adaptive",False):
+            env["STEVE_ADAPTIVE"] = "1"
+        if getattr(args,"shortcut",False):
+            env["STEVE_SHORTCUT"] = "1"
         if args.budget is not None:
             env["STEVE_REQUEST_BUDGET"] = str(args.budget)
         if args.temp == 0.6:
@@ -179,7 +185,8 @@ def configure(args, check=True):
         if args.native:
             assert is_hier
             env["TINYML_HIER_PREFILL_COMPONENTS"] = "replica-replica"
-    if args.teacher or args.screen or (smoke and args.temp and (is_hier or args.budget is not None)):
+    if args.teacher or args.screen or (smoke and args.temp and
+            (is_hier or args.budget is not None or getattr(args,"full_draft",False))):
         env["STEVE_DIAGNOSTICS"] = str((dest / "diagnostics.jsonl").resolve())
     return argv, env, role, cfg
 
@@ -384,6 +391,9 @@ def arguments(argv=None):
     ap.add_argument("--ids", type=Path)
     ap.add_argument("--teacher", type=Path)
     ap.add_argument("--short-buffer", action="store_true")
+    ap.add_argument("--full-draft", action="store_true")
+    ap.add_argument("--adaptive", action="store_true")
+    ap.add_argument("--shortcut", action="store_true")
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
@@ -394,8 +404,16 @@ def arguments(argv=None):
     if a.budget is not None and not (0 <= a.budget < 1000 and a.temp == 1
             and a.arm in ("direct_d1","hier_d1") and not a.stock):
         ap.error("budget control requires full-vocabulary d1 sampling")
-    if a.short_buffer and (a.panel == "math500" or a.arm != "hier_d0" or a.temp != 1 or a.long):
-        ap.error("The 32-token sensitivity is for exact temperature-one decoding only")
+    if a.full_draft and (a.arm not in ("direct_d0","direct_d1") or a.temp!=1
+                         or a.stock or a.teacher or a.long or a.panel=="math500"):
+        ap.error("full-draft requires a custom temperature-one direct arm")
+    if a.adaptive and (a.arm!="hier_d1" or a.budget is None or a.short_buffer or a.long):
+        ap.error("adaptive requires a 64-token budgeted hierarchy")
+    if a.shortcut and a.budget is None:
+        ap.error("the exact shortcut requires a budget")
+    if a.short_buffer and (a.panel=="math500" or a.temp!=1 or a.long or
+            not (a.arm=="hier_d0" or (a.arm=="hier_d1" and a.budget is not None))):
+        ap.error("short-buffer requires exact or budgeted temperature-one decoding")
     if a.temp == 0.6:
         if a.panel != "math500" and not (a.panel == "smoke" and a.long):
             ap.error("Qwen sampling is a separate long-reasoning control")

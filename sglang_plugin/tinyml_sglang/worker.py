@@ -1004,7 +1004,10 @@ def build_worker_class(base: type, mode: str) -> type:
             params = request.sampling_params
             stops = request_stops(request)
             remaining = max(1, int(params.max_new_tokens) - len(request.output_ids))
-            budget = inner_budget(width, block, remaining)
+            # Keep graph and allocation sizes unchanged. Only the number
+            # of buffered tokens changes at a verifier boundary.
+            active = self._acl.active_cap(width) if self._acl is not None else width
+            budget = inner_budget(active, block, remaining)
 
             first_input = batch.spec_info
             start_lens = batch.seq_lens.clone()
@@ -1097,7 +1100,7 @@ def build_worker_class(base: type, mode: str) -> type:
 
                 has_stop = stop_pos < emitted
                 usable = (stop_pos + 1) if has_stop else emitted
-                take = min(usable, width - total, remaining - total)
+                take = min(usable, active - total, remaining - total)
                 if take > 0:
                     if self._acl is not None:
                         self._acl.append(total, take, width, device)

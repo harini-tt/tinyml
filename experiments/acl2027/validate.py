@@ -99,6 +99,8 @@ def validate(root, log=None):
         assert "drafter-int4" in " ".join(cfg["argv"])
     if args.get("budget") is not None:
         assert float(cfg["env"]["STEVE_REQUEST_BUDGET"]) == args["budget"]
+    for opt in ("adaptive","full_draft","shortcut"):
+        assert bool(args.get(opt)) == (cfg["env"].get("STEVE_" + opt.upper()) == "1")
     if "--speculative-num-draft-tokens" in cfg["argv"]:
         assert int(cfg["argv"][cfg["argv"].index("--speculative-num-draft-tokens")+1]) == (10 if llama else 16)
     assert done["n"] == len(rows) == len({r["prompt_id"] for r in rows}) == cfg["expected"] > 0
@@ -115,6 +117,12 @@ def validate(root, log=None):
     assert resolved.get("random_seed") in (None, args["seed"])
     if log is not None:
         txt = Path(log).read_text(errors="replace")
+        if args.get("full_draft"):
+            assert "STEVE direct full draft sampling active" in txt
+        if args.get("adaptive"):
+            assert "STEVE adaptive 64/32 active" in txt
+        if args.get("shortcut"):
+            assert "STEVE exact shortcut enabled" in txt
         assert "FINISHED ARM " + arm in txt
         if args["stock"]:
             assert "STEVE using native DFlash sampling verification kernel" in txt
@@ -172,9 +180,46 @@ def validate(root, log=None):
             assert math.isfinite(row["seconds"]) and row["seconds"] > 0
         if diagnostic:
             check_diagnostics(row, traces[row["rid"]], args, eos)
+    if smoke and args.get("full_draft"):
+        groups = defaultdict(list)
+        for d in read(root / "diagnostics.jsonl"):
+            if "committed" in d:
+                groups[d["rid"]].append(d)
+        assert sum(d["non_argmax"] for seq in groups.values() for d in seq) > 0
+        for row in rows:
+            seq = groups[row["rid"]]
+            tokens = row["token_ids"]
+            assert len(seq) == row["checks"]
+            out = tokens[:1]
+            for d in seq:
+                assert d["start"] == len(out)
+                c, a = d["committed"], d["proposed"]
+                assert len(a) == (9 if llama else 15)
+                assert 1 <= len(c) <= len(a)+1 and c[:-1] == a[:len(c)-1]
+                if len(c) <= len(a):
+                    assert c[-1] != a[len(c)-1]
+                out += c
+            assert out[:len(tokens)] == tokens
     if smoke and args.get("budget") is not None:
-        diag = read(root / "diagnostics.jsonl")
+        diag = [t for t in read(root / "diagnostics.jsonl") if "committed" not in t]
         assert diag
+        if args.get("shortcut"):
+            prior = defaultdict(lambda: args["budget"])
+            for tr in diag:
+                assert tr["exact"] == (prior[tr["rid"]] == 0)
+                bal = tr.get("account",tr)["balance"]
+                assert bal <= prior[tr["rid"]]
+                prior[tr["rid"]] = bal
+            if args["budget"] < .01:
+                assert any(t["exact"] for t in diag)
+        if args.get("adaptive"):
+            prior = defaultdict(lambda: args["budget"])
+            for tr in diag:
+                cap = 32 if prior[tr["rid"]] == 0 else 64
+                assert tr["active_cap"] == cap and tr["drafted"] <= cap
+                prior[tr["rid"]] = tr["account"]["balance"]
+            if args["budget"] < .01:
+                assert {32,64} == {t["active_cap"] for t in diag}
         for tr in diag:
             a = tr.get("account", tr)
             assert 0 <= a["balance"] <= args["budget"] and a["partial"] <= 1

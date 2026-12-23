@@ -98,6 +98,16 @@ class Extension:
         if self.qwen and not self.sampling:
             raise ValueError("Qwen control requires stochastic verification")
         self.stock = os.getenv("STEVE_NATIVE") == "1"
+        self.full = os.getenv("STEVE_FULL_DRAFT") == "1"
+        self.adaptive = os.getenv("STEVE_ADAPTIVE") == "1"
+        self.shortcut = os.getenv("STEVE_SHORTCUT") == "1"
+        self.exhausted = False
+        if self.shortcut:
+            assert self.limit is not None
+        if self.full:
+            assert self.sampling and not self.qwen and not self.stock and mode != "hier"
+        if self.adaptive:
+            assert self.limit is not None and mode == "hier"
         self.audit = os.getenv("STEVE_CHECK") == "1"
         self.screen = os.getenv("STEVE_SCREEN") == "1"
         self.replay = os.getenv("STEVE_TEACHER")
@@ -138,6 +148,7 @@ class Extension:
         self.stops = tuple(sorted(stops))
         if self.limit is not None:
             self.account = Account(float(self.limit), batch.seq_lens.device, self.audit)
+            self.exhausted = False
         self.balances = {b: b for b in (0.5, 2., 5.)} if self.kl else None
         self.offset = 1
         self.remaining = req.sampling_params.max_new_tokens
@@ -171,6 +182,27 @@ class Extension:
                 self.stops,
             )
             self.verbose = True
+            if self.full:
+                logging.getLogger(__name__).warning("STEVE direct full draft sampling active")
+            if self.adaptive:
+                logging.getLogger(__name__).warning("STEVE adaptive 64/32 active, graph width 64")
+            if self.shortcut:
+                logging.getLogger(__name__).warning("STEVE exact shortcut enabled")
+
+    def begin_verify(self):
+        # An exact block cannot spend any more budget. Cache exhaustion only
+        # until the next prefill. No reading from a speculative future row.
+        if self.shortcut and not self.exhausted:
+            self.exhausted = float(self.account.balance) == 0
+
+    def active_cap(self, width):
+        self.begin_verify()
+        if self.adaptive:
+            assert width == 64 and self.account is not None
+            small = self.exhausted if self.shortcut else float(self.account.balance) == 0
+            self.cap = 32 if small else 64
+            return self.cap
+        return width
 
     def prompt(self, z, replica_z):
         """Score position zero, where the shared BF16 prefill has zero KL by construction."""
@@ -218,13 +250,29 @@ class Extension:
                     self.delta == 0 and self.mode != "hier" and kwargs.get("target_predict") is None
                 )
                 return
+            if self.mode != "hier":
+                self.begin_verify()
+            if self.full:
+                from .distribution_draft import sampled_block
+                rows = self.draft_rows
+                if self.audit:
+                    assert torch.equal(rows.ids, d), "stale draft probabilities"
+                    self.disagreements = int((d != rows.prob.argmax(-1)).sum())
+                    self.full_draft = d.tolist()
+                pred = sampled_block(z, d, rows.prob, 0. if self.exhausted else self.delta,
+                                     self.stops, account=None if self.exhausted else self.account,
+                                     audit=self.audit)
+                kwargs["target_predict"] = pred[None]
+                if self.audit:
+                    self.pred = pred.clone()
+                return
             pred, r = block_draw(
                 z,
                 d,
-                self.delta if self.mode != "hier" else 0.0,
+                self.delta if self.mode != "hier" and not self.exhausted else 0.0,
                 self.stops,
                 distribution=filtered,
-                account=self.account if self.mode != "hier" else None,
+                account=self.account if self.mode != "hier" and not self.exhausted else None,
             )
             self.block_scores = r
             kwargs["target_predict"] = pred[None]
@@ -233,14 +281,23 @@ class Extension:
             kwargs["target_predict"] = self.forced[self.offset : self.offset + self.k].view(1, -1)
 
     def after_block(self, out):
+        if self.full and self.audit:
+            n = int(out[1].reshape(-1)[0])
+            assert 1 <= n <= self.k
+            assert torch.equal(self.pred[:n], out[3].reshape(-1)[:n])
+            self.save(start=self.offset, non_argmax=self.disagreements,
+                      proposed=self.full_draft, committed=self.pred[:n].tolist())
+            if self.account is None:
+                self.offset += n
         if self.mode != "hier" and self.account is not None:
             # Include the first correction or bonus. A terminal overhang
             # cannot affect a later request, whose account is always new.
             n = out[1].reshape(-1)[0]
-            self.account.commit(n)
+            if not self.exhausted:
+                self.account.commit(n)
             if self.audit:
                 self.save(start=self.offset, charged_rows=int(n), balance=float(self.account.balance),
-                          actual=self.account.actual, partial=self.account.partial)
+                          actual=self.account.actual, partial=self.account.partial, exact=self.exhausted)
                 self.offset += int(n)
         if self.mode != "hier" and self.replay:
             n = min(int(out[1].reshape(-1)[0]), self.remaining - self.offset)
@@ -284,11 +341,11 @@ class Extension:
                 logits,
                 self.cache[: len(cand)],
                 cand,
-                delta,
+                0. if self.exhausted else delta,
                 self.stops,
                 audit=self.audit,
                 distribution=filtered,
-                account=self.account,
+                account=None if self.exhausted else self.account,
             )
             if self.dump:
                 n = min(accepted + 1, len(cand))
@@ -296,6 +353,8 @@ class Extension:
                     start=self.offset,
                     accepted=accepted,
                     drafted=len(cand),
+                    active_cap=getattr(self, "cap", None),
+                    exact=self.exhausted,
                     emitted=out[:n].tolist(),
                     candidate=cand.tolist(),
                     account=None if self.account is None else dict(
