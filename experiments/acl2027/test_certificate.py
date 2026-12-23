@@ -3,6 +3,7 @@ import math
 import numpy as np
 import pytest
 from .certificate import bracket
+from .reverse_budget import binary, constant
 
 def divergence(p,q):
     return (p*np.log(p/q)).sum()
@@ -44,6 +45,9 @@ def test_paths(pad,delta,B):
     assert abs(divergence(p,s)-p@cost)<1.e-11
     assert p@lo-1e-11<=divergence(p,c)<=p@hi+1e-11
     assert p@hi<=min(B,divergence(p,s))+1e-11
+    # Weighting with the budgeted law instead of P is essential here.
+    assert divergence(c,p) <= constant(delta)*(c@paid) + 1.e-11
+    assert c@paid<=B+1.e-11
 
 
 def test_crossing_gap():
@@ -56,3 +60,41 @@ def test_crossing_gap():
     eps=1e-4
     assert (math.log1p(.5*math.expm1(eps))-eps/2)/eps**2>.124999
     with pytest.raises(ValueError): bracket(0.,-2.)
+
+
+@pytest.mark.parametrize("delta",[.001,.1,.5,1.,2.])
+def test_universal_reverse_factor_is_attainable(delta):
+    B=2.
+    x=1.e-9
+    f,r=binary(delta,x)
+    # Repeated independent draws use the full local move until the last
+    # crossing.  Ignoring that single fractional draw gives a lower bound.
+    n=math.floor(B/f)
+    assert math.log((1.-x)/(1.-math.exp(delta)*x)) < delta
+    assert f*n <= B+1.e-13
+    assert constant(delta)-1.e-6 < r*n/B <= constant(delta)+1.e-8
+
+
+def test_forward_floor_does_not_control_the_reverse():
+    a = math.exp(-2.)
+    q=np.array([.65,.35])
+    p=np.array([.50,.50])
+    assert np.abs(np.log(q/p)).max()<1.
+    # Exact prefix conditionals for i.i.d. branches remain in the box.
+    for n in (1,10,100,500):
+        law = np.array([math.comb(n,i) for i in range(n+1)],float)
+        grid = np.arange(n+1)
+        base=law*(.5**n)
+        alt=law*(q[0]**grid)*(q[1]**(n-grid))
+        mix=a*base+(1-a)*alt
+        entropy=-a*math.log(a)-(1-a)*math.log(1-a)
+        assert divergence(base,mix)<=2.+1.e-12
+        assert divergence(mix,base) >= (1-a)*n*divergence(q,p) - entropy - 1.e-12
+    assert divergence(mix,base)>2.*constant(1.)
+
+
+def test_ratio_at_zero():
+    assert constant(0.)==1.
+    assert abs(constant(1.)-1/(math.e-2.))<1.e-14
+    with pytest.raises(ValueError):
+        constant(-.2)

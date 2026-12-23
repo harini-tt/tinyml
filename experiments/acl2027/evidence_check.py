@@ -260,6 +260,38 @@ def check_math(folder):
     print(folder.name, len(joint), "paired GSM8K outcomes checked")
 
 
+def check_paths(folder):
+    traces = {(r["model"],r["seed"],r["prompt_id"],r["method"]):r
+              for r in rows(folder / "per_prompt.csv")}
+    kappa = 1/(math.e-2)
+    stats = defaultdict(list)
+    seen = set()
+    for r in rows(folder / "budget_paths.csv"):
+        key = (r["model"], r["seed"], r["prompt_id"], r["method"])
+        h = r["history"]
+        assert (*key, h) not in seen and h in ("own","target")
+        seen.add((*key,h))
+        base = traces[key]
+        f, b = float(r["conditional_forward"]),float(r["conditional_reverse"])
+        assert 0 <= f+1.e-6 <= 2.+2.e-6 and -1.e-6<=b<=kappa*f+1.e-6
+        if h=="target":
+            eq(base["kl"], f)
+        eq(r["tokens"], base["ref_n" if h=="target" else "tokens"])
+        assert r["task"]==base["task"]
+        for task in ("all",r["task"]):
+            stats[r["model"],task,r["method"],h].append(f if h=="target" else b)
+    for s in rows(folder / "budget_kl.csv"):
+        h = s["history"]
+        xs = stats.pop((s["model"],s["task"],s["method"],h))
+        assert s["direction"] == ("forward" if h=="target" else "reverse")
+        eq(s["ceiling"],2 if h=="target" else 2*kappa)
+        eq(s["samples"],len(xs))
+        eq(s["largest_path_cost"],max(xs))
+        eq(s["mean_kl"],avg(xs))
+    assert seen and not stats
+    print(folder.name,len(seen),"path costs checked")
+
+
 def main(root):
     if not __debug__:
         raise ValueError("Run with assertions enabled")
@@ -285,6 +317,8 @@ def main(root):
             check_totals(x)
             if (x/"math_labels.csv").is_file():
                 check_math(x)
+            if (x/"budget_paths.csv").is_file():
+                check_paths(x)
         else:
             continue
         count+=1
