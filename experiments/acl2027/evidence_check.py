@@ -165,6 +165,53 @@ def check_sides(folder):
     print(folder.name, len(groups), "forward and reverse groups verified")
 
 
+def check_screen(folder):
+    paths=defaultdict(dict)
+    totals={}
+    bymodel=defaultdict(set)
+    for r in rows(folder/"counts.csv"):
+        model,d,use,pid,task=(r[k] for k in ("model","slack","selection","prompt_id","task"))
+        assert use in ("reached","submitted") and d in ("0","1")
+        assert task in {"gsm8k","mbpp","humaneval","chat"}
+        bymodel[model,d,use].add(pid)
+        fields={k:int(v) for k,v in r.items() if k not in ("model","slack","selection","prompt_id","task")}
+        assert min(fields.values())>=0
+        for ds in ("all",task):
+            records=paths[model,d,use,ds]
+            assert pid not in records
+            records[pid]=fields
+        n=fields["n"]
+        for meth,dis in (("raw","fixed"),("replica","induced")):
+            assert sum(fields[meth+"_"+k] for k in ("hit","tie","near","far","stop"))==n
+            assert fields[dis]+fields["both_fail"]==fields[meth+"_stop"]+fields[meth+"_far"]
+        assert n==sum(fields[k] for k in ("both_pass","both_fail","fixed","induced"))
+        assert fields["both_strict"]==sum(fields["strict_"+k] for k in ("both_pass","both_fail","fixed","induced"))
+        assert fields["both_strict"]<=fields["both_disagree"]<=n
+    assert len(set(map(frozenset,bymodel.values())))==1 and len(next(iter(bymodel.values())))==464
+    assert len(bymodel)==4*len({k[0] for k in bymodel})
+    for r in rows(folder/"summary.csv"):
+        key=tuple(r[k] for k in ("model","slack","selection","task"))
+        entries=paths.pop(key)
+        assert len(entries)==int(r["prompts"])=={"chat":80,"all":464}.get(key[-1],128)
+        values=Counter()
+        for counts in entries.values():values.update(counts)
+        for k,v in values.items():eq(r[k],v)
+        for label in ("raw","replica"):
+            hit,tie,near,far=[values[label+"_"+k] for k in ("hit","tie","near","far")]
+            if values["n"]>hit:eq(r[label+"_kept_pct"],100*(tie+near)/(values["n"]-hit))
+            if near+far:eq(r[label+"_near_strict_pct"],100*near/(near+far))
+        if key[-1]=="all":totals[key[:3]]=values
+    assert not paths
+    for r in rows(folder/"intervals.csv"):
+        t=totals[tuple(r[k] for k in ("model","slack","selection"))]
+        subset=r["subset"]
+        count,prefix={"strict":("both_strict","strict_"),"both_miss":("both_disagree","both_disagree_"),
+                      "all_pairs":("n","")}[subset]
+        eq(r["n"],t[count])
+        eq(r["pass_gain_pp"],100*(t[prefix+"fixed"]-t[prefix+"induced"])/t[count])
+    print(folder.name,len(totals),"paired screening panels verified")
+
+
 def main(root):
     if not __debug__:
         raise ValueError("Run with assertions enabled")
@@ -183,6 +230,8 @@ def main(root):
             check_gain(x)
         elif x.name=="two-sided":
             check_sides(x)
+        elif (x/"counts.csv").exists() and (x/"traces.csv").exists():
+            check_screen(x)
         elif (x/"per_prompt.csv").is_file() and (x/"audit.csv").is_file():
             recompute(x)
             check_totals(x)

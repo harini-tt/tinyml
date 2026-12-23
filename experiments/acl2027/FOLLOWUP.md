@@ -87,3 +87,13 @@ python -m experiments.acl2027.evidence_check analysis
 ```
 
 Separate estimators for filtered sampling, reverse KL and the transfer panel are in profile_results.py, duplex_results.py and transfer_results.py. The offline evidence archive excludes the prompts, generated completions, unrestricted test harnesses, credentials and licensed model weights. Read the study protocol and time-stamped follow-up decisions alongside the results.
+
+## Paired screening test
+
+Reconstruct every greedy response from the stored accepted prefixes and BF16 corrections. For the first sample, the original BF16 prefill token is already present. Run the following after obtaining both screen arms at each slack on both models.
+
+```sh
+python -m experiments.acl2027.screen_pairs --runs QWEN_SCREEN LLAMA_PAIRED --out analysis/screening
+```
+
+The two choices use the same BF16 history. A paired position ends at the first outer rejection inclusive for the main comparison. Exclude replica bonus tokens without a raw counterpart. The strict subset retains only positions where both proposals differ from the BF16 choice by a strictly positive gap and neither proposal nor the BF16 choice is a stop token. This is a secondary conditional diagnostic. The fixed and induced counts are respectively transitions from a failure to a pass and from a pass to a failure at one nat on the same history. Report these separately from the rate among each method's own disagreements. The intervals resample whole prompts within task. These shadow scores do not measure the behavior of a separate autoregressive DFlash rollout.
