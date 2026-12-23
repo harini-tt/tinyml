@@ -139,7 +139,7 @@ def check():
     assert len(plugin) == 1
     assert torch.cuda.is_available() and torch.cuda.device_count() == 1
     g = gpu_info()
-    assert torch.cuda.get_device_capability(0) == (8, 9)
+    assert torch.cuda.get_device_capability(0) == ((8, 9) if "L40S" in g else (8, 6))
     print(g)
     from .llama_panels import MODEL as LMODEL, SHA
     lock = json.loads(Path("acl-inputs/inputs.json").read_text())

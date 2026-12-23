@@ -6,6 +6,8 @@ new runs are kept separate. Historical comparisons use the original saved
 token IDs and timings. A new speed ratio always uses its own baseline
 on the same device and identical prompts.
 
+[DLoop and EAGLE-3 results, precision controls, source and paired statistics](comparisons/README.md)
+
 ## Measurements
 
 * Sample the 464 fixed Standard prompts at temperature one, full vocabulary,

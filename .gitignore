@@ -68,3 +68,12 @@ experiments/engaging/engaging-results.json
 slurm-*.out
 slurm-*.err
 
+
+# Locally prepared ACL evaluation inputs and reconstruction outputs
+/acl-inputs/
+/eagle-ref/
+/eagle-calibration.jsonl
+/build.sha256
+/package-manifest.json
+/ref_model.py
+/experiments/acl2027/comparisons/replication/

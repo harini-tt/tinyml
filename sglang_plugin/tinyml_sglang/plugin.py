@@ -33,7 +33,30 @@ def selected_mode(environ=os.environ) -> str | None:
     return value
 
 
+def eagle_replica_embedding(original, worker):
+    """The pinned EAGLE-3 owns its 32k head. Only share Qwen's input embedding."""
+    if not worker.speculative_algorithm.is_eagle3():
+        return original(worker)
+    target = worker.target_worker.model_runner.model
+    if hasattr(target.lm_head, "weight"):
+        return original(worker)
+    draft = worker.draft_runner.model
+    if draft.load_lm_head_from_target or draft.config.draft_vocab_size != 32000:
+        raise ValueError("This EAGLE-3 checkpoint requires a different head")
+    embed = target.model.embed_tokens.weight
+    assert tuple(embed.shape) == (151936, 4096)
+    assert tuple(draft.lm_head.weight.shape) == (32000, 4096)
+    logger.warning("STEVE EAGLE3 uses a private 32k head with the replica embedding")
+    return embed, None
+
+
 def register() -> None:
+    if os.getenv("STEVE_EAGLE_EMBED") == "1":
+        from sglang.srt.plugins.hook_registry import HookRegistry, HookType
+        HookRegistry.register(
+            "sglang.srt.speculative.eagle_worker_v2.EagleDraftWorker._resolve_shared_embed_and_head",
+            eagle_replica_embedding, HookType.AROUND,
+        )
     if os.environ.get("TINYML_NVFP4_VOCAB") == "1":
         from sglang.srt.plugins.hook_registry import HookRegistry, HookType
         from .fp4_vocab import SCHEME, prepare_vocab
@@ -66,8 +89,14 @@ def create_worker(original, algorithm, server_args):
     """AROUND hook: fn(original_fn, self, server_args) -> worker class."""
     worker_class = original(algorithm, server_args)
     mode = selected_mode()
+    if mode == "hier" and os.getenv("STEVE_EAGLE") == "1" and algorithm.is_eagle3():
+        from .eagle_hier import build_eagle
+        return build_eagle(worker_class)
     if mode is None or not algorithm.is_dflash():
         return worker_class
+    if os.getenv("STEVE_DLOOP") is not None:
+        from .dloop import build_dloop_worker
+        return build_dloop_worker(worker_class)
     from .worker import DELTA_ENV, _delta, build_worker_class
 
     if mode == "draft-w8":

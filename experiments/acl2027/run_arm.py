@@ -45,7 +45,7 @@ def gpu_info():
         .strip()
         .splitlines()
     )
-    assert len(rows) == 1 and "L40S" in rows[0]
+    assert len(rows) == 1 and rows[0].split(",")[0] in ("NVIDIA L40S","NVIDIA RTX A6000")
     return rows[0]
 
 
@@ -144,8 +144,10 @@ def configure(args, check=True):
         cfg = replace(cfg, early_risk=False, buffer_cap=32 if args.short_buffer else 64)
     if args.temp and args.arm == "replica_dflash":
         cfg = replace(cfg, hier_mode="passthrough")
-    if args.teacher:
+    if args.teacher or getattr(args,'loop_gate',None) is not None:
         cfg = replace(cfg, disable_overlap=True)
+    if getattr(args,'loop_gate',None) is not None:
+        cfg = replace(cfg, context_length=1600)
     if args.panel == "math500" or args.long:
         study.update(max_new_tokens=8192, max_seq_len=10240, thinking=True)
         cfg = replace(cfg, context_length=10368, max_total_tokens=12288)
@@ -157,6 +159,20 @@ def configure(args, check=True):
         study, cfg, model_key=key, smoke=smoke, trace_path=str(trace.resolve()) if trace else None
     )
     argv, env, role = build_server_argv_and_env(study, trial, 1, check_checkpoints=check)
+    if getattr(args, "int8_final", False):
+        idx = argv.index("--model-path")+1
+        assert argv[idx].endswith("qwen3_8b-replica-nvfp4-a16-q276-lmhead-w8")
+        assert "drafter-int4" in " ".join(argv)
+        argv[idx] = "checkpoints/sglang/qwen3_8b-replica-int8-final"
+    if getattr(args,'loop_gate',None) is not None:
+        argv[argv.index("--speculative-draft-model-path")+1]="checkpoints/sglang/dloop"
+        i=argv.index("--speculative-draft-model-quantization")
+        del argv[i:i+2]
+        env["TINYML_HIER_MODE"]="passthrough" if args.loop_gate<=0 else "off"
+        if args.loop_gate<=0:
+            env["STEVE_DLOOP"]=str(args.loop_gate)
+            env["STEVE_DLOOP_LOG"]=str((dest/"loop.jsonl").resolve())
+            if smoke or args.ids:env["STEVE_DLOOP_AUDIT"]="1"
     # All generation seeds are fixed before launch. No request shares cached prefixes.
     argv += ["--random-seed", str(args.seed), "--disable-radix-cache"]
     # Do not inherit opt-in modes or model overrides from the calling terminal.
@@ -445,7 +461,15 @@ def arguments(argv=None):
     ap.add_argument("--minimum-kl", action="store_true")
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
+    ap.add_argument("--int8-final", action="store_true")
+    ap.add_argument("--loop-gate",type=float,choices=(-0.5,1.,0.,-1000.))
     a = ap.parse_args(argv)
+    if a.loop_gate is not None and not (a.arm=="direct_d0" and a.model=="qwen3_8b" and not a.temp and not a.draft4 and not a.teacher):
+        ap.error("DLoop supports greedy Qwen direct_d0")
+    if a.int8_final and not (a.model=="qwen3_8b" and a.panel in ("smoke","standard")
+            and ((a.arm=="replica_dflash" and (a.temp==0 or a.stock)) or
+                 (a.arm=="hier_d1" and a.teacher and a.kl and a.native))):
+        ap.error("INT8 final requires a standalone verifier or native teacher diagnostics")
     if a.minimum_kl and not (a.kl and a.teacher and a.arm == "hier_d1" and a.temp == 0
                              and not (a.native or a.score_replay or a.duplex or a.marginal or a.screen)):
         ap.error("minimum KL requires a shared-prefill hierarchical teacher replay")

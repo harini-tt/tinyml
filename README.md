@@ -4,6 +4,8 @@
 
 STEVE is a hierarchical speculative decoding framework that accelerates LLM inference by placing a lightweight 4-bit replica between a small draft model and the full-precision verifier. The replica checks short DFlash proposals until it fills a buffer. One BF16 pass verifies that buffer. Exact mode requires the verifier's top token; lossy mode can accept a nearby alternative.
 
+[Additional L40S experiments](experiments/acl2027/comparisons/) include EAGLE-3 inside STEVE, [linear DLoop and standalone verifier comparisons](experiments/acl2027/comparisons/controls.md), and per-prompt measurements.
+
 ![STEVE architecture: a 4-bit replica checks DFlash drafts and fills a token buffer for one BF16 verification pass.](assets/architecture.png)
 
 Across [464 Standard prompts](experiments/tables/exp2_mlsys/table_standard_12arms.csv) with Qwen3-8B on an NVIDIA L40S (batch size 1), STEVE at δ = 1 achieved **5.97×** speedup over greedy BF16 and **1.68×** over DFlash at the same δ.

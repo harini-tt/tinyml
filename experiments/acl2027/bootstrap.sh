@@ -6,7 +6,7 @@ source experiments/acl2027/env.sh
 mkdir -p "$STEVE_ENV_ROOT" runs
 date -u
 nvidia-smi --query-gpu=name,uuid,memory.total,driver_version --format=csv
-test "$(nvidia-smi --query-gpu=name --format=csv,noheader | grep -c L40S)" = 1
+test "$(nvidia-smi --query-gpu=name --format=csv,noheader | grep -Ec '^NVIDIA (L40S|RTX A6000)$')" = 1
 test "$(nvidia-smi -L | wc -l)" = 1
 df -h .
 export DEBIAN_FRONTEND=noninteractive

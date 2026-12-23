@@ -129,12 +129,17 @@ def validate(root, log=None):
     resolved = json.loads((root / "resolved.json").read_text())
     done = json.loads((root / "complete.json").read_text())
     args = cfg["args"]
-    assert __debug__ and "L40S" in cfg["gpu"] and cfg["gpu"] == done["gpu"]
+    assert __debug__ and cfg["gpu"].split(",")[0] in ("NVIDIA L40S","NVIDIA RTX A6000") and cfg["gpu"] == done["gpu"]
     assert done["records_sha256"] == digest(root / "records.jsonl")
     rows = read(root / "records.jsonl")
     eos = frozenset(cfg["eos"])
     llama = args.get("model") == "llama31_8b"
     assert eos == ({128001,128008,128009} if llama else {151643,151645})
+    if args.get("int8_final"):
+        assert resolved["model_path"].endswith("/qwen3_8b-replica-int8-final")
+        assert resolved["quantization"]=="compressed-tensors"
+        assert "drafter-int4" in " ".join(cfg["argv"])
+        assert args["teacher"] or (args["arm"]=="replica_dflash" and "TINYML_HIER_TARGET" not in cfg["env"])
     if args.get("draft4"):
         assert "drafter-int4" in " ".join(cfg["argv"])
     if args.get("budget") is not None:
@@ -194,7 +199,13 @@ def validate(root, log=None):
             assert f"verified copies={smoke}" in txt
             if args["native"]:
                 assert "dual-forward prompt sources=replica-replica" in txt
-        if arm.startswith("direct"):
+        if args.get("loop_gate") is not None:
+            assert "checkpoints/sglang/dloop" in cfg["argv"]
+            assert resolved["model_path"]=="Qwen/Qwen3-8B"
+            if args["loop_gate"]<=0:
+                from .loop_validation import check_loop_log
+                check_loop_log(root,rows,args)
+        if arm.startswith("direct") and args.get("loop_gate") is None:
             assert "tinyml draft W8 ready" in txt
             assert (
                 "tinyml draft W8 graph sampler installed" in txt
