@@ -75,7 +75,79 @@ def test_inner_configs(model):
         for name,argv in plan(a):
             x=arguments(argv)
             cmd,env,role,cfg=configure(x,check=False)
-            assert env["STEVE_T1"]=="1" and role=="inner"
+            assert env["STEVE_T1"]=="1"
+            assert (env.get("STEVE_ROUTE")=="1")==name.startswith("route")
+            if name in ("routeD","routeF"):
+                assert role=="target_drafted" and x.arm=="direct_d1" and x.full_draft==(name=="routeF")
+                continue
+            assert role=="inner"
             assert (env.get("STEVE_FULL_DRAFT")=="1")==name.startswith("inner")
             assert env["TINYML_HIER_BUFFER"]==("32" if name.endswith("0") else "64")
             assert any("drafter-int4" in str(item) for item in cmd)
+
+
+@pytest.mark.parametrize("mode",["hier","relaxed","full"])
+def test_hidden_route_resets_and_matches_each_branch(monkeypatch,mode):
+    """With common random bits, each chosen branch yields the reference block."""
+    monkeypatch.setenv("STEVE_T1","1")
+    monkeypatch.setenv("STEVE_ROUTE","1")
+    if mode=="full":
+        monkeypatch.setenv("STEVE_FULL_DRAFT","1")
+    e=Extension("hier" if mode=="hier" else "relaxed", 0. if mode=="hier" else 1.,10)
+    if mode=="full":e.draft_rows=DraftRows(torch.zeros(7,2),10)
+    params=SimpleNamespace(max_new_tokens=200,temperature=1.,top_p=1.,min_p=0.,
+                            top_k=-1,repetition_penalty=1.,frequency_penalty=0.,presence_penalty=0.)
+    for i,exact in enumerate([True,False,False,True,False,True,True]):
+        rid=str(i)*31+("e" if exact else "f")
+        batch=SimpleNamespace(reqs=[SimpleNamespace(rid=rid,sampling_params=params)])
+        e.start(batch,{6})
+        assert e.exhausted==exact
+        if mode=="hier":
+            assert e.active_cap(64)==(32 if exact else 64)
+        g=torch.Generator().manual_seed(650+i)
+        r=torch.randn(10,7,generator=g)
+        prop=torch.randn(9,7,generator=g)
+        d=prop.argmax(-1) if mode!="full" else e.draft_rows.draw(prop,g)
+        kw=dict(next_token_logits=r,bs=1,candidates=torch.cat([torch.tensor([5]),d]),
+                sampling_info=SimpleNamespace(is_all_greedy=False))
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(300+i)
+            e.block(kw)
+            result=kw["target_predict"].flatten()
+            torch.manual_seed(300+i)
+            if mode=="full":
+                expect=sampled_block(r,d,e.draft_rows.prob,0. if exact else 1.,(6,))
+            else:
+                from tinyml_sglang.sampling import block_draw
+                expect,_=block_draw(r,d,0. if exact or mode=="hier" else 1.,(6,))
+            assert torch.equal(result,expect)
+            if mode=="hier":
+                z=torch.randn(1,7,generator=g)
+                cand=result[:1]
+                e.append(0,1,64,"cpu")
+                torch.manual_seed(777+i)
+                n,y=e.check(z,cand,1.)
+                torch.manual_seed(777+i)
+                m,w=outer_check(z,r[:1].softmax(-1),cand,0. if exact else 1.,(6,))
+                assert n==m and torch.equal(y,w)
+
+
+def test_route_law_and_sharpness():
+    import math
+    a=math.exp(-2.)
+    p=torch.tensor([.5,.5],dtype=torch.float64)
+    s=torch.tensor([.75,.25],dtype=torch.float64)
+    overlap=float((p*s).sqrt().sum())
+    # Direct enumeration of the hidden branch, including the posterior
+    # branch weights after the first and second draw.
+    for x in (0,1):
+        for y in (0,1):
+            z=a*p[x]+(1-a)*s[x]
+            w=(1-a)*s[x]/z
+            cond=(1-w)*p+w*s
+            assert math.isclose(float(z*cond[y]),float(a*p[x]*p[y]+(1-a)*s[x]*s[y]))
+            assert abs(float((p[y]/cond[y]).log()))<=1
+    for n in (1,6,50,200,400):
+        kl=sum(math.comb(n,k)*.5**n*(-math.log(a+(1-a)*1.5**k*.5**(n-k))) for k in range(n+1))
+        assert kl<=2+1e-12 and 2-kl <= 2*math.sqrt((1-a)/a)*overlap**n + 1.e-12
+    assert kl>1.999

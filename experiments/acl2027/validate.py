@@ -122,7 +122,7 @@ def validate(root, log=None):
         assert cfg["env"]["STEVE_MARGINAL"]=="1" and args["teacher"] and args["arm"]=="direct_d1"
     if args.get("duplex"):
         assert cfg["env"]["STEVE_DUPLEX"]==("replica" if args["native"] else "slack")
-    for opt in ("adaptive","full_draft","shortcut"):
+    for opt in ("adaptive","full_draft","shortcut","route"):
         assert bool(args.get(opt)) == (cfg["env"].get("STEVE_" + opt.upper()) == "1")
     if "--speculative-num-draft-tokens" in cfg["argv"]:
         assert int(cfg["argv"][cfg["argv"].index("--speculative-num-draft-tokens")+1]) == (10 if llama else 16)
@@ -140,6 +140,9 @@ def validate(root, log=None):
     assert resolved.get("random_seed") in (None, args["seed"])
     if log is not None:
         txt = Path(log).read_text(errors="replace")
+        if args.get("route"):
+            assert "STEVE request route warmup0 exact=1" in txt
+            assert "STEVE request route warmup1 exact=0" in txt
         if args.get("full_draft"):
             name = "inner" if hier else "direct"
             assert f"STEVE {name} full draft sampling active" in txt
@@ -251,6 +254,22 @@ def validate(root, log=None):
             assert tokens[:row["n"]]==row["token_ids"]
         if bound<1.01:
             assert switched
+    if args.get("route"):
+        import random
+        coin=random.Random(70020261223+args["seed"])
+        assert len(set(r["rid"] for r in rows))==len(rows)
+        for j,row in enumerate(rows):
+            exact=j%2==0 if smoke or args["ids"] else coin.random()<math.exp(-2.)
+            assert row["exact_route"]==exact and row["rid"].endswith("e" if exact else "f")
+            if smoke:
+                if log is not None:
+                    assert f"STEVE request route {row['rid']} exact={int(exact)}" in txt
+                if hier:
+                    for step in traces[row["rid"]]:
+                        assert step["active_cap"]==(32 if exact else 64)
+                        assert step["drafted"]<=step["active_cap"]
+                        assert step["exact"]==exact
+        assert {r["exact_route"] for r in rows}=={True,False}
     if smoke and args.get("full_draft") and hier:
         sampled = 0
         for row in rows:

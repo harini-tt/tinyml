@@ -4,7 +4,7 @@ Every timed arm uses the same requested panel and hardware within a shard.
 No answer keys, problem tests, remote code, or untrusted generated code are run.
 """
 
-import argparse, hashlib, json, os, platform, subprocess, threading, time
+import argparse, hashlib, json, math, os, platform, random, subprocess, threading, time
 from dataclasses import replace
 from importlib import metadata
 from pathlib import Path
@@ -161,6 +161,8 @@ def configure(args, check=True):
             os.environ.pop(k)
     if args.temp and cfg.hier_mode != "off":
         env["STEVE_T1"] = "1"
+        if getattr(args,"route",False):
+            env["STEVE_ROUTE"] = "1"
         if getattr(args,"full_draft",False):
             env["STEVE_FULL_DRAFT"] = "1"
         if getattr(args,"adaptive",False):
@@ -278,10 +280,25 @@ def run(args):
     options = prepare_server_args(argv)
     assert options.max_running_requests == 1
     engine = sglang.Engine(server_args=options)
+    # A separate request coin stream. Warmup and diagnostic calls exercise both
+    # paths; the measured panel starts at the first independent Bernoulli draw.
+    coin=random.Random(70020261223+args.seed)
+    route_index=0
 
     def one(x):
+        nonlocal route_index
         prm = sampling(x, eos, args.temp, args.model if args.standard_filter else None)
         start = time.perf_counter()
+        if args.route:
+            if x["rid"].startswith("warmup"):
+                exact_route=x["rid"]=="warmup0"
+            else:
+                exact_route=(route_index%2==0 if args.panel=="smoke" or args.ids
+                             else coin.random()<math.exp(-2.))
+                route_index+=1
+                # Last nibble communicates only the chosen branch to the
+                # verifier. No access to prompt contents or model scores.
+                x=dict(x,rid=x["rid"][:-1]+("e" if exact_route else "f"))
         y = engine.generate(input_ids=[x["input_ids"]], sampling_params=[prm], rid=[x["rid"]])
         elapsed = time.perf_counter() - start
         if isinstance(y, list):
@@ -305,6 +322,7 @@ def run(args):
             rid=x["rid"],
             arm=args.arm,
             seed=args.seed,
+            **({"exact_route":exact_route} if args.route else {}),
             temperature=args.temp,
             **({"top_k":prm["top_k"], "top_p":prm["top_p"]} if args.standard_filter else {}),
             prompt_tokens=len(x["input_ids"]),
@@ -411,6 +429,7 @@ def arguments(argv=None):
     ap.add_argument("--teacher", type=Path)
     ap.add_argument("--short-buffer", action="store_true")
     ap.add_argument("--full-draft", action="store_true")
+    ap.add_argument("--route", action="store_true")
     ap.add_argument("--adaptive", action="store_true")
     ap.add_argument("--shortcut", action="store_true")
     ap.add_argument("--prefix-bound", type=float)
@@ -420,6 +439,11 @@ def arguments(argv=None):
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
+    if a.route and (a.arm not in ("hier_d1","direct_d1") or a.temp!=1 or a.standard_filter
+                    or a.stock or a.draft4 or a.short_buffer or a.budget is not None
+                    or a.adaptive or a.shortcut or a.prefix_bound is not None
+                    or a.screen or a.teacher or a.long or a.panel=="math500"):
+        ap.error("routing requires a full-vocabulary one-nat decoder")
     if a.draft4 and not a.arm.startswith("direct"):
         ap.error("INT4 control requires a direct arm")
     if a.standard_filter:

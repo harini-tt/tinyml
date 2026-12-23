@@ -11,11 +11,15 @@ from .panels import read
 
 
 CONFIG = {
+    "routeS": ("hier_d1","--route"),
+    "routeD": ("direct_d1","--route"),
+    "routeF": ("direct_d1","--route","--full-draft"),
     "point0": ("hier_d0","--short-buffer"),
     "inner0": ("hier_d0","--short-buffer","--full-draft"),
     "point1": ("hier_d1",),
     "inner1": ("hier_d1","--full-draft"),
 }
+PROBES = ("inner0","inner1","routeS","routeD","routeF")
 STAGES = ("ismoke","ipilot","pairedinner")
 
 
@@ -26,10 +30,10 @@ def plan(args):
             v=json.loads(Path("runs",previous,"validated.json").read_text())
             assert v["code"]==pf["code"] and v["complete"] and v["stage"]==previous
             assert v["gpu"]==pf["gpu"] and v["args"]["model"]==args.model
-            assert {x["name"] for x in v["results"]}=={"inner0","inner1"}
+            assert {x["name"] for x in v["results"]}==set(PROBES)
     smoke=args.stage=="ismoke"
     pilot=args.stage=="ipilot"
-    names=["inner1","inner0"] if (smoke or pilot) else list(CONFIG)
+    names=list(PROBES) if (smoke or pilot) else list(CONFIG)
     random.Random(230019+args.seed).shuffle(names)
     if pilot and not args.dry:
         pool=read(args.inputs/"standard.jsonl")

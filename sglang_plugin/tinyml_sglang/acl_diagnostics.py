@@ -148,6 +148,7 @@ class Extension:
             raise ValueError("Qwen control requires stochastic verification")
         self.stock = os.getenv("STEVE_NATIVE") == "1"
         self.full = os.getenv("STEVE_FULL_DRAFT") == "1"
+        self.route = os.getenv("STEVE_ROUTE") == "1"
         self.adaptive = os.getenv("STEVE_ADAPTIVE") == "1"
         self.score_limit = os.getenv("STEVE_PREFIX_BOUND")
         self.guard = None
@@ -165,6 +166,10 @@ class Extension:
         if self.adaptive:
             assert (self.limit is not None or self.score_limit is not None) and mode == "hier"
         self.audit = os.getenv("STEVE_CHECK") == "1"
+        if self.route:
+            assert self.sampling and not (self.stock or self.qwen or self.profile or self.adaptive)
+            assert self.limit is None and self.score_limit is None and not self.shortcut
+            assert self.mode=="hier" or self.delta==1.
         self.screen = os.getenv("STEVE_SCREEN") == "1"
         self.replay = os.getenv("STEVE_TEACHER")
         self.marginal = os.getenv("STEVE_MARGINAL") == "1"
@@ -204,6 +209,15 @@ class Extension:
         if rid == self.rid:
             return
         self.rid = rid
+        if self.route:
+            if rid in ("warmup0","warmup1"):
+                self.exhausted=rid=="warmup0"
+            else:
+                assert rid[-1] in ("e","f") and len(rid)==32
+                self.exhausted=rid.endswith("e")
+            if self.audit or rid.startswith("warmup"):
+                import logging
+                logging.getLogger(__name__).warning("STEVE request route %s exact=%d",rid,int(self.exhausted))
         if self.full and self.mode == "hier" and self.audit:
             self.inner_trace = []
         self.stops = tuple(sorted(stops))
@@ -275,6 +289,10 @@ class Extension:
 
     def active_cap(self, width):
         self.begin_verify()
+        if self.route:
+            assert width==64 and self.mode=="hier"
+            self.cap=32 if self.exhausted else 64
+            return self.cap
         if self.adaptive:
             assert width == 64 and (self.account is not None or self.guard is not None)
             small = self.exhausted if self.shortcut or self.guard is not None else float(self.account.balance) == 0
