@@ -157,3 +157,12 @@ Use the following reducer for the disjoint pilot and then the complete experimen
 python -m experiments.acl2027.collect_allocation --root runs --source "$SOURCE" --out "$OUT" --pilot
 python -m experiments.acl2027.collect_allocation --root runs --source "$SOURCE" --out "$OUT"
 ```
+
+## Paired uncertainty checks
+
+Run the following in the extracted evidence archive with NumPy. The first program verifies the saved 10,000-draw intervals by reconstructing prompt-level means and order statistics separately from the GPU analysis code. The second recomputes the exploratory simultaneous lower limits for the three-seed Standard task table. All three seeds of a given prompt move together. The 32 comparisons comprise two objectives, two model families, four tasks and two direct drafter precisions. The one-sided tail level is 0.05/32. This sensitivity check was planned after looking at the individual point estimates. It covers the specified family of speed and KL comparisons and makes no inference about accuracy equivalence.
+
+```sh
+python3 check_intervals.py
+python3 task_sensitivity.py analysis/primary --out verified-limits.csv
+```
