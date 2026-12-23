@@ -125,6 +125,11 @@ class Extension:
         self.delta = delta
         self.sampling = os.getenv("STEVE_T1") == "1"
         self.qwen = os.getenv("STEVE_QWEN_SAMPLE") == "1"
+        self.profile = os.getenv("STEVE_STANDARD_PRESET")
+        if self.profile:
+            from .presets import PROFILES
+            assert self.profile in PROFILES and self.sampling and not self.qwen
+            assert not any(os.getenv(k) for k in ("STEVE_FULL_DRAFT","STEVE_REQUEST_BUDGET","STEVE_PREFIX_BOUND"))
         self.sample_info = None
         self.limit = os.getenv("STEVE_REQUEST_BUDGET")
         self.account = None
@@ -202,11 +207,15 @@ class Extension:
         self.remaining = req.sampling_params.max_new_tokens
         if self.sampling:
             p = req.sampling_params
+            temp, nucleus, topk = (0.6, .95, 20) if self.qwen else (1., 1., None)
+            if self.profile:
+                from .presets import PROFILES
+                temp, nucleus, topk = PROFILES[self.profile]
             if (
-                p.temperature != (0.6 if self.qwen else 1.0)
-                or p.top_p != (0.95 if self.qwen else 1.0)
+                p.temperature != temp
+                or p.top_p != nucleus
                 or p.min_p != 0.0
-                or (p.top_k != 20 if self.qwen else 0 < p.top_k < 151936)
+                or (p.top_k != topk if topk is not None else 0 < p.top_k < 151936)
                 or p.repetition_penalty != 1.0
                 or p.frequency_penalty != 0.0
                 or p.presence_penalty != 0.0
@@ -224,7 +233,7 @@ class Extension:
 
             logging.getLogger(__name__).warning(
                 "STEVE %s active: mode=%s slack=%g stops=%s",
-                "Qwen T0.6 K20 P0.95" if self.qwen else "T1",
+                ("preset "+self.profile) if self.profile else ("Qwen T0.6 K20 P0.95" if self.qwen else "T1"),
                 self.mode,
                 self.delta,
                 self.stops,
@@ -280,6 +289,12 @@ class Extension:
                 )
         return result
 
+    def filter_probs(self, logits, info):
+        if self.profile:
+            from .presets import preset_probs
+            return preset_probs(logits, info, self.profile, audit=self.audit)
+        return qwen_probs(logits, info, audit=self.audit) if self.qwen else None
+
     def block(self, kwargs):
         logits = kwargs["next_token_logits"]
         if logits is None or int(kwargs["bs"]) != 1 or kwargs.get("cutoff_verify_lens") is not None:
@@ -293,10 +308,10 @@ class Extension:
             if info is None or info.is_all_greedy:
                 raise ValueError("unexpected greedy fallback")
             filtered = None
-            if self.qwen:
+            if self.qwen or self.profile:
                 self.sample_info = info
                 if self.audit or not self.stock:
-                    filtered = qwen_probs(z, info, audit=self.audit)
+                    filtered = self.filter_probs(z, info)
             if self.stock:
                 assert (
                     self.delta == 0 and self.mode != "hier" and kwargs.get("target_predict") is None
@@ -398,7 +413,7 @@ class Extension:
         if self.sampling:
             if self.account is not None:
                 assert self.mode == "hier" and 0 < delta <= 1
-            filtered = qwen_probs(logits, self.sample_info, audit=self.audit) if self.qwen else None
+            filtered = self.filter_probs(logits, self.sample_info)
             accepted, out = outer_check(
                 logits,
                 self.cache[: len(cand)],

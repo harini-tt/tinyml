@@ -133,7 +133,10 @@ def validate(root, log=None):
         if args["stock"]:
             assert "STEVE using native DFlash sampling verification kernel" in txt
         if args["temp"] and arm != "bf16":
-            if args["temp"] == 0.6:
+            if args.get("standard_filter"):
+                assert cfg["env"]["STEVE_STANDARD_PRESET"] == args["model"]
+                assert "STEVE preset "+args["model"]+" active:" in txt
+            elif args["temp"] == 0.6:
                 assert cfg["env"]["STEVE_QWEN_SAMPLE"] == "1"
                 assert "STEVE Qwen T0.6 K20 P0.95 active:" in txt, arm
             else:
@@ -170,6 +173,8 @@ def validate(root, log=None):
         assert len(forced) == len(rows)
     for row in rows:
         assert row["temperature"] == args["temp"] and row["arm"] == arm
+        if args.get("standard_filter"):
+            assert (row["temperature"],row["top_k"],row["top_p"])==((.6,-1,.9) if llama else (.7,20,.8))
         assert row["seed"] == args["seed"] and row["cached"] in (None, 0)
         tokens = row["token_ids"]
         assert 0 < len(tokens) == row["n"] <= row["cap"]

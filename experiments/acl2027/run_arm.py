@@ -171,7 +171,9 @@ def configure(args, check=True):
             env["STEVE_PREFIX_BOUND"] = str(args.prefix_bound)
         if args.budget is not None:
             env["STEVE_REQUEST_BUDGET"] = str(args.budget)
-        if args.temp == 0.6:
+        if getattr(args,"standard_filter",False):
+            env["STEVE_STANDARD_PRESET"] = key
+        elif args.temp == 0.6:
             env["STEVE_QWEN_SAMPLE"] = "1"
         if args.stock:
             env["STEVE_NATIVE"] = "1"
@@ -196,9 +198,14 @@ def configure(args, check=True):
     return argv, env, role, cfg
 
 
-def sampling(x, eos, temp):
+def sampling(x, eos, temp, profile=None):
     prm = fill_request(tuple(x["input_ids"]), x["cap"], eos)["sampling_params"]
-    if temp == 0.6:
+    if profile:
+        from tinyml_sglang.presets import PROFILES
+        expected, cutoff, k = PROFILES[profile]
+        assert temp==expected
+        prm.update(temperature=temp, top_k=k or -1, top_p=cutoff, min_p=0.0, repetition_penalty=1.0)
+    elif temp == 0.6:
         prm.update(temperature=0.6, top_k=20, top_p=0.95, min_p=0.0, repetition_penalty=1.0)
     elif temp == 1:
         prm.update(temperature=1.0, top_k=-1, top_p=1.0, min_p=0.0, repetition_penalty=1.0)
@@ -268,7 +275,7 @@ def run(args):
     engine = sglang.Engine(server_args=options)
 
     def one(x):
-        prm = sampling(x, eos, args.temp)
+        prm = sampling(x, eos, args.temp, args.model if args.standard_filter else None)
         start = time.perf_counter()
         y = engine.generate(input_ids=[x["input_ids"]], sampling_params=[prm], rid=[x["rid"]])
         elapsed = time.perf_counter() - start
@@ -294,6 +301,7 @@ def run(args):
             arm=args.arm,
             seed=args.seed,
             temperature=args.temp,
+            **({"top_k":prm["top_k"], "top_p":prm["top_p"]} if args.standard_filter else {}),
             prompt_tokens=len(x["input_ids"]),
             cap=x["cap"],
             token_ids=tokens,
@@ -386,7 +394,8 @@ def arguments(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--panel", choices=("smoke", "standard", "math500"), required=True)
     ap.add_argument("--arm", choices=ARMS, required=True)
-    ap.add_argument("--temp", type=float, choices=(0, 0.6, 1), required=True)
+    ap.add_argument("--temp", type=float, choices=(0, 0.6, 0.7, 1), required=True)
+    ap.add_argument("--standard-filter", action="store_true")
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--parts")
     ap.add_argument("--model", choices=("qwen3_8b","llama31_8b"), default="qwen3_8b")
@@ -406,7 +415,14 @@ def arguments(argv=None):
     a = ap.parse_args(argv)
     if a.draft4 and not a.arm.startswith("direct"):
         ap.error("INT4 control requires a direct arm")
-    if a.model == "llama31_8b" and (a.long or a.panel == "math500" or a.temp == 0.6):
+    if a.standard_filter:
+        from tinyml_sglang.presets import PROFILES
+        if (a.temp!=PROFILES[a.model][0] or a.panel=="math500" or a.long or a.teacher or a.screen
+                or a.draft4 or a.arm not in ("bf16","direct_d0","direct_d1","hier_d1","replica_dflash")):
+            ap.error("invalid filtered Standard control")
+    elif a.temp == .7:
+        ap.error("T=0.7 requires --standard-filter")
+    if a.model == "llama31_8b" and (a.long or a.panel == "math500" or (a.temp == 0.6 and not a.standard_filter)):
         ap.error("Llama pilot uses the standard non-thinking panel")
     if a.budget is not None and not (0 <= a.budget < 1000 and a.temp == 1
             and a.arm in ("direct_d1","hier_d1") and not a.stock):
@@ -426,7 +442,9 @@ def arguments(argv=None):
     if a.short_buffer and (a.panel=="math500" or a.temp!=1 or a.long or
             not (a.arm=="hier_d0" or (a.arm=="hier_d1" and a.budget is not None))):
         ap.error("short-buffer requires exact or budgeted temperature-one decoding")
-    if a.temp == 0.6:
+    if a.standard_filter:
+        pass
+    elif a.temp == 0.6:
         if a.panel != "math500" and not (a.panel == "smoke" and a.long):
             ap.error("Qwen sampling is a separate long-reasoning control")
     else:
