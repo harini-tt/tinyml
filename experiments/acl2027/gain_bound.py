@@ -9,13 +9,23 @@ import argparse
 import csv
 import json
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
 
 
 DELTAS=(0.,.25,.5,1.,2.)
+
+
+def panel_counts(seeds):
+    """Keep the two evaluation panels separate, including bootstrap strata."""
+    observed = {int(s) for s in seeds}
+    if observed == {2027}:
+        return {"gsm8k":128, "mbpp":128, "alpaca":80}
+    if observed and observed <= {17,43,109}:
+        return {"gsm8k":128, "mbpp":128, "humaneval":128, "chat":80}
+    raise ValueError("Unknown seed or mixed panels")
 
 
 def certified(delta,n,q,stop):
@@ -29,15 +39,17 @@ def extract(meta):
     path=Path(meta["diagnostic"])/"shared"
     ref=Path(meta["reference"])
     reference={r["prompt_id"]:r for r in read(ref)}
-    assert len(reference)==464
+    sizes = panel_counts([meta["seed"]])
+    assert Counter(r["dataset"] for r in reference.values()) == sizes
     assert digest(ref)==obj(ref.parent/"complete.json")["records_sha256"]
     assert digest(path/"records.jsonl")==obj(path/"complete.json")["records_sha256"]
     config=obj(path/"configuration.json")["args"]
     assert config["kl"] and not config["native"] and not config.get("score_replay")
     assert config["model"]==dict(qwen="qwen3_8b",llama="llama31_8b")[meta["model"]]
     assert config["seed"]==int(meta["seed"])
+    assert config["panel"]==("heldout" if int(meta["seed"])==2027 else "standard")
     rows={r["rid"]:r for r in read(path/"records.jsonl")}
-    assert len(rows)==464 and set(dict(replay_rows(path,"shared",reference)))==set(reference)
+    assert len(rows)==sum(sizes.values()) and set(dict(replay_rows(path,"shared",reference)))==set(reference)
     for row in read(path/"diagnostics.jsonl"):
         rec=rows[row["rid"]]
         stats=row["sums"]
@@ -79,7 +91,7 @@ def aggregate(rows,*,draws=10000):
                 for v in sorted(groups[seed,pid],key=lambda r:r["start"]):
                     assert v["start"]==ix and v["n"]>0
                     ix+=v["n"]
-        assert len(pids)==464 and len(groups)==len(seeds)*464
+        assert Counter(labels)==panel_counts(seeds) and len(groups)==len(seeds)*len(pids)
         ids=[np.flatnonzero(np.array(labels)==t) for t in sorted(set(labels))]
         boot=np.hstack([rng.choice(ii,(draws,len(ii))) for ii in ids])
         def bounds(x):

@@ -5,8 +5,16 @@ import numpy as np
 import pytest
 import torch
 
-from .gain_bound import certified
+from .gain_bound import certified, panel_counts
 from tinyml_sglang.sampling import relaxed_law
+
+
+def test_keep_replication_and_transfer_apart():
+    assert sum(panel_counts(['17','43',109]).values()) == 464
+    assert panel_counts(['2027']) == dict(gsm8k=128, mbpp=128, alpaca=80)
+    for invalid in [[], [43,2027], [99]]:
+        with pytest.raises(ValueError):
+            panel_counts(invalid)
 
 
 def stress(p,r,stop,d):

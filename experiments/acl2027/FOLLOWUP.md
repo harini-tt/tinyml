@@ -12,6 +12,8 @@ export OPENBLAS_NUM_THREADS=1
 # E is the absolute path to the extracted evidence directory.
 python -m experiments.acl2027.followup --csv "$E/analysis/primary/per_prompt.csv" --out replay-primary
 python -m experiments.acl2027.gain_bound --csv "$E/analysis/gain/blocks.csv" --out replay-gain
+python -m experiments.acl2027.gain_bound --csv "$E/analysis/transfer-gain/blocks.csv" --out replay-gain-transfer
+python -m experiments.acl2027.followup --csv "$E/analysis/transfer/per_prompt.csv" --out replay-transfer
 cp "$E/analysis/primary/per_prompt.csv" replay-primary/
 python -m experiments.acl2027.task_costs replay-primary
 ```
@@ -117,3 +119,9 @@ For duplex_results supply a `log_replay` path to the validated pathkl directory 
 If L = log(Q(Y)/P(Y)), then |tanh(L/2)| = |P(Y)-Q(Y)|/(P(Y)+Q(Y)). Taking one draw from each law and averaging the two values estimates complete-answer total variation with bounded summands. The two one-sided estimates use the positive and negative parts of P-Q separately. Mixing in an exact route with probability a shrinks TV by 1-a. For routed_reverse, subtract the route mutual information from (1-a) times the unrouted reverse KL. Estimate mutual information by averaging the posterior-to-prior Bernoulli KL over the two sample sources weighted by a and 1-a. Fields prefixed routed_ use a=exp(-2). The separate mix20 row uses a=0.2 and its KL columns come from the token-level posterior replay. No additional sampling run is needed.
 
 When testing the GPU preset without Hub access, the `ServerArgs` device unit test uses the original model ID. Run in a scratch checkout with a symlink from that relative path to the same pinned snapshot as preflight. Use an empty directory for each run. The model server itself uses the pinned checkpoint.
+
+## Additional sampling panel
+
+The transfer manifest has one entry per model, with `model`, `root` (the run directory containing htime, hkl, hmarginal and hcontrol), `inputs` (the panel directory), `grade` (containing htime and hcontrol grade files), and true flags `hmarginal` and `hcontrol`. Run `python -m experiments.acl2027.transfer_results --manifest FILE --out DIR` and then `python -m experiments.acl2027.task_costs DIR`. For gain_bound, each manifest entry uses seed 2027, the same model code, `diagnostic` set to the hkl directory and `reference` set to htime/bf16/records.jsonl. These are 336 new sampling inputs, with grades on the 256 math and code prompts only. The transfer guard runs do not include the additional prefix replay and the stochastic budget has hidden state, so their KL entries stay empty.
+
+The budgeted reverse replay reuses the exact direct and hierarchical diagnostic commands with the corresponding budgeted answers as the teacher. In a copy of the primary manifest, set `own` on each replayed seed to a dictionary with `sb` and `db` pointing at the validated stage roots containing shared/ and directkl/ respectively. Run `python -m experiments.acl2027.reverse_budget --manifest FILE --out DIR`. Report reverse KL only on the generating decoder's paths. The target-side arithmetic checks extend to all three seeds.

@@ -5,6 +5,20 @@ import pytest
 from .certificate import bracket
 from .reverse_budget import binary, constant
 
+
+def test_transfer_instructions_contribute_time_and_divergence_without_grades():
+    from .certificate import summary
+    from .task_costs import compare
+    rows = [
+        dict(model="qwen", task=task, seed="2027", prompt_id=f"{task}/{i}",
+             method=k, seconds=1., prompt_tokens=10, tokens=123, ref_n=110, kl=.3)
+        for task, count in [("gsm8k",128),("mbpp",128),("alpaca",80)]
+        for i in range(count) for k in ["s1","sb"]
+    ]
+    expected = dict(gsm8k=128,mbpp=128,alpaca=80,graded=256,all=336)
+    assert {r["task"]:r["samples"] for r in summary(rows)} == expected
+    assert {r["task"]:r["prompts"] for r in compare(rows,"s1","sb")} == expected
+
 def divergence(p,q):
     return (p*np.log(p/q)).sum()
 

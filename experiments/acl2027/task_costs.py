@@ -32,12 +32,15 @@ def compare(records,base,new):
     for (model,pid,seed,task),v in pairs.items():
         if len(v)!=2:continue
         assert v[base]["prompt_tokens"]==v[new]["prompt_tokens"]
-        for g in (("all",task) if task=="chat" else ("all",task,"graded")):
+        for g in (("all",task) if task in ("chat","alpaca") else ("all",task,"graded")):
             groups[model,g].append((seed,pid,v))
     for (model,g),data in sorted(groups.items()):
         seeds=sorted({s for s,p,v in data},key=int)
         n=len(seeds)
-        prompts={"chat":80,"all":464,"graded":384}.get(g,128)
+        transfer = {int(s) for s in seeds} == {2027}
+        assert transfer or all(int(s) != 2027 for s in seeds)
+        prompts=({"alpaca":80,"all":336,"graded":256} if transfer else
+                 {"chat":80,"all":464,"graded":384}).get(g,128)
         assert len(data)==n*prompts and len({p for s,p,v in data})==prompts
         def total(arm,key):
             return math.fsum(float(v[arm][key]) for s,p,v in data)/n
@@ -58,7 +61,8 @@ def run(folder):
                 ("s64","adapt"),("s32","adapt"),("sb","s64"),("db","dbfast"),
                 ("direct1","fd1"),("fd1","s1"),("s1","sg"),("dg","sg"),
                 ("point1","inner1"),("routeF","routeS"),("routeD","routeS"),
-                ("fd0","inner0"),("fd1","inner1"),("sb","routeS")):
+                ("fd0","inner0"),("fd1","inner1"),("sb","routeS"),
+                ("s1","inner1"),("dbfast","adapt"),("fdb","adapt")):
         rows.extend(compare(records,a,b))
     with (folder/"task_costs.csv").open("w",newline="") as f:
         w=csv.DictWriter(f,fieldnames=list(rows[0]))

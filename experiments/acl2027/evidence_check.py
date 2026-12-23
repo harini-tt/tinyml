@@ -75,7 +75,7 @@ def check_totals(folder):
     for (model,seed,pid),block in methods.items():
         for name,item in block.items():
             for s in ("all",seed):
-                for t in ("all",item["task"],"graded") if item["task"] != "chat" else ("all","chat"):
+                for t in ("all",item["task"]) + (() if item["task"] in ("chat","alpaca") else ("graded",)):
                     idx[model,s,t,name].append(item)
     for r in rows(folder/"certificate.csv"):
         k = r["model"],r["seed"],r["task"]

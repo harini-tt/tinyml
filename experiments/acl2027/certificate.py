@@ -45,7 +45,7 @@ def summary(rows,*,pad=2.e-6):
             low,high=bracket(k,B,tokens=n-1,pad=pad)
             if not low-2e-7 <= K <= high+2e-7:
                 raise ValueError(f"invalid KL bracket {k=} {K=} {B=} {low=} {high=}")
-            for task in ("all",ds)+(() if ds=="chat" else ("graded",)):
+            for task in ("all",ds)+(() if ds in ("chat","alpaca") else ("graded",)):
                 for group in ("all",seed):
                     results[model,task,group,a,b,B].append(
                         (k,K,low,high,k>B,n,k+(n-1)*pad>B,high-K))

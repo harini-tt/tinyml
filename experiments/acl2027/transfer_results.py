@@ -6,8 +6,8 @@ from pathlib import Path
 from .transfer_suite import ARMS, REPLAY, SEED, HELD, names, panel
 from .transfer_panel import COUNTS
 from .panels import read, digest
-from .request_analysis import replay_rows, obj, summarize, write_csv, DRAWS
-from .followup import marginal_paths
+from .request_analysis import replay_rows, obj, write_csv, DRAWS
+from .followup import marginal_paths, prepare
 from .validate import validate
 from .crosscheck import recompute
 
@@ -135,7 +135,7 @@ def main(a):
     a.out.mkdir(parents=True,exist_ok=True)
     write_csv(a.out/"per_prompt.csv",allrows)
     write_csv(a.out/"audit.csv",checks)
-    summarize(a.out,allrows,DRAWS)
+    prepare(allrows,a.out,DRAWS)
     recompute(a.out)
 
 
