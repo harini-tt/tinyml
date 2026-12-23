@@ -116,7 +116,9 @@ def add_additional(d,paths,meta,group,*,partial=False):
 def score_path(lr,cost,mixture):
     """Independent prefix replay on a trajectory sampled from P, including its first draw."""
     assert 1<=len(lr)==len(cost)==len(mixture)
-    assert lr[0]==cost[0]==mixture[0]==0.
+    # The prefill mixture is computed as (1-w)*p + w*p in FP64.
+    # Arithmetic can leave a signed KL residual at machine precision.
+    assert lr[0]==cost[0]==0. and abs(mixture[0])<=1.e-13
     assert all(abs(v)<=1+1.e-8 for v in lr)
     assert all(-1.e-9<=v<=.463 for v in cost)
     assert all(-1.e-9<=v<=k+1.e-8 for k,v in zip(cost,mixture,strict=True))
@@ -135,7 +137,7 @@ def score_path(lr,cost,mixture):
     # is controlled by the two-sided bound and by the randomized routing floor.
     guard=dict(kl=max(0.,math.fsum(cost[:used])),ref_n=len(cost),sample_kl=-total,
                max_log_ratio=peak,switch=float(switched),share_open=used/len(cost))
-    route=dict(kl=max(0.,math.fsum(mixture)),ref_n=len(cost),
+    route=dict(kl=max(0.,math.fsum(mixture[1:])),ref_n=len(cost),
                sample_kl=est_mix(math.fsum(lr),math.exp(-2)))
     return guard,route
 

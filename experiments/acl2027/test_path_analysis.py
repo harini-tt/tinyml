@@ -5,6 +5,14 @@ import pytest
 from .followup import score_path
 
 
+@pytest.mark.parametrize("eps",[-1.13e-16,1.11e-16])
+def test_mixture_prefill_is_common_despite_rounding(eps):
+    assert score_path([0.],[0.],[eps])[1]["kl"]==0.
+    assert score_path([0.,.1],[0.,.1],[eps,.07])[1]["kl"]==.07
+    with pytest.raises(AssertionError):
+        score_path([0.],[0.],[1.e-6])
+
+
 def test_prefix_switch_includes_first_crossing():
     # A discarded future position could re-enter the interval. The switch
     # is permanent, including on the exact threshold.
