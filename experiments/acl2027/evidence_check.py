@@ -292,6 +292,39 @@ def check_paths(folder):
     print(folder.name,len(seen),"path costs checked")
 
 
+def check_prefix(folder):
+    vals = defaultdict(list)
+    ids = defaultdict(set)
+    for q in rows(folder/"per_prompt.csv"):
+        if q["method"] not in ("sg","dg"):
+            continue
+        m,k=q["model"],q["method"]
+        i=(q["prompt_id"],q["seed"])
+        assert i not in ids[m,k]
+        ids[m,k].add(i)
+        ell=-float(q["sample_kl"])
+        peak=float(q["max_log_ratio"])
+        assert abs(ell)<=peak+1.e-9 and peak<=2.+1.e-9
+        eq(q["switch"],float(peak>=1.-2.e-6))
+        w=math.exp(ell)
+        for field,num in dict(weight=w,forward_check=w-1-ell,reverse=w*ell-w+1,
+                              total_variation=.5*abs(w-1),forward=float(q["kl"]),
+                              switched=float(q["switch"])).items():
+            vals[m,k,field].append(num)
+    expected={x:avg(v) for x,v in vals.items()}
+    for (m,k,f),v in vals.items():
+        if k=="sg":
+            assert ids[m,k]==ids[m,"dg"]
+            expected[m,"sg-dg",f]=avg(v)-expected[m,"dg",f]
+    for q in rows(folder/"prefix_audit.csv"):
+        m=q["model"]
+        expected_ids=ids[m,"sg"]
+        eq(q["prompts"],len({z[0] for z in expected_ids}))
+        assert set(q["seeds"].split("/"))=={z[1] for z in expected_ids}
+        eq(q["value"],expected.pop((m,q["method"],q["metric"])))
+    assert not expected and vals
+
+
 def main(root):
     if not __debug__:
         raise ValueError("Run with assertions enabled")
@@ -319,6 +352,8 @@ def main(root):
                 check_math(x)
             if (x/"budget_paths.csv").is_file():
                 check_paths(x)
+            if (x/"prefix_audit.csv").is_file():
+                check_prefix(x)
         else:
             continue
         count+=1
