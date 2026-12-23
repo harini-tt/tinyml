@@ -845,6 +845,23 @@ def build_worker_class(base: type, mode: str) -> type:
             arguments.pop("self", None)
             self._hier_verifier = Verifier.build(self, module, **arguments)
 
+        def _maybe_build_draft_sampler(self):
+            # A quantized replica normally uses the eager head path. Never let
+            # an argmax-only capture bypass the probability cache in this arm.
+            if mode == "hier" and self._acl is not None and self._acl.full:
+                return None
+            return super()._maybe_build_draft_sampler()
+
+        def _greedy_sample_from_vocab_parallel_head(self, *, hidden_states, lm_head, chunk_size=256):
+            if mode != "hier" or self._acl is None or not self._acl.full:
+                return super()._greedy_sample_from_vocab_parallel_head(
+                    hidden_states=hidden_states, lm_head=lm_head, chunk_size=chunk_size
+                )
+            # Unlike the direct worker, DFlash here borrows the replica's
+            # loaded W8 head. Use the same projection as the native eager path.
+            from .distribution_draft import draw_replica_head
+            return draw_replica_head(self._acl, lm_head, hidden_states, int(self.block_size))
+
         def alloc_memory_pool(self, *args, **kwargs):
             super().alloc_memory_pool(*args, **kwargs)
             if self._hier_verifier is not None:

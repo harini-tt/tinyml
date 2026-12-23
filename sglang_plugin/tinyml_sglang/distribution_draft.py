@@ -29,6 +29,22 @@ class DraftRows:
         return self.ids
 
 
+def draw_replica_head(ext, head, states, width):
+    """Single-request full proposals from the loaded, unsharded replica head."""
+    if states.ndim != 2 or len(states) != width - 1:
+        raise ValueError("expected a single block without the seed token")
+    logits = head.quant_method.apply(head, states, None)
+    n = int(getattr(head, "org_vocab_size", 0) or logits.shape[-1])
+    shard = getattr(head, "shard_indices", None)
+    if n <= 0 or n > logits.shape[-1] or (shard is not None and (
+            shard.org_vocab_start_index or shard.num_added_elements or shard.num_org_elements != n)):
+        raise ValueError("full replica draft needs one unsharded vocabulary")
+    logits = logits[:, :n]
+    if getattr(ext, "draft_rows", None) is None:
+        ext.draft_rows = DraftRows(logits.T, width)
+    return ext.draft_rows.draw(logits)
+
+
 def sampled_block(logits, draft, q, delta, stops=(), *, account=None, generator=None, audit=False,
                   return_distribution=False):
     """Hand the native block commit kernel a prefix, one correction or a bonus.

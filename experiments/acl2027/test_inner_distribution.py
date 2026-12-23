@@ -9,6 +9,41 @@ from tinyml_sglang.distribution_draft import DraftRows, sampled_block
 from tinyml_sglang.sampling import outer_check, relaxed_law
 
 
+@pytest.mark.parametrize("width", [10, 16])
+def test_worker_selects_replica_quantized_head(width):
+    from tinyml_sglang.worker import build_worker_class
+
+    class Base:
+        def forward_batch_generation(self, batch):
+            raise AssertionError()
+
+        def _maybe_build_draft_sampler(self):
+            return "stock"
+
+        def _greedy_sample_from_vocab_parallel_head(self, **kwargs):
+            return "greedy"
+
+    cls = build_worker_class(Base, "hier")
+    w = object.__new__(cls)
+    w._acl = SimpleNamespace(full=True)
+    w.block_size = width
+    z = torch.randn(width-1, 20)
+    z[:, -1] = 1e6  # A padded token must never be proposed.
+    head = SimpleNamespace(org_vocab_size=19, quant_method=SimpleNamespace(apply=lambda h,x,b: x))
+    def draw():
+        return w._greedy_sample_from_vocab_parallel_head(hidden_states=z, lm_head=head)
+    assert w._maybe_build_draft_sampler() is None
+    for i in range(2):
+        ids = draw()
+        assert torch.equal(w._acl.draft_rows.ids, ids)
+        assert (ids < 19).all()
+        torch.testing.assert_close(w._acl.draft_rows.prob, z[:, :-1].softmax(-1))
+        z[:, :19].neg_()
+    w._acl.full = False
+    assert w._maybe_build_draft_sampler() == "stock"
+    assert draw() == "greedy"
+
+
 @pytest.mark.parametrize("delta", [0.,1.])
 def test_nested_laws(delta):
     # Deliberately distinct q, r and p with a protected stop at index three.
