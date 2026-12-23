@@ -71,6 +71,12 @@ def recompute(folder,*,partial=False):
             if part[0].get("seconds") and not arm.startswith("mix"):
                 assert (model,seed,arm) in timed
             for r in part:
+                if r.get("exact_route"):
+                    assert arm.startswith("route") and r["exact_route"] in {"0.0","1.0"}
+                # Whole-request mixtures cap the realized *negative* log ratio.
+                # Conditional KL accumulated on one random reference may exceed 2.
+                if r.get("sample_kl") and arm in ("mixS","mixD"):
+                    assert float(r["sample_kl"])<=2.+1.e-8
                 if r.get("kl") and arm in ("sb05","sb","sb5","db","d4b","adapt","s64","s32","dbfast"):
                     cap={"sb05":.5,"sb5":5.}.get(arm,2.)
                     assert -1.e-8<=float(r["kl"])<=cap+1.e-6

@@ -68,6 +68,16 @@ COMPARE = [
     ("fd1","replica"), ("fd1","shared4"), ("sg","fdpoint"),
     ("s1","direct0"), ("d4","direct0"), ("direct1","d4"),
 ]
+COMPARE += [
+    ("inner1","point1"), ("inner0","point0"), ("point1","s1"), ("point0","s0"),
+    ("point1","fd1"), ("point0","fd0"), ("inner0","fd0"), ("inner1","fd1"),
+    ("inner0","direct0"), ("inner1","direct1"), ("inner1","s1"), ("inner0","s0"),
+    ("routeS","routeD"), ("routeS","routeF"), ("routeS","mixS"), ("routeD","mixD"),
+    ("routeS","adapt"), ("routeS","sb"), ("routeS","direct0"), ("routeS","fd0"),
+    ("routeS","direct1"), ("routeS","fd1"), ("routeS","point1"), ("routeS","sg"),
+    ("routeS","s0"), ("routeS","bf16"), ("routeD","db"), ("routeF","fdb"),
+    ("routeD","direct0"), ("routeF","fd0"), ("routeF","fd1"),
+]
 COMPARE = list(dict.fromkeys(COMPARE))
 
 

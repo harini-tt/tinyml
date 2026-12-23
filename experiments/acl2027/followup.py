@@ -12,6 +12,7 @@ from .request_analysis import (block, obj, summarize, write_csv, DRAWS, est_mix)
 from .panels import digest, read, STD
 from .validate import validate
 from .challenge_suite import CONFIG
+from .inner_suite import CONFIG as NESTED
 from .request_suite import SPECS
 from .certificate import summary as certificate
 
@@ -45,6 +46,10 @@ def add_additional(d,paths,meta,group,*,partial=False):
         assert {r["name"] for r in q["results"]}=={f.parent.name for f in root.glob('*/complete.json')}
     if group=="sensitivity":
         assert v1["code"]==pf["code"] and root.name==f'b{seed}'
+    elif group=="nested":
+        assert v1["code"]!=pf["code"] and root.name==f'i{seed}'
+        if not partial:assert {r["name"] for r in q["results"]}==set(NESTED)
+        coin={}
     else:
         assert v1["code"]!=pf["code"] and root.name==f'x{seed}'
     for file in sorted(root.glob('*/complete.json')):
@@ -53,6 +58,8 @@ def add_additional(d,paths,meta,group,*,partial=False):
         if group=="sensitivity":
             assert name in SENS
             spec=SPECS[name]
+        elif group=="nested":
+            spec=NESTED[name]
         else:
             spec=CONFIG[name]
         cfg=obj(source/"configuration.json")
@@ -61,7 +68,7 @@ def add_additional(d,paths,meta,group,*,partial=False):
         assert a["temp"]==1 and a["seed"]==seed and not a["teacher"] and not a["screen"]
         assert a["model"]==("qwen3_8b" if model=="qwen" else "llama31_8b")
         assert a["arm"]==spec[0] and a["panel"]=="standard"
-        for flag in ("stock","short_buffer","shortcut","adaptive","full_draft","draft4"):
+        for flag in ("stock","short_buffer","shortcut","adaptive","full_draft","draft4","route"):
             assert bool(a.get(flag))==("--"+flag.replace("_","-") in spec)
         for option in ("budget","prefix_bound"):
             flag="--"+option.replace("_","-")
@@ -83,8 +90,18 @@ def add_additional(d,paths,meta,group,*,partial=False):
             assert "seconds" not in record
             record.update(seconds=row["seconds"],tokens=row["n"],checks=row["checks"],
                           prompt_tokens=row["prompt_tokens"],cap=float(row["cap_hit"]))
-            if name in ("fd0","s0"):
+            if name in ("fd0","s0","point0","inner0"):
                 record["kl"]=0.
+            if name.startswith("route"):
+                assert coin.setdefault(pid,row["exact_route"])==row["exact_route"]
+                record["exact_route"]=float(row["exact_route"])
+            if name in ("point1","inner1","routeS","routeD"):
+                # Same *ideal* conditional laws as the corresponding replay.
+                # At FD stochastic boundaries the posterior is hidden and
+                # routeF is intentionally left without a KL estimate.
+                key={"routeS":"mixS","routeD":"mixD"}.get(name,"s1")
+                replay=d.get((pid,key),{})
+                record.update({k:replay[k] for k in ("kl","ref_n") if k in replay})
             # In the ideal laws, changing only the buffer/check schedule
             # preserves the marginal output law of the causal KL controller.
             if name in ("s64","s32","adapt","dbfast"):
@@ -278,6 +295,8 @@ def collect(meta,partial=False):
         add_log_paths(d,paths,meta,partial=partial)
     if meta.get("marginal"):
         add_marginal(d,paths,meta)
+    if meta.get("nested"):
+        add_additional(d,paths,meta,"nested",partial=partial)
     assert len({r["gpu_sha"] for r in paths if r["role"]!="previous reference only"})==1
     if not partial:
         # Make omissions fail even if every method drops the same task.
