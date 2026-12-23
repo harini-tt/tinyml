@@ -1,0 +1,197 @@
+"""Offline verification of numerical evidence. Uses only the standard library.
+
+Usage from the extracted evidence archive: python evidence_check.py analysis
+Runs with assertions enabled. Does not execute model output.
+"""
+from collections import defaultdict, Counter
+import hashlib
+import math
+from pathlib import Path
+import sys
+
+if __package__:
+    from .crosscheck import rows, eq, recompute
+else:
+    from crosscheck import rows, eq, recompute
+
+
+def avg(seq):
+    items = list(seq)
+    return math.fsum(items) / len(items)
+
+
+def quantile(seq, p):
+    data = sorted(seq)
+    idx = p * (len(data) - 1)
+    i = math.floor(idx)
+    return data[i] + (idx - i) * (data[math.ceil(idx)] - data[i])
+
+
+def check_totals(folder):
+    groups = defaultdict(list)
+    methods = defaultdict(dict)
+    for r in rows(folder / "per_prompt.csv"):
+        name = r["method"]
+        k = r["model"], r["seed"], r["prompt_id"]
+        assert name not in methods[k]
+        methods[k][name] = r
+        if r.get("seconds") and not name.startswith("mix"):
+            for task in ("all", r["task"]):
+                groups[r["model"], task, name].append(r)
+    for block in methods.values():
+        # Timing projections are distinct from the one-coin decoder timings.
+        for name, p, q, a in [("mix20", "direct0", "replica", .2),
+                              ("mixB2", "direct0", "replica", math.exp(-2)),
+                              ("mixD", "direct0", "direct1", math.exp(-2)),
+                              ("mixS", "s0", "s1", math.exp(-2))]:
+            if name not in block:
+                continue
+            for key in ("seconds", "accuracy", "cap", "tokens"):
+                if block[name].get(key):
+                    eq(block[name][key], a*float(block[p][key])+(1-a)*float(block[q][key]), name, key)
+            if name in ("mix20", "mixB2"):
+                # Recompute the signed sample contribution using log-sum-exp.
+                u, v = math.log(a), math.log1p(-a)+float(block[q]["llr"])
+                eq(block[name]["kl"], -max(u,v)-math.log1p(math.exp(-abs(u-v))), name)
+        if "shared4" in block and "s1" in block and block["s1"].get("kl"):
+            assert float(block["shared4"]["kl"])+1e-7 >= float(block["s1"]["kl"])
+        if "routeS" in block:
+            assert len({block[k]["exact_route"] for k in ("routeS", "routeD", "routeF")}) == 1
+    if (folder/"requests_summary.csv").is_file():
+        for r in rows(folder / "requests_summary.csv"):
+            grp = groups.pop((r["model"],r["task"],r["method"]))
+            eq(r["samples"], len(grp))
+            for key, label in (("seconds","seconds"),("tokens","total_tokens"),
+                               ("cap","capped"),("accuracy","pass_count")):
+                eq(r[label], math.fsum(float(o.get(key) or 0) for o in grp))
+            eq(r["graded"], sum(bool(o.get("accuracy")) for o in grp))
+            for field,label in (("tokens","length"),("seconds","time")):
+                for q in (50,95):
+                    eq(r[f"{label}_p{q}"], quantile([float(o[field]) for o in grp], q/100))
+        assert not groups
+    if not (folder/"certificate.csv").exists():
+        return
+    idx = defaultdict(list)
+    for (model,seed,pid),block in methods.items():
+        for name,item in block.items():
+            for s in ("all",seed):
+                for t in ("all",item["task"],"graded") if item["task"] != "chat" else ("all","chat"):
+                    idx[model,s,t,name].append(item)
+    for r in rows(folder/"certificate.csv"):
+        k = r["model"],r["seed"],r["task"]
+        av = idx[*k,r["unrestricted"]]
+        bv = idx[*k,r["bounded"]]
+        assert len(av)==len(bv)==int(r["samples"])
+        budget=float(r["budget"])
+        c=[float(o["kl"]) for o in av]
+        y=[float(o["kl"]) for o in bv]
+        n=[int(float(o["ref_n"])) for o in av]
+        hi=[min(v,budget) for v in c]
+        lo=[max(0.,u-.125-(t-1)*2e-6) if v+(t-1)*2e-6>budget else u
+            for u,v,t in zip(hi,c,n)]
+        assert all(l-2e-7<=v<=h+2e-7 for l,v,h in zip(lo,y,hi))
+        eq(r["low"],avg(lo))
+        eq(r["high"],avg(hi))
+        eq(r["max_measured"],max(y))
+        eq(r["mean_uncapped"],avg(c))
+        eq(r["measured"],avg(y))
+        eq(r["mean_gap"],avg(hi)-avg(y))
+        eq(r["above_budget"],sum(v>budget for v in c))
+        eq(r["fraction_tokens_on_paths_above"],sum(t for t,v in zip(n,c) if v>budget)/sum(n))
+
+
+def check_gain(folder):
+    paths=defaultdict(list)
+    for r in rows(folder/"blocks.csv"):
+        paths[r["model"],r["seed"],r["prompt_id"]].append(r)
+    for group in paths.values():
+        pos=1
+        for r in sorted(group,key=lambda v:int(v["start"])):
+            assert int(r["start"])==pos
+            pos+=int(r["n"])
+    for r in rows(folder/"summary.csv"):
+        model = r["model"]
+        d=float(r["delta"])
+        n=0
+        a=b=0.
+        floor=total=base=0.
+        count = sum(m==model for m,s,p in paths)
+        assert count==int(r["trajectories"])
+        for (m,s,p),parts in paths.items():
+            if m!=model:continue
+            for item in parts:
+                t=int(item["n"])
+                x=float(item["tv_r"])-float(item[f"tv_{d:g}"])
+                z=float(item["stop"])
+                k=float(item["kl_r"])
+                gain=k-float(item[f"kl_{d:g}"])
+                bound=(1-math.exp(-d))*max(0.,x-z)+2*math.exp(-d)*x*x/t
+                assert gain+1e-8>=bound
+                floor+=bound
+                total+=gain
+                base+=k
+                n+=t
+                a+=x
+                b+=z
+        eq(n,r["positions"])
+        eq(a/n,r["rejection"])
+        eq(b/n,r["stop_mass"])
+        eq(base/count,r["kl_replica"])
+        eq((base-total)/count,r["kl_steve"])
+        eq(total/count,r["observed"])
+        eq(floor/count,r["lower"])
+        eq(((1-math.exp(-d))*max(0.,a-b)+2*math.exp(-d)*a*a/n)/count,r["lower_pooled"])
+    print(folder.name, len(paths), "reference trajectories verified")
+
+
+def check_sides(folder):
+    groups=defaultdict(list)
+    for r in rows(folder/"per_prompt.csv"):
+        for task in ("all",r["task"],"graded") if r["task"]!="chat" else ("all","chat"):
+            groups[r["model"],task,r["method"]].append(r)
+    for r in rows(folder/"paired.csv"):
+        method,_,other=r["method"].partition("-")
+        metric=r["metric"]
+        key = r["model"],r["task"]
+        def value(k):
+            items=groups[*key,k]
+            assert len(items)==int(r["prompts"])*len(r["seed_set"].split("/"))
+            if metric.endswith("_per_token"):
+                name=metric[:-10]
+                den="scored" if name=="nll_residual" else "ref_n" if name.endswith("_p") else "output_n"
+                return avg(float(i[name]) for i in items)/avg(float(i[den]) for i in items)
+            return avg(float(i[metric]) for i in items)
+        eq(r["value"],value(method)-(value(other) if other else 0.),*key,method,metric)
+    print(folder.name, len(groups), "forward and reverse groups verified")
+
+
+def main(root):
+    if not __debug__:
+        raise ValueError("Run with assertions enabled")
+    hashes=root.parent/"SHA256SUMS"
+    if hashes.exists():
+        for line in hashes.read_text().splitlines():
+            expected,name=line.split("  ",1)
+            path=(root.parent/name).resolve()
+            assert path.is_relative_to(root.parent.resolve())
+            assert hashlib.sha256(path.read_bytes()).hexdigest()==expected,name
+    assert root.is_dir()
+    count=0
+    for x in sorted(root.iterdir()):
+        if not x.is_dir():continue
+        if (x/"blocks.csv").is_file() and (x/"summary.csv").exists():
+            check_gain(x)
+        elif x.name=="two-sided":
+            check_sides(x)
+        elif (x/"per_prompt.csv").is_file() and (x/"audit.csv").is_file():
+            recompute(x)
+            check_totals(x)
+        else:
+            continue
+        count+=1
+    assert count
+    print(count,"evidence folders checked")
+
+
+if __name__=="__main__":
+    main(Path(sys.argv[1]))

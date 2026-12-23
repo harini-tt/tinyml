@@ -1,0 +1,89 @@
+# Sampling replication and fidelity controls
+
+These are the additional experiments after the original ACL run. Start from the source overlay at the commit in the archive README, or use the corresponding checkout. Run all modules from the repository root. See [README.md](README.md) for the original GPU environment, calibration inputs, target shard checks, base benchmarks and grading sandbox.
+
+## Reproduce statistics on a CPU
+
+The numerical evidence ZIP is independent of the model checkpoints. After extraction, run `python3 evidence_check.py analysis` in its root with Python 3.11 or later and assertions enabled. For a repeat of the inference statistics with NumPy installed, use the following commands from the source checkout.
+
+```sh
+export PYTHONPATH="$PWD:$PWD/sglang_plugin"
+export OPENBLAS_NUM_THREADS=1
+# E is the absolute path to the extracted evidence directory.
+python -m experiments.acl2027.followup --csv "$E/analysis/primary/per_prompt.csv" --out replay-primary
+python -m experiments.acl2027.gain_bound --csv "$E/analysis/gain/blocks.csv" --out replay-gain
+cp "$E/analysis/primary/per_prompt.csv" replay-primary/
+python -m experiments.acl2027.task_costs replay-primary
+```
+
+The first command resamples 10,000 sets of prompt IDs separately by benchmark and keeps the outputs of all seeds and methods together. Timing uses a ratio of elapsed-time sums including prefill. Forward KL sums conditional divergences along each BF16 sample through the first stop or the fixed cap and averages over samples. A mean KL per token divides by the total number of reference tokens. In particular, a ratio of throughputs and a ratio of completion times can differ. Keep the seed-specific files when quoting variability across runs. Never combine a subset and its parent as fresh samples.
+
+## Rebuild inputs and validate the device
+
+Use the Standard manifest at its locked hash. Use the builders in README.md for Qwen3-8B and the following for Llama-3.1-8B-Instruct and the additional prompt panel. The Llama builder checks token IDs against the prior frozen model run. The extension builder de-duplicates normalized text, verifies the exclusion manifests, and samples only the instruction field from the fixed AlpacaEval revision indicated in transfer_panel.py. It does not run a judge. The held-out grade key stays on the scoring host. The panel uses a separate three-prompt pilot.
+
+```sh
+python -m experiments.acl2027.llama_panels STANDARD_JSONL LLAMA_TOKENIZER OLD_LLAMA_RECORDS INPUTS/llama
+python -m experiments.acl2027.transfer_panel --source MANIFEST_DIRECTORY --alpaca ALPACAEVAL_JSON \
+  --inputs INPUTS --qwen QWEN_TOKENIZER --llama LLAMA_TOKENIZER --out EXTENSION
+```
+
+Prepare a disposable, single-L40S directory for each model and frozen build. Copy only tokenized inputs, dependency locks, source, the code manifest digest in build.sha256, model snapshots and calibrated checkpoints. The inputs directory must be named acl-inputs and match the model. Use the separate EXTENSION/model directory for the transfer study. The server must be able to resolve its pinned snapshots offline. Keep the same physical GPU for all timing arms within each model and seed, and initialize a fresh engine per arm. Keep the manifest for each stage. Do not mix smoke tests across builds.
+
+```sh
+source experiments/acl2027/env.sh
+mkdir -p runs
+python -m experiments.acl2027.preflight
+ACL_TEST_DEVICE=cuda python -m pytest -q experiments/acl2027
+```
+
+The launchers support `--dry` to check arm configuration on a prepared host. Smoke tests use 12 short synthetic prompts, including partial blocks and tiny budgets. Standard pilots use the first prompt per task, rerun with a fresh engine in the measurement. Inspect the generated lengths, token IDs, stop handling, sampled proposals, first corrections, post-exhaustion behavior, KL totals, engine flags and device before starting a measured stage. Failure of any check stops that stage. A completed arm has its own complete.json and a validated stage has validated.json. Quarantine any interrupted arm and its log before retrying. Check the hash of every copied records.jsonl and keep the full timing and preflight records.
+
+## Standard measurement
+
+Set M to qwen3_8b or llama31_8b. Run the gates once per device, then repeat the measured commands for each assigned seed in 17, 43 and 109. The experiment reused the earlier Qwen BF16 samples for replay and grades, with no reuse of their timings. Llama's main stage produces its own BF16 samples. Set REF to the corresponding records.jsonl generated on Standard at the same seed and model. The timesteps in a replay are teacher-forced. The launcher's temperature-zero flag for this scoring-only path does not change the full-vocabulary, temperature-one law being scored.
+
+```sh
+python -m experiments.acl2027.request_suite smoke --model "$M" --root runs/smoke
+python -m experiments.acl2027.request_suite pilot --model "$M" --root runs/pilot
+# Inspect both gates before proceeding.
+python -m experiments.acl2027.request_suite main --model "$M" --seed "$S" --root "runs/t$S"
+python -m experiments.acl2027.request_suite diagnostic --model "$M" --seed "$S" \
+  --teacher "$REF" --root "runs/kl$S"
+# Seed 43 only.
+python -m experiments.acl2027.request_suite sensitivity --model "$M" --seed 43 --root runs/b43
+```
+
+The main controls use the native exact kernel for direct DFlash and for the standalone replica. A relaxed direct arm couples a point proposal from the block drafter to the admissible output law. The d4 ablation replaces the INT8 drafter by the hierarchical decoder's INT4 checkpoint, holding the W8 output head fixed. Both hierarchies and direct baselines include the overhead of the acceptance rule. The full-vocabulary budget controller adds a numerical reserve of two millionths of a nat to each changed row. It debits through the correction only. Subsequent proposals from a discarded suffix have no cost in the ledger.
+
+## Additional controls
+
+For each module use the same environment, repeat preflight for its source, and pass `--model "$M" --root runs/NAME`. Here NAME is the exact gate name for smoke or pilot, and a new directory per measured stage and seed. The table lists execution order. Stop to inspect the gates before the timed or diagnostic runs. Every non-transfer module accepts `--seed "$S"`. For a replay, pass the corresponding `--teacher` file, including the synthetic BF16 records for a smoke replay. Pilot references use the full Standard file because the launcher restricts IDs internally.
+
+| Module in experiments.acl2027 | Gates | Measurements and additional arguments |
+|---|---|---|
+| challenge_suite | xsmoke and xpilot, both with --teacher | challenge at 43 and 109, pathkl at each seed with --teacher, paired at 17 once for Llama |
+| marginal_suite | msmoke at 17, mpilot at 43 | marginal at 43, --teacher in all stages |
+| duplex_suite | rsmoke at 17, rpilot at 43 | duplex at 43, --teacher and --timed runs/t43 in all stages |
+| preset_suite | nsmoke and npilot at 17 | preset at 43, filtered sampling with the model-specific parameters in presets.py |
+| inner_suite | ismoke and ipilot at 17 | pairedinner at 43 and 109, with point proposals, full proposals and one-coin routing |
+| transfer_suite | hsmoke and hpilot | htime, hkl, then hmarginal and optional hcontrol, fixed seed 2027 and runs/STAGE names |
+
+The challenge arm fd1 samples the drafter distribution at every block position and applies maximal coupling with the locally relaxed law. Its posterior over latent block ages changes after a correction. The marginal replay integrates over these ages and treats a block bonus as an exact BF16 draw. The marginal result is specific to fd1. The full-draft budget arm fdb also depends on a hidden remaining balance. The point-proposal forward KL cannot be substituted for either of these laws.
+
+Inner full proposals change how cheaply the replica distribution can be sampled. They preserve that conditional law by exactly correcting the drafter at the replica, followed by an unchanged BF16 check. Route arms use a single seeded coin per prompt. The exp(-2) branch uses the exact law and the other branch uses the one-nat law. The decision is paired across methods and independent of the answers. The stepwise ledger, two-sided prefix guard and request routing impose different constraints. Compare their speed at a named guarantee.
+
+## Independent grading and analysis
+
+Run grading on a separate scoring host following grade.py and README.md. Provide the matching tokenizer. Execute candidate Python only in the unprivileged, isolated disposable grading environment with a timeout, resource limits and no network. The same graded programs under the same tests may use the digest-keyed cache. Use --heldout and the separate heldout.jsonl manifest for the transfer panel. Never include the chat or instruction prompts in task accuracy.
+
+The input to followup.py is a JSON array. Each element has model (qwen or llama), integer seed, timed (runs/tSEED), diagnostic (runs/klSEED), grade (the corresponding grade directory), reference (BF16 records file) and, for Qwen, reference_grade (previous BF16 grade file). Add sensitivity, challenge or nested directories with their corresponding sensitivity_grade, challenge_grade or nested_grade directories. Add pathkl and marginal for the separate replays. Preserve the parent directory's preflight.json for each run. The analysis verifies the common device, model, input digests, prompt IDs, seeds and arm sets. Use --partial only for in-progress checks. A final analysis requires the full paired panel.
+
+```sh
+python -m experiments.acl2027.followup --manifest PRIMARY_JSON --out analysis/primary
+python -m experiments.acl2027.gain_bound --manifest PRIMARY_JSON --out analysis/gain
+python -m experiments.acl2027.crosscheck analysis/primary
+python -m experiments.acl2027.evidence_check analysis
+```
+
+Separate estimators for filtered sampling, reverse KL and the transfer panel are in profile_results.py, duplex_results.py and transfer_results.py. The offline evidence archive excludes the prompts, generated completions, unrestricted test harnesses, credentials and licensed model weights. Read the study protocol and time-stamped follow-up decisions alongside the results.
