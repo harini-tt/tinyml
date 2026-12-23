@@ -29,7 +29,8 @@ class DraftRows:
         return self.ids
 
 
-def sampled_block(logits, draft, q, delta, stops=(), *, account=None, generator=None, audit=False):
+def sampled_block(logits, draft, q, delta, stops=(), *, account=None, generator=None, audit=False,
+                  return_distribution=False):
     """Hand the native block commit kernel a prefix, one correction or a bonus.
 
     A single residual row is sampled. The first failing index is selected on
@@ -63,4 +64,9 @@ def sampled_block(logits, draft, q, delta, stops=(), *, account=None, generator=
         assert torch.equal(result[:int(first)], draft[:int(first)])
         if int(first)<len(draft):
             assert result[int(first)] != draft[int(first)]
+    # In a hierarchy the verifier here is the replica. Only the reached rows
+    # of its exact distribution are cached for the final BF16 coupling.
+    if return_distribution:
+        assert delta == 0 and account is None
+        return result, p
     return result

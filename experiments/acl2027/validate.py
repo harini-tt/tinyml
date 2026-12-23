@@ -141,7 +141,8 @@ def validate(root, log=None):
     if log is not None:
         txt = Path(log).read_text(errors="replace")
         if args.get("full_draft"):
-            assert "STEVE direct full draft sampling active" in txt
+            name = "inner" if hier else "direct"
+            assert f"STEVE {name} full draft sampling active" in txt
         if args.get("adaptive"):
             assert "STEVE adaptive 64/32 active" in txt
         if args.get("shortcut"):
@@ -250,7 +251,25 @@ def validate(root, log=None):
             assert tokens[:row["n"]]==row["token_ids"]
         if bound<1.01:
             assert switched
-    if smoke and args.get("full_draft"):
+    if smoke and args.get("full_draft") and hier:
+        sampled = 0
+        for row in rows:
+            for d in traces[row["rid"]]:
+                buf = []
+                cand = d["candidate"]
+                for step in d["inner_trace"]:
+                    assert len(buf) < len(cand)
+                    c, a = step["committed"], step["proposed"]
+                    sampled += step["non_argmax"]
+                    assert len(a) == (9 if llama else 15)
+                    assert 1 <= len(c) <= len(a)+1 and c[:-1] == a[:len(c)-1]
+                    if len(c) <= len(a):
+                        assert c[-1] != a[len(c)-1]
+                    buf.extend(c)
+                assert buf[:len(cand)] == cand
+                assert not any(i in eos for i in cand[:-1])
+        assert sampled > 0
+    if smoke and args.get("full_draft") and not hier:
         groups = defaultdict(list)
         for d in read(root / "diagnostics.jsonl"):
             if "committed" in d:

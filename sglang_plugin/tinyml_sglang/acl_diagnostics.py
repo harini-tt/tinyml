@@ -159,7 +159,9 @@ class Extension:
         if self.shortcut:
             assert self.limit is not None
         if self.full:
-            assert self.sampling and not self.qwen and not self.stock and mode != "hier"
+            assert self.sampling and not self.qwen and not self.stock
+            if mode == "hier":
+                assert self.limit is None and self.score_limit is None
         if self.adaptive:
             assert (self.limit is not None or self.score_limit is not None) and mode == "hier"
         self.audit = os.getenv("STEVE_CHECK") == "1"
@@ -202,6 +204,8 @@ class Extension:
         if rid == self.rid:
             return
         self.rid = rid
+        if self.full and self.mode == "hier" and self.audit:
+            self.inner_trace = []
         self.stops = tuple(sorted(stops))
         if self.score_limit is not None:
             from .prefix_guard import PrefixGuard
@@ -251,7 +255,9 @@ class Extension:
             )
             self.verbose = True
             if self.full:
-                logging.getLogger(__name__).warning("STEVE direct full draft sampling active")
+                logging.getLogger(__name__).warning(
+                    "STEVE %s full draft sampling active", "inner" if self.mode=="hier" else "direct"
+                )
             if self.adaptive:
                 logging.getLogger(__name__).warning("STEVE adaptive 64/32 active, graph width 64")
             if self.shortcut:
@@ -338,9 +344,14 @@ class Extension:
                     assert torch.equal(rows.ids, d), "stale draft probabilities"
                     self.disagreements = int((d != rows.prob.argmax(-1)).sum())
                     self.full_draft = d.tolist()
-                pred = sampled_block(z, d, rows.prob, 0. if self.exhausted else self.delta,
-                                     self.stops, account=None if self.exhausted else self.account,
-                                     audit=self.audit)
+                if self.mode == "hier":
+                    pred, self.block_scores = sampled_block(
+                        z, d, rows.prob, 0., self.stops, audit=self.audit,
+                        return_distribution=True)
+                else:
+                    pred = sampled_block(z, d, rows.prob, 0. if self.exhausted else self.delta,
+                                         self.stops, account=None if self.exhausted else self.account,
+                                         audit=self.audit)
                 kwargs["target_predict"] = pred[None]
                 if self.audit:
                     self.pred = pred.clone()
@@ -389,10 +400,14 @@ class Extension:
             n = int(out[1].reshape(-1)[0])
             assert 1 <= n <= self.k
             assert torch.equal(self.pred[:n], out[3].reshape(-1)[:n])
-            self.save(start=self.offset, non_argmax=self.disagreements,
-                      proposed=self.full_draft, committed=self.pred[:n].tolist())
-            if self.account is None:
-                self.offset += n
+            detail = dict(non_argmax=self.disagreements, proposed=self.full_draft,
+                          committed=self.pred[:n].tolist())
+            if self.mode == "hier":
+                self.inner_trace.append(detail)
+            else:
+                self.save(start=self.offset, **detail)
+                if self.account is None:
+                    self.offset += n
         if self.mode != "hier" and self.account is not None:
             # Include the first correction or bonus. A terminal overhang
             # cannot affect a later request, whose account is always new.
@@ -465,10 +480,13 @@ class Extension:
                     exact=self.exhausted,
                     emitted=out[:n].tolist(),
                     candidate=cand.tolist(),
+                    **({"inner_trace": self.inner_trace} if self.full and self.audit else {}),
                     account=None if self.account is None else dict(
                         balance=float(self.account.balance), actual=self.account.actual,
                         partial=self.account.partial),
                 )
+                if self.full and self.audit:
+                    self.inner_trace = []
                 self.offset += n
             return accepted, out
         if self.replay:

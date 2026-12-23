@@ -434,9 +434,10 @@ def arguments(argv=None):
     if a.budget is not None and not (0 <= a.budget < 1000 and a.temp == 1
             and a.arm in ("direct_d1","hier_d1") and not a.stock):
         ap.error("budget control requires full-vocabulary d1 sampling")
-    if a.full_draft and (a.arm not in ("direct_d0","direct_d1") or a.temp!=1
+    if a.full_draft and (a.arm not in ("direct_d0","direct_d1","hier_d0","hier_d1") or a.temp!=1
+                         or (a.arm.startswith("hier") and a.budget is not None)
                          or a.stock or a.teacher or a.long or a.panel=="math500"):
-        ap.error("full-draft requires a custom temperature-one direct arm")
+        ap.error("full-draft requires a custom temperature-one arm without an inner budget")
     if a.prefix_bound is not None and not (1.000002<a.prefix_bound<=20. and a.temp==1
             and a.arm in ("direct_d1","hier_d1") and a.budget is None and not a.full_draft):
         ap.error("prefix bound requires full-vocabulary one-nat relaxation")
