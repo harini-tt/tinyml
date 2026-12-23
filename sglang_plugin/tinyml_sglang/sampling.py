@@ -152,7 +152,7 @@ def audit_qwen_probs(logits, out):
     assert (torch.where(raw > last[:, None], raw, 0.0).sum(-1) <= 0.95 + 5e-5).all()
 
 
-def block_draw(logits, draft, delta=0.0, stops=(), generator=None, *, distribution=None, account=None):
+def block_draw(logits, draft, delta=0.0, stops=(), generator=None, *, distribution=None, account=None, guard=None):
     """Draw one corrected token per candidate context and one bonus.
 
     Returning the draws as target_predict lets the stock DFlash worker commit
@@ -165,6 +165,9 @@ def block_draw(logits, draft, delta=0.0, stops=(), generator=None, *, distributi
         raise ValueError("expected one block with a seeded position")
     p = logits.softmax(-1, dtype=torch.float32) if distribution is None else distribution
     law = direct_law(p, draft, delta, stops) if delta else p
+    if guard is not None:
+        assert account is None and delta == guard.delta
+        law = guard.plan(p,law,draft)
     if account is not None:
         law = account.plan(p, law)
     return categorical(law, generator), p
@@ -183,7 +186,7 @@ def couple_rows(s, r, candidates, generator=None):
 
 
 def outer_check(
-    logits, r, candidates, delta, stops=(), generator=None, audit=False, *, distribution=None, account=None
+    logits, r, candidates, delta, stops=(), generator=None, audit=False, *, distribution=None, account=None, guard=None
 ):
     """Return accepted count and BF16-corrected fallback vector.
 
@@ -194,6 +197,9 @@ def outer_check(
 
     p = logits.softmax(-1, dtype=torch.float32) if distribution is None else distribution
     s = relaxed_law(p, r, delta, stops)
+    if guard is not None:
+        assert account is None and delta == guard.delta
+        s = guard.plan(p,s,candidates)
     if account is not None:
         s = account.plan(p, s)
     idx = candidates.long().view(-1, 1)
@@ -219,4 +225,6 @@ def outer_check(
             assert torch.equal(s, p)
     if account is not None:
         account.commit(min(n + 1, len(candidates)))
+    if guard is not None:
+        guard.commit(min(n+1,len(candidates)), out)
     return n, out

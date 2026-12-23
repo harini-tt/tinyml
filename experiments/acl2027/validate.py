@@ -99,6 +99,10 @@ def validate(root, log=None):
         assert "drafter-int4" in " ".join(cfg["argv"])
     if args.get("budget") is not None:
         assert float(cfg["env"]["STEVE_REQUEST_BUDGET"]) == args["budget"]
+    if args.get("prefix_bound") is not None:
+        assert float(cfg["env"]["STEVE_PREFIX_BOUND"]) == args["prefix_bound"]
+    if args.get("score_replay"):
+        assert cfg["env"]["STEVE_SCORE_REPLAY"]=="1"
     for opt in ("adaptive","full_draft","shortcut"):
         assert bool(args.get(opt)) == (cfg["env"].get("STEVE_" + opt.upper()) == "1")
     if "--speculative-num-draft-tokens" in cfg["argv"]:
@@ -123,6 +127,8 @@ def validate(root, log=None):
             assert "STEVE adaptive 64/32 active" in txt
         if args.get("shortcut"):
             assert "STEVE exact shortcut enabled" in txt
+        if args.get("prefix_bound") is not None:
+            assert "STEVE prefix guard limit=" in txt
         assert "FINISHED ARM " + arm in txt
         if args["stock"]:
             assert "STEVE using native DFlash sampling verification kernel" in txt
@@ -180,6 +186,46 @@ def validate(root, log=None):
             assert math.isfinite(row["seconds"]) and row["seconds"] > 0
         if diagnostic:
             check_diagnostics(row, traces[row["rid"]], args, eos)
+    if args.get("score_replay"):
+        for row in rows:
+            for t in traces[row["rid"]]:
+                ratio=t["step_lr"]
+                k=t["step_cost"]
+                assert len(k)==len(ratio)==t["n"]
+                assert all(abs(v)<=1+1e-8 for v in ratio)
+                assert all(-1.e-9<=v<=.463 for v in k)
+                assert abs(sum(k)-t["sums"]["s1.0" if hier else "d1.0"][0])<1.e-8
+    if smoke and args.get("prefix_bound") is not None:
+        bound=args["prefix_bound"]
+        seq=defaultdict(list)
+        for tr in read(root/"diagnostics.jsonl"):
+            seq[tr["rid"]].append(tr)
+        switched=0
+        for row in rows:
+            score=0.
+            tokens=row["token_ids"][:1]
+            group=seq[row["rid"]]
+            assert len(group)==row["checks"]
+            for tr in group:
+                assert tr["start"]==len(tokens)
+                done=abs(score)>=bound-1.-2.e-6
+                assert done==tr["exact"]
+                if args.get("adaptive"):
+                    assert tr["drafted"]<=tr["active_cap"]==(32 if done else 64)
+                new=tr["emitted" if hier else "committed"]
+                assert len(new)==len(tr["log_ratio"])
+                for w in tr["log_ratio"]:
+                    if abs(score)>=bound-1.-2.e-6:
+                        assert w==0.
+                        switched+=1
+                    assert abs(w)<=1.000002
+                    score+=w
+                    assert abs(score)<=bound
+                assert abs(score-tr["score"])<1.e-9
+                tokens.extend(new)
+            assert tokens[:row["n"]]==row["token_ids"]
+        if bound<1.01:
+            assert switched
     if smoke and args.get("full_draft"):
         groups = defaultdict(list)
         for d in read(root / "diagnostics.jsonl"):

@@ -167,6 +167,8 @@ def configure(args, check=True):
             env["STEVE_ADAPTIVE"] = "1"
         if getattr(args,"shortcut",False):
             env["STEVE_SHORTCUT"] = "1"
+        if getattr(args,"prefix_bound",None) is not None:
+            env["STEVE_PREFIX_BOUND"] = str(args.prefix_bound)
         if args.budget is not None:
             env["STEVE_REQUEST_BUDGET"] = str(args.budget)
         if args.temp == 0.6:
@@ -180,13 +182,16 @@ def configure(args, check=True):
         env["STEVE_SCREEN"] = "1"
     if args.teacher:
         env["STEVE_TEACHER"] = str((dest / "forced.jsonl").resolve())
+        if getattr(args,"score_replay",False):
+            env["STEVE_SCORE_REPLAY"] = "1"
         if args.kl:
             env["STEVE_KL"] = "1"
         if args.native:
             assert is_hier
             env["TINYML_HIER_PREFILL_COMPONENTS"] = "replica-replica"
     if args.teacher or args.screen or (smoke and args.temp and
-            (is_hier or args.budget is not None or getattr(args,"full_draft",False))):
+            (is_hier or args.budget is not None or getattr(args,"full_draft",False)
+             or getattr(args,"prefix_bound",None) is not None)):
         env["STEVE_DIAGNOSTICS"] = str((dest / "diagnostics.jsonl").resolve())
     return argv, env, role, cfg
 
@@ -394,6 +399,8 @@ def arguments(argv=None):
     ap.add_argument("--full-draft", action="store_true")
     ap.add_argument("--adaptive", action="store_true")
     ap.add_argument("--shortcut", action="store_true")
+    ap.add_argument("--prefix-bound", type=float)
+    ap.add_argument("--score-replay", action="store_true")
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
@@ -407,7 +414,12 @@ def arguments(argv=None):
     if a.full_draft and (a.arm not in ("direct_d0","direct_d1") or a.temp!=1
                          or a.stock or a.teacher or a.long or a.panel=="math500"):
         ap.error("full-draft requires a custom temperature-one direct arm")
-    if a.adaptive and (a.arm!="hier_d1" or a.budget is None or a.short_buffer or a.long):
+    if a.prefix_bound is not None and not (1.000002<a.prefix_bound<=20. and a.temp==1
+            and a.arm in ("direct_d1","hier_d1") and a.budget is None and not a.full_draft):
+        ap.error("prefix bound requires full-vocabulary one-nat relaxation")
+    if a.score_replay and (not a.teacher or not a.kl or a.native):
+        ap.error("scoring requires a shared-prefill teacher run")
+    if a.adaptive and (a.arm!="hier_d1" or (a.budget is None and a.prefix_bound is None) or a.short_buffer or a.long):
         ap.error("adaptive requires a 64-token budgeted hierarchy")
     if a.shortcut and a.budget is None:
         ap.error("the exact shortcut requires a budget")

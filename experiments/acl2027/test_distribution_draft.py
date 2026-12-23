@@ -93,7 +93,7 @@ def test_challenge(model):
             argv,env,role,cfg=configure(x,check=False)
             assert (env.get("STEVE_FULL_DRAFT")=="1") == key.startswith("fd")
             assert (env.get("STEVE_REQUEST_BUDGET") is not None) == x.shortcut
-            assert (env.get("STEVE_T1")=="1") == (not key.startswith("screen"))
+            assert (env.get("STEVE_T1")=="1") == (not key.startswith("screen") and not key.endswith("log"))
             if key in ("adapt","at"):
                 assert env["STEVE_ADAPTIVE"]=="1" and env["TINYML_HIER_BUFFER"]=="64"
             if key in ("s32","st"):

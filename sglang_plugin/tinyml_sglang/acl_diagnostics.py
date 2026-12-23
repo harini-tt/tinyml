@@ -50,6 +50,45 @@ def score(p_logits, tokens, stops, replica_logits=None, draft=None, balances=Non
     def likelihood(s):
         return (s.gather(1, ids).log() - p.gather(1, ids).log()).sum().item()
 
+    if os.getenv("STEVE_SCORE_REPLAY")=="1":
+        # The posterior probability of having routed the *entire* request
+        # to a slack-one decoder depends only on the preceding log ratios.
+        # Use conditional KL for the mixture, independently of the signed
+        # Monte Carlo log ratio of a complete reference sample.
+        import math
+        if replica_logits is not None:
+            r=replica_logits.double().softmax(-1)
+            metrics={"r":measures(p,r)}
+            s=relaxed_law(p,r,1.,stops)
+            key="s1.0"
+        else:
+            assert draft is not None
+            s=direct_law(torch.cat([p,p[-1:]],0),draft.clamp_min(0),1.,stops)[:-1]
+            s[draft<0]=p[draft<0]
+            metrics={}
+            key="d1.0"
+        if balances is None:
+            # First token is an unconditional BF16 draw.
+            assert len(p)==1
+            s=p
+        assert torch.equal(s[:,stops],p[:,stops])
+        metrics[key]=measures(p,s)
+        lr=(s.gather(1,ids).log()-p.gather(1,ids).log()).flatten()
+        start=0. if balances is None else balances.get("logodds",0.)
+        running=lr.cumsum(0)+start
+        before=torch.cat([lr.new_tensor([start]),running[:-1]])
+        weight=torch.sigmoid(before+math.log(math.expm1(2.)))[:,None]
+        mixed=p*(1.-weight)+s*weight
+        mixed[:,stops]=p[:,stops]
+        assert (mixed.sum(-1)-1).abs().max()<1.e-9
+        metrics["mix"]=measures(p,mixed)
+        if balances is not None:
+            balances["logodds"]=float(running[-1])
+        stats.update(step_lr=lr.tolist(),step_cost=metrics[key][:,0].tolist(),
+                     mix_cost=metrics["mix"][:,0].tolist(),
+                     sums={k:v.sum(0).tolist() for k,v in metrics.items()})
+        return stats
+
     if replica_logits is not None:
         r = replica_logits.double().softmax(-1)
         metrics["r"] = measures(p, r)
@@ -100,6 +139,11 @@ class Extension:
         self.stock = os.getenv("STEVE_NATIVE") == "1"
         self.full = os.getenv("STEVE_FULL_DRAFT") == "1"
         self.adaptive = os.getenv("STEVE_ADAPTIVE") == "1"
+        self.score_limit = os.getenv("STEVE_PREFIX_BOUND")
+        self.guard = None
+        if self.score_limit is not None:
+            assert self.sampling and not self.stock and not self.qwen and not self.full
+            assert self.limit is None and (mode=="hier" or self.delta==1.)
         self.shortcut = os.getenv("STEVE_SHORTCUT") == "1"
         self.exhausted = False
         if self.shortcut:
@@ -107,7 +151,7 @@ class Extension:
         if self.full:
             assert self.sampling and not self.qwen and not self.stock and mode != "hier"
         if self.adaptive:
-            assert self.limit is not None and mode == "hier"
+            assert (self.limit is not None or self.score_limit is not None) and mode == "hier"
         self.audit = os.getenv("STEVE_CHECK") == "1"
         self.screen = os.getenv("STEVE_SCREEN") == "1"
         self.replay = os.getenv("STEVE_TEACHER")
@@ -146,6 +190,10 @@ class Extension:
             return
         self.rid = rid
         self.stops = tuple(sorted(stops))
+        if self.score_limit is not None:
+            from .prefix_guard import PrefixGuard
+            self.guard = PrefixGuard(float(self.score_limit),1.,batch.seq_lens.device,self.audit)
+            self.exhausted = False
         if self.limit is not None:
             self.account = Account(float(self.limit), batch.seq_lens.device, self.audit)
             self.exhausted = False
@@ -188,18 +236,22 @@ class Extension:
                 logging.getLogger(__name__).warning("STEVE adaptive 64/32 active, graph width 64")
             if self.shortcut:
                 logging.getLogger(__name__).warning("STEVE exact shortcut enabled")
+            if self.guard is not None:
+                logging.getLogger(__name__).warning("STEVE prefix guard limit=%s",self.score_limit)
 
     def begin_verify(self):
         # An exact block cannot spend any more budget. Cache exhaustion only
         # until the next prefill. No reading from a speculative future row.
         if self.shortcut and not self.exhausted:
             self.exhausted = float(self.account.balance) == 0
+        if self.guard is not None and not self.exhausted:
+            self.exhausted = self.guard.closed()
 
     def active_cap(self, width):
         self.begin_verify()
         if self.adaptive:
-            assert width == 64 and self.account is not None
-            small = self.exhausted if self.shortcut else float(self.account.balance) == 0
+            assert width == 64 and (self.account is not None or self.guard is not None)
+            small = self.exhausted if self.shortcut or self.guard is not None else float(self.account.balance) == 0
             self.cap = 32 if small else 64
             return self.cap
         return width
@@ -273,6 +325,7 @@ class Extension:
                 self.stops,
                 distribution=filtered,
                 account=self.account if self.mode != "hier" and not self.exhausted else None,
+                guard=self.guard if self.mode != "hier" and not self.exhausted else None,
             )
             self.block_scores = r
             kwargs["target_predict"] = pred[None]
@@ -281,6 +334,15 @@ class Extension:
             kwargs["target_predict"] = self.forced[self.offset : self.offset + self.k].view(1, -1)
 
     def after_block(self, out):
+        if self.mode != "hier" and self.guard is not None:
+            n = out[1].reshape(-1)[0]
+            if not self.exhausted:
+                self.guard.commit(n, out[3])
+            if self.audit:
+                self.save(start=self.offset, exact=self.exhausted,
+                          committed=out[3].reshape(-1)[:int(n)].tolist(), score=float(self.guard.score),
+                          log_ratio=[0.]*int(n) if self.exhausted else self.guard.log)
+                self.offset += int(n)
         if self.full and self.audit:
             n = int(out[1].reshape(-1)[0])
             assert 1 <= n <= self.k
@@ -346,6 +408,7 @@ class Extension:
                 audit=self.audit,
                 distribution=filtered,
                 account=None if self.exhausted else self.account,
+                guard=None if self.exhausted else self.guard,
             )
             if self.dump:
                 n = min(accepted + 1, len(cand))
@@ -354,6 +417,9 @@ class Extension:
                     accepted=accepted,
                     drafted=len(cand),
                     active_cap=getattr(self, "cap", None),
+                    score=None if self.guard is None else float(self.guard.score),
+                    log_ratio=None if self.guard is None else (
+                        [0.]*n if self.exhausted else self.guard.log),
                     exact=self.exhausted,
                     emitted=out[:n].tolist(),
                     candidate=cand.tolist(),
