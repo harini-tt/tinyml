@@ -35,6 +35,14 @@ def check_diagnostics(row, traces, args, eos):
                 assert all(math.isfinite(v) and v >= 0 for v in tr["gaps"])
                 if args["kl"]:
                     assert tr["sums"]
+                    if args.get("duplex"):
+                        assert len(tr["p_entropy"])==n and all(math.isfinite(x) and x>=0 for x in tr["p_entropy"])
+                        assert tr["surprisal"]>=0 and tr["q_entropy"]>=0 and math.isfinite(tr["evidence"])
+                        assert set(tr["duplex"])==({"mix20","law"} if args["native"] else {"law"})
+                        for key,x in tr["duplex"].items():
+                            assert len(x)==7 and x[:3]==tr["sums"][key]
+                            assert all(math.isfinite(v) for v in x) and min(x[:-1])>=-1.e-8
+                            if not args["native"]:assert max(x[3:6])<=1.e-8
                     if args.get("marginal"):
                         assert n==1 and set(tr["sums"])=={"point","full"}
                         assert abs(tr["mass"]-1.)<1.e-8 and 0<tr["posterior_max"]<=1.+1.e-8
@@ -112,6 +120,8 @@ def validate(root, log=None):
         assert cfg["env"]["STEVE_SCORE_REPLAY"]=="1"
     if args.get("marginal"):
         assert cfg["env"]["STEVE_MARGINAL"]=="1" and args["teacher"] and args["arm"]=="direct_d1"
+    if args.get("duplex"):
+        assert cfg["env"]["STEVE_DUPLEX"]==("replica" if args["native"] else "slack")
     for opt in ("adaptive","full_draft","shortcut"):
         assert bool(args.get(opt)) == (cfg["env"].get("STEVE_" + opt.upper()) == "1")
     if "--speculative-num-draft-tokens" in cfg["argv"]:

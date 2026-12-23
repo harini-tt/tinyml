@@ -184,6 +184,8 @@ def configure(args, check=True):
         env["STEVE_SCREEN"] = "1"
     if args.teacher:
         env["STEVE_TEACHER"] = str((dest / "forced.jsonl").resolve())
+        if getattr(args,"duplex",False):
+            env["STEVE_DUPLEX"]="replica" if args.native else "slack"
         if getattr(args,"marginal",False):
             env["STEVE_MARGINAL"]="1"
             if smoke:env["STEVE_CHECK"]="1"
@@ -414,6 +416,7 @@ def arguments(argv=None):
     ap.add_argument("--prefix-bound", type=float)
     ap.add_argument("--score-replay", action="store_true")
     ap.add_argument("--marginal", action="store_true")
+    ap.add_argument("--duplex", action="store_true")
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
@@ -442,6 +445,10 @@ def arguments(argv=None):
     if a.marginal and not (a.teacher and a.temp==0 and a.kl and a.arm=="direct_d1" and not
             (a.native or a.stock or a.draft4 or a.score_replay or a.long or a.screen or a.panel=="math500")):
         ap.error("marginal replay requires a separate direct_d1 Standard teacher run")
+    if a.duplex and not (a.teacher and a.temp==0 and a.kl and a.arm in ("hier_d1","direct_d1")
+            and not (a.draft4 or a.score_replay or a.marginal or a.screen or a.panel=="math500" or a.long)
+            and (not a.native or a.arm=="hier_d1")):
+        ap.error("duplex replay requires untruncated one-nat or native reference runs")
     if a.adaptive and (a.arm!="hier_d1" or (a.budget is None and a.prefix_bound is None) or a.short_buffer or a.long):
         ap.error("adaptive requires a 64-token budgeted hierarchy")
     if a.shortcut and a.budget is None:

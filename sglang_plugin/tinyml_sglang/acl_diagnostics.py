@@ -26,6 +26,11 @@ def score(p_logits, tokens, stops, replica_logits=None, draft=None, balances=Non
         return stats
     # Compute reference KL in float64 and do not use top-k or empirical token counts.
     p = z.double().softmax(-1)
+    if os.getenv("STEVE_DUPLEX"):
+        from .duplex import score_path_rows
+        stats.update(score_path_rows(p,ids,stops,balances,replica_logits=replica_logits,
+                                     draft=draft,native=os.getenv("STEVE_DUPLEX")=="replica"))
+        return stats
 
     def measures(a, b):
         assert torch.isfinite(b).all() and (b > 0).all()
@@ -275,7 +280,8 @@ class Extension:
         """Score position zero, where the shared BF16 prefill has zero KL by construction."""
         assert self.replay and len(z) == 1
         q = replica_z if replica_z is not None else z
-        stats = score(z, self.forced[:1], self.stops, replica_logits=q if self.kl else None)
+        stats = score(z, self.forced[:1], self.stops, replica_logits=q if self.kl else None,
+                      balances=self.balances if os.getenv("STEVE_DUPLEX") else None)
         # The first token always comes from the target for all STEVE variants.
         if self.kl:
             for key in stats["sums"]:
