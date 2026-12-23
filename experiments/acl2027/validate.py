@@ -47,7 +47,7 @@ def check_diagnostics(row, traces, args, eos):
                                 a <= b + 1e-7 for a, b in zip(metrics, tr["sums"]["r"], strict=True)
                             )
                         if k[0] in "sd":
-                            delta = float(k[1:])
+                            delta = 1.0 if k[1] == "B" else float(k[1:])
                             assert max(metrics[:2]) <= n * delta * math.tanh(delta / 2) + 1e-7
                 if tr.get("prefill"):
                     assert total == 0 and n == 1
@@ -93,7 +93,14 @@ def validate(root, log=None):
     assert done["records_sha256"] == digest(root / "records.jsonl")
     rows = read(root / "records.jsonl")
     eos = frozenset(cfg["eos"])
-    assert eos == {151643, 151645}
+    llama = args.get("model") == "llama31_8b"
+    assert eos == ({128001,128008,128009} if llama else {151643,151645})
+    if args.get("draft4"):
+        assert "drafter-int4" in " ".join(cfg["argv"])
+    if args.get("budget") is not None:
+        assert float(cfg["env"]["STEVE_REQUEST_BUDGET"]) == args["budget"]
+    if "--speculative-num-draft-tokens" in cfg["argv"]:
+        assert int(cfg["argv"][cfg["argv"].index("--speculative-num-draft-tokens")+1]) == (10 if llama else 16)
     assert done["n"] == len(rows) == len({r["prompt_id"] for r in rows}) == cfg["expected"] > 0
     assert done["tokens"] == sum(r["n"] for r in rows)
     assert not resolved.get("disable_radix_cache") is False
@@ -165,6 +172,15 @@ def validate(root, log=None):
             assert math.isfinite(row["seconds"]) and row["seconds"] > 0
         if diagnostic:
             check_diagnostics(row, traces[row["rid"]], args, eos)
+    if smoke and args.get("budget") is not None:
+        diag = read(root / "diagnostics.jsonl")
+        assert diag
+        for tr in diag:
+            a = tr.get("account", tr)
+            assert 0 <= a["balance"] <= args["budget"] and a["partial"] <= 1
+            assert -1e-8 <= a["actual"] <= args["budget"] - a["balance"] + 1e-4
+        if args["budget"] < 0.01:
+            assert any(tr.get("account",tr)["balance"] == 0 for tr in diag)
     if smoke and not teacher:
         same = [tuple(r["token_ids"]) for r in rows if r["prompt_id"].startswith("smoke/sample")]
         if len(same) >= 2:

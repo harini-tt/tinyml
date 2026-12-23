@@ -9,10 +9,11 @@ import json
 import os
 from pathlib import Path
 import torch
+from .kl_budget import Account, allocation, mix
 from .sampling import block_draw, outer_check, relaxed_law, direct_law, qwen_probs
 
 
-def score(p_logits, tokens, stops, replica_logits=None, draft=None):
+def score(p_logits, tokens, stops, replica_logits=None, draft=None, balances=None):
     """Sufficient statistics at aligned causal histories. No vocabulary truncation."""
     ids = tokens.long().reshape(-1, 1)
     z = p_logits.float()
@@ -32,9 +33,29 @@ def score(p_logits, tokens, stops, replica_logits=None, draft=None):
         return torch.stack(((a * t).sum(-1), (-b * t).sum(-1), (a - b).abs().sum(-1) * 0.5), 1)
 
     metrics = {}
+
+    def controller(s, key):
+        if balances is None:
+            return
+        k = metrics[key+"1.0"][:, 0].clamp_min(0)
+        for b, left in balances.items():
+            a, after = allocation(k, left)
+            q = mix(p, s, a)
+            assert torch.equal(q[:, stops], p[:, stops])
+            entry = measures(p, q)
+            assert torch.all(entry[:, 0] <= a*k + 2e-10)
+            balances[b] = after[-1]
+            metrics[f"{key}B{b:g}"] = entry
+
+    def likelihood(s):
+        return (s.gather(1, ids).log() - p.gather(1, ids).log()).sum().item()
+
     if replica_logits is not None:
         r = replica_logits.double().softmax(-1)
         metrics["r"] = measures(p, r)
+        stats["llr"] = likelihood(r)
+        stats["stop_abs"] = (p[:, stops] - r[:, stops]).abs().sum().item()
+        stats["ratio_outside"] = (p * ((p.log() - r.log()).abs() > 1)).sum().item()
         for d in (0.0, 0.25, 0.5, 1.0, 2.0):
             s = relaxed_law(p, r, d, stops)
             v = measures(p, s)
@@ -42,6 +63,8 @@ def score(p_logits, tokens, stops, replica_logits=None, draft=None):
             assert torch.allclose(s.sum(1), torch.ones_like(s[:, 0]), rtol=1e-10, atol=1e-12)
             assert torch.equal(s[:, stops], p[:, stops])
             metrics["s" + str(d)] = v
+            if d == 1.:
+                controller(s, "s")
     else:
         # -1 denotes a bonus row. It has no proposal and must keep p.
         valid = draft >= 0
@@ -50,6 +73,8 @@ def score(p_logits, tokens, stops, replica_logits=None, draft=None):
             s = direct_law(padded, draft.clamp_min(0), d, stops)[:-1]
             s[~valid] = p[~valid]
             metrics["d" + str(d)] = measures(p, s)
+            if d == 1.:
+                controller(s, "d")
     stats["sums"] = {k: v.sum(0).tolist() for k, v in metrics.items()}
     return stats
 
@@ -62,6 +87,14 @@ class Extension:
         self.sampling = os.getenv("STEVE_T1") == "1"
         self.qwen = os.getenv("STEVE_QWEN_SAMPLE") == "1"
         self.sample_info = None
+        self.limit = os.getenv("STEVE_REQUEST_BUDGET")
+        self.account = None
+        if self.limit is not None:
+            assert self.sampling and not self.qwen
+            # The hierarchy carries the outer delta on the BF16 verifier.
+            # Its inner sampling pass has zero slack.
+            if self.mode != "hier":
+                assert 0 < self.delta <= 1
         if self.qwen and not self.sampling:
             raise ValueError("Qwen control requires stochastic verification")
         self.stock = os.getenv("STEVE_NATIVE") == "1"
@@ -103,6 +136,9 @@ class Extension:
             return
         self.rid = rid
         self.stops = tuple(sorted(stops))
+        if self.limit is not None:
+            self.account = Account(float(self.limit), batch.seq_lens.device, self.audit)
+        self.balances = {b: b for b in (0.5, 2., 5.)} if self.kl else None
         self.offset = 1
         self.remaining = req.sampling_params.max_new_tokens
         if self.sampling:
@@ -188,6 +224,7 @@ class Extension:
                 self.delta if self.mode != "hier" else 0.0,
                 self.stops,
                 distribution=filtered,
+                account=self.account if self.mode != "hier" else None,
             )
             self.block_scores = r
             kwargs["target_predict"] = pred[None]
@@ -196,6 +233,15 @@ class Extension:
             kwargs["target_predict"] = self.forced[self.offset : self.offset + self.k].view(1, -1)
 
     def after_block(self, out):
+        if self.mode != "hier" and self.account is not None:
+            # Include the first correction or bonus. A terminal overhang
+            # cannot affect a later request, whose account is always new.
+            n = out[1].reshape(-1)[0]
+            self.account.commit(n)
+            if self.audit:
+                self.save(start=self.offset, charged_rows=int(n), balance=float(self.account.balance),
+                          actual=self.account.actual, partial=self.account.partial)
+                self.offset += int(n)
         if self.mode != "hier" and self.replay:
             n = min(int(out[1].reshape(-1)[0]), self.remaining - self.offset)
             assert n > 0
@@ -211,6 +257,7 @@ class Extension:
                     self.forced[self.offset : self.offset + n],
                     self.stops,
                     draft=raw,
+                    balances=self.balances,
                 ),
             )
             self.offset += n
@@ -230,6 +277,8 @@ class Extension:
 
     def check(self, logits, cand, delta):
         if self.sampling:
+            if self.account is not None:
+                assert self.mode == "hier" and 0 < delta <= 1
             filtered = qwen_probs(logits, self.sample_info, audit=self.audit) if self.qwen else None
             accepted, out = outer_check(
                 logits,
@@ -239,6 +288,7 @@ class Extension:
                 self.stops,
                 audit=self.audit,
                 distribution=filtered,
+                account=self.account,
             )
             if self.dump:
                 n = min(accepted + 1, len(cand))
@@ -248,6 +298,9 @@ class Extension:
                     drafted=len(cand),
                     emitted=out[:n].tolist(),
                     candidate=cand.tolist(),
+                    account=None if self.account is None else dict(
+                        balance=float(self.account.balance), actual=self.account.actual,
+                        partial=self.account.partial),
                 )
                 self.offset += n
             return accepted, out
@@ -261,6 +314,7 @@ class Extension:
                     cand,
                     self.stops,
                     replica_logits=self.cache[: len(cand)] if self.kl else None,
+                    balances=self.balances,
                 ),
             )
             return len(cand), cand

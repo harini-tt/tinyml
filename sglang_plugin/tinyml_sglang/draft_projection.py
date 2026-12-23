@@ -31,8 +31,8 @@ def build_draft_projection_worker(base):
             head = self._target_worker.model_runner.model.lm_head
             w = head.weight
             shard = getattr(head, "shard_indices", None)
-            if w.dtype != torch.bfloat16 or tuple(w.shape) not in ((151936, 2560), (151936, 4096)):
-                raise ValueError("Expected one complete BF16 Qwen3-4B or Qwen3-8B vocabulary projection")
+            if w.dtype != torch.bfloat16 or tuple(w.shape) not in ((151936, 2560), (151936, 4096), (128256, 4096)):
+                raise ValueError("Expected one complete BF16 Qwen3 or Llama-3.1-8B vocabulary projection")
             if shard is not None and (shard.org_vocab_start_index or shard.num_added_elements or shard.num_org_elements != w.shape[0]):
                 raise ValueError("Unexpected vocabulary sharding or padding")
             with torch.inference_mode():

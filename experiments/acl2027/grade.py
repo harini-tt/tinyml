@@ -115,7 +115,7 @@ def study(args):
         from transformers import AutoTokenizer
 
         tokenizer = AutoTokenizer.from_pretrained(args.tokenizer, local_files_only=True)
-        paths = [("qwen3-8b", p.parent.name, p) for p in args.records]
+        paths = [(getattr(args, "run_model", "qwen3-8b"), p.parent.name, p) for p in args.records]
     args.out.mkdir(exist_ok=True, parents=True)
     args.cache.parent.mkdir(exist_ok=True, parents=True)
     results = {r["sha256"]: r["exit"] for r in read(args.cache)} if args.cache.is_file() else {}
@@ -126,7 +126,7 @@ def study(args):
     for model, arm, path in paths:
         rows = read(path)
         assert len(rows) == 464 and {r["prompt_id"] for r in rows} == problems.keys()
-        if model == "llama31-8b":
+        if args.archive and model == "llama31-8b":
             assert digest(path) == llama["record_sha256"][arm]
         code = {}
         details = []
@@ -169,7 +169,7 @@ def study(args):
                 x["pass"] = x["exit"] == 0
         assert Counter(r["dataset"] for r in details) == Counter({ds: 128 for ds in TASKS})
         totals = {ds: sum(r["pass"] for r in details if r["dataset"] == ds) for ds in TASKS}
-        if model == "llama31-8b":
+        if args.archive and model == "llama31-8b":
             assert totals == {ds: llama["scores"][arm][ds]["passed"] for ds in TASKS}, totals
         print(model, arm, totals, flush=True)
         scores.append(

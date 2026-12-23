@@ -146,10 +146,10 @@ def plan(args):
     raise ValueError(args.stage)
 
 
-def main(args):
+def main(args, planner=plan):
     assert __debug__
     root = args.root
-    all_plans = plan(args)
+    all_plans = planner(args)
     if args.only:
         selected = args.only.split(",")
         assert set(selected) <= {name for name, _ in all_plans}
@@ -253,7 +253,7 @@ def main(args):
                 results=summary,
                 code=code,
                 gpu=preflight["gpu"],
-                complete=len(all_plans) == len(plan(args)),
+                complete=len(all_plans) == len(planner(args)),
                 args=vars(args),
             ),
         )

@@ -130,6 +130,11 @@ def configure(args, check=True):
     smoke = args.panel == "smoke"
     study = load_study(STUDY)
     cfg = table1_arms()[args.arm]
+    if args.draft4:
+        cfg = replace(cfg, head_precision="int4")
+    key = args.model
+    if key == "llama31_8b":
+        cfg = replace(cfg, block_size=10, max_total_tokens=4160)
     is_hier = cfg.hier_mode == "hier"
     if is_hier and (args.temp or args.teacher or args.screen):
         cfg = replace(cfg, early_risk=False, buffer_cap=32 if args.short_buffer else 64)
@@ -145,7 +150,7 @@ def configure(args, check=True):
         dest / "greedy_trace.jsonl" if is_hier and smoke and not args.temp and not args.teacher else None
     )
     study, trial = build_arm_study(
-        study, cfg, smoke=smoke, trace_path=str(trace.resolve()) if trace else None
+        study, cfg, model_key=key, smoke=smoke, trace_path=str(trace.resolve()) if trace else None
     )
     argv, env, role = build_server_argv_and_env(study, trial, 1, check_checkpoints=check)
     # All generation seeds are fixed before launch. No request shares cached prefixes.
@@ -156,6 +161,8 @@ def configure(args, check=True):
             os.environ.pop(k)
     if args.temp and cfg.hier_mode != "off":
         env["STEVE_T1"] = "1"
+        if args.budget is not None:
+            env["STEVE_REQUEST_BUDGET"] = str(args.budget)
         if args.temp == 0.6:
             env["STEVE_QWEN_SAMPLE"] = "1"
         if args.stock:
@@ -172,7 +179,7 @@ def configure(args, check=True):
         if args.native:
             assert is_hier
             env["TINYML_HIER_PREFILL_COMPONENTS"] = "replica-replica"
-    if args.teacher or args.screen or (smoke and args.temp and is_hier):
+    if args.teacher or args.screen or (smoke and args.temp and (is_hier or args.budget is not None)):
         env["STEVE_DIAGNOSTICS"] = str((dest / "diagnostics.jsonl").resolve())
     return argv, env, role, cfg
 
@@ -191,6 +198,8 @@ def sampling(x, eos, temp):
 def run(args):
     assert __debug__
     items, eos, lock = selection(args)
+    llama = args.model == "llama31_8b"
+    assert lock["model"] == ("meta-llama/Llama-3.1-8B-Instruct" if llama else "Qwen/Qwen3-8B")
     argv, env, role, cfg = configure(args, not args.dry)
     if args.dry:
         print(
@@ -261,7 +270,7 @@ def run(args):
             raise ValueError(f"bad stopping {x['rid']} {len(tokens)}")
         if len(tokens) != x["cap"] and tokens[-1] not in eos:
             raise ValueError("missing stop token")
-        assert all(0 <= t < 151936 for t in tokens)
+        assert all(0 <= t < (128256 if llama else 151936) for t in tokens)
         if args.teacher:
             assert tokens == x["token_ids"], ("teacher mismatch", x["prompt_id"])
         if ans.cached_tokens not in (None, 0):
@@ -368,6 +377,9 @@ def arguments(argv=None):
     ap.add_argument("--temp", type=float, choices=(0, 0.6, 1), required=True)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--parts")
+    ap.add_argument("--model", choices=("qwen3_8b","llama31_8b"), default="qwen3_8b")
+    ap.add_argument("--draft4", action="store_true")
+    ap.add_argument("--budget", type=float)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--ids", type=Path)
     ap.add_argument("--teacher", type=Path)
@@ -375,6 +387,13 @@ def arguments(argv=None):
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
+    if a.draft4 and not a.arm.startswith("direct"):
+        ap.error("INT4 control requires a direct arm")
+    if a.model == "llama31_8b" and (a.long or a.panel == "math500" or a.temp == 0.6):
+        ap.error("Llama pilot uses the standard non-thinking panel")
+    if a.budget is not None and not (0 <= a.budget < 1000 and a.temp == 1
+            and a.arm in ("direct_d1","hier_d1") and not a.stock):
+        ap.error("budget control requires full-vocabulary d1 sampling")
     if a.short_buffer and (a.panel == "math500" or a.arm != "hier_d0" or a.temp != 1 or a.long):
         ap.error("The 32-token sensitivity is for exact temperature-one decoding only")
     if a.temp == 0.6:

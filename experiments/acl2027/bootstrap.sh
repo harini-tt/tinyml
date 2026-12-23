@@ -26,9 +26,14 @@ export HF_HUB_OFFLINE=0 HF_HUB_DOWNLOAD_TIMEOUT=120 HF_HUB_ETAG_TIMEOUT=40
 if ! test -x "$STEVE_ENV_ROOT/venv/bin/python"; then
   "$uv" venv --python /usr/bin/python3.12 "$STEVE_ENV_ROOT/venv"
 fi
-"$uv" pip install --python "$STEVE_ENV_ROOT/installer/bin/python" 'huggingface_hub==1.33.0'
+"$uv" pip install --python "$STEVE_ENV_ROOT/installer/bin/python" 'huggingface_hub==1.33.0' aiohttp
+touch /opt/steve/installer-ready
 (
- "$STEVE_ENV_ROOT/installer/bin/python" -u -m experiments.acl2027.preflight --download
+ if grep -q meta-llama acl-inputs/inputs.json; then
+    echo "Llama target staged separately, checked at preflight"
+ else
+    "$STEVE_ENV_ROOT/installer/bin/python" -u -m experiments.acl2027.preflight --download
+ fi
 ) >runs/target.log 2>&1 &
 target_job=$!
 if ! command -v cargo >/dev/null; then

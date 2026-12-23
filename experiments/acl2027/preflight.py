@@ -16,6 +16,17 @@ CHIPS = {
     "qwen3_8b-drafter-int8": "26a6ebaed1827f7f943820b038dc0a8c684fb915559af88186d5349db4b207c3",
     "qwen3_8b-replica-nvfp4-a16-q276-lmhead-w8": "101ad62db7f49bf48ab559d3bee25b1adc8bc8408795239949c7c1ca6d205240",
 }
+LLAMA_CHIPS = {
+    "llama31_8b-drafter-int4": "8434e6d922128057994428851fe780c530a7cd08c1f6dd9c3d4a506bebb7e7cd",
+    "llama31_8b-drafter-int8": "362cf5a39c794b0d93714b97e9d267e066f0da6c82f684517eda7fd2e3230477",
+    "llama31_8b-replica-tuned-transfer-w8": "46dcb12b7cb330f7160435f159dae9f97a3e05bc137f46db26d2f9292d10a74d"
+}
+LLAMA_SHARDS = {
+    "model-00002-of-00004.safetensors": "09d433f650646834a83c580877bd60c6d1f88f7755305c12576b5c7058f9af15",
+    "model-00003-of-00004.safetensors": "fc1cdddd6bfa91128d6e94ee73d0ce62bfcdb7af29e978ddcab30c66ae9ea7fa",
+    "model-00001-of-00004.safetensors": "2b1879f356aed350030bb40eb45ad362c89d9891096f79a3ab323d3ba5607668",
+    "model-00004-of-00004.safetensors": "92ecfe1a2414458b4821ac8c13cf8cb70aed66b5eea8dc5ad9eeb4ff309d6d7b"
+}
 PIN = {
     "torch": "2.14.1",
     "sglang-kernel": "0.4.11",
@@ -62,11 +73,11 @@ def download():
     print("TARGET READY", path, flush=True)
 
 
-def local_weights(root):
+def local_weights(root, chips=None):
     from safetensors import safe_open
 
     rows = {}
-    for name, expected in CHIPS.items():
+    for name, expected in (chips or CHIPS).items():
         file = root / name / "model.safetensors"
         actual = sha(file)
         assert actual == expected, (file, actual, expected)
@@ -130,22 +141,32 @@ def check():
     g = gpu_info()
     assert torch.cuda.get_device_capability(0) == (8, 9)
     print(g)
-    root = Path(snapshot_download(MODEL, revision=TARGET, local_files_only=True))
-    assert root.name == TARGET
+    from .llama_panels import MODEL as LMODEL, SHA
     lock = json.loads(Path("acl-inputs/inputs.json").read_text())
-    assert lock["revision"] == TARGET
+    llama = lock["model"] == LMODEL
+    name, revision = (LMODEL,SHA) if llama else (MODEL,TARGET)
+    assert lock["revision"] == revision and name == lock["model"]
+    root = Path(snapshot_download(name, revision=revision, local_files_only=True))
+    assert root.name == revision
+    if llama:
+        mapping = json.loads((root/"model.safetensors.index.json").read_text())["weight_map"]
+        assert set(mapping.values()) == set(LLAMA_SHARDS)
+        for file, expected in LLAMA_SHARDS.items():
+            assert sha(root/file) == expected, file
+            print("verified",file,flush=True)
     for file, h in lock["hashes"].items():
         assert sha(Path("acl-inputs") / file) == h
     assert len(read(Path("acl-inputs/standard.jsonl"))) == 464
-    assert len(read(Path("acl-inputs/math500.jsonl"))) == 500
-    weights = local_weights(Path("checkpoints/sglang"))
+    if not llama:
+        assert len(read(Path("acl-inputs/math500.jsonl"))) == 500
+    weights = local_weights(Path("checkpoints/sglang"), LLAMA_CHIPS if llama else CHIPS)
     record = dict(
         code=code,
         gpu=g,
         packages=packages,
         sglang=SGLANG,
         weights=weights,
-        model=TARGET,
+        model=revision,
         inputs=lock,
     )
     Path("runs").mkdir(exist_ok=True)

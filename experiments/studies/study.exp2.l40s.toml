@@ -44,6 +44,9 @@ inner = ["--fp4-gemm-backend", "marlin", "--enable-metrics"]
 target_drafted = ["--fp4-gemm-backend", "marlin", "--enable-metrics"]
 
 [sglang.checkpoints]
+"llama31_8b/replica/nvfp4" = "checkpoints/sglang/llama31_8b-replica-tuned-transfer-w8"
+"llama31_8b/drafter/int8" = "checkpoints/sglang/llama31_8b-drafter-int8"
+"llama31_8b/drafter/int4" = "checkpoints/sglang/llama31_8b-drafter-int4"
 "qwen3_8b/replica/nvfp4" = "checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276-lmhead-w8"
 "qwen3_8b/drafter/int8" = "checkpoints/sglang/qwen3_8b-drafter-int8"
 "qwen3_8b/drafter/int4" = "checkpoints/sglang/qwen3_8b-drafter-int4"
@@ -59,6 +62,13 @@ trials_per_configuration = 12
 [analysis]
 bootstrap_samples = 2000
 accuracy_loss_budgets = [0.01, 0.03]
+
+[models.llama31_8b]
+target = "meta-llama/Llama-3.1-8B-Instruct"
+revision = "0e9e39f249a16976918f6564b8830bc894c89659"
+head = "z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat"
+head_revision = "d3af30def9601abdd10810aba220d692f0e803f0"
+model_class = "LlamaForCausalLM"
 
 [models.qwen3_8b]
 target = "Qwen/Qwen3-8B"

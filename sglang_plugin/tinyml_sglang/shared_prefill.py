@@ -72,8 +72,8 @@ class PrefillFromVerifier:
             or len(batch.reqs) != 1
             or not kwargs.get("return_iteration_ids")
             or kwargs.get("capture_hidden_mode") != v.module.CaptureHiddenMode.FULL
-            or type(model).__name__ != "Qwen3ForCausalLM"
-            or type(replica.model).__name__ != "Qwen3ForCausalLM"
+            or type(model).__name__ not in ("Qwen3ForCausalLM", "LlamaForCausalLM")
+            or type(replica.model).__name__ != type(model).__name__
             or getattr(v.runner, "prefill_cuda_graph_runner", None) is not None
         ):
             raise ValueError(

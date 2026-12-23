@@ -244,10 +244,11 @@ def build_arm_study(
     *,
     smoke: bool = False,
     trace_path: str | None = None,
+    model_key: str = MODEL,
 ) -> tuple[dict, Trial]:
     """Derive a clean, isolated study dict and Trial for one arm."""
     study = copy.deepcopy(base_study)
-    spec = study["models"][MODEL]
+    spec = study["models"][model_key]
     sglang_opts = study.setdefault("sglang", {})
     if arm.max_total_tokens is not None:
         sglang_opts["max_total_tokens"] = int(arm.max_total_tokens)
@@ -309,7 +310,7 @@ def build_arm_study(
     sglang_opts["extra_env"] = extra_env
 
     # Experiment.delta stays 0.0 because relaxed verification runs inside the plugin hook.
-    experiment = Experiment(MODEL, arm.mode, arm.head_precision, arm.replica_precision, delta=0.0)
+    experiment = Experiment(model_key, arm.mode, arm.head_precision, arm.replica_precision, delta=0.0)
     trial = Trial(experiment, Schedule(arm.block_size, arm.buffer_cap), "smoke" if smoke else "evaluation")
     return study, trial
 
