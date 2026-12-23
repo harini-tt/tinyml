@@ -108,6 +108,9 @@ def score(p_logits, tokens, stops, replica_logits=None, draft=None, balances=Non
             assert torch.equal(s[:, stops], p[:, stops])
             metrics["s" + str(d)] = v
             if d == 1.:
+                if balances is not None and os.getenv("STEVE_MINIMUM_KL") == "1":
+                    from .minimum_kl import audit as audit_law
+                    stats["minimum_kl"] = audit_law(p, r, s, stops)
                 controller(s, "s")
     else:
         # -1 denotes a bonus row. It has no proposal and must keep p.

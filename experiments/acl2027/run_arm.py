@@ -199,6 +199,8 @@ def configure(args, check=True):
             env["STEVE_SCORE_REPLAY"] = "1"
         if args.kl:
             env["STEVE_KL"] = "1"
+        if getattr(args, "minimum_kl", False):
+            env["STEVE_MINIMUM_KL"] = "1"
         if args.native:
             assert is_hier
             env["TINYML_HIER_PREFILL_COMPONENTS"] = "replica-replica"
@@ -440,9 +442,13 @@ def arguments(argv=None):
     ap.add_argument("--score-replay", action="store_true")
     ap.add_argument("--marginal", action="store_true")
     ap.add_argument("--duplex", action="store_true")
+    ap.add_argument("--minimum-kl", action="store_true")
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     a = ap.parse_args(argv)
+    if a.minimum_kl and not (a.kl and a.teacher and a.arm == "hier_d1" and a.temp == 0
+                             and not (a.native or a.score_replay or a.duplex or a.marginal or a.screen)):
+        ap.error("minimum KL requires a shared-prefill hierarchical teacher replay")
     if a.route and (a.arm not in ("hier_d1","direct_d1") or a.temp!=1 or a.standard_filter
                     or a.stock or a.draft4 or a.short_buffer or a.budget is not None
                     or a.adaptive or a.shortcut or a.prefix_bound is not None

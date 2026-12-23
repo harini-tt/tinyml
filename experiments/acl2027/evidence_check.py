@@ -370,6 +370,30 @@ def check_choices(folder):
     assert checked == {(model, arm) for model in ("llama", "qwen") for arm in targets}
 
 
+def check_allocation(folder):
+    """The equal-retention comparison shares prefixes and target law with transfer."""
+    ref = {r["prompt_id"]: r for r in rows(folder.parent/"transfer"/"per_prompt.csv")
+           if r["model"] == "qwen" and r["method"] == "s1"}
+    rows_seen = set()
+    for row in rows(folder/"allocation.csv"):
+        pid = row["prompt_id"]
+        assert pid not in rows_seen and row["model"] == "qwen" and row["seed"] == "2027"
+        rows_seen.add(pid)
+        assert row["task"] == ref[pid]["task"]
+        n = int(row["positions"])
+        eq(n + 1, ref[pid]["ref_n"])
+        eq(row["base"], ref[pid]["kl"])
+        assert 0 <= float(row["max_retention_error"]) < 2e-12
+        old, new = (float(row[k]) for k in ("base", "minimum"))
+        r, s = (float(row[k]) for k in ("base_reverse_on_target","minimum_reverse_on_target"))
+        assert -2.e-9 <= new <= old + 2.e-9 and -2.e-9 <= s <= r + 2.e-9
+        assert 0 <= int(row["minimum_after"]) <= int(row["base_after"]) <= n
+        assert (int(row["minimum_after"]) > 0) == (new > 2)
+        assert (int(row["base_after"]) > 0) == (old > 2)
+    assert len(rows_seen) == 336 and rows_seen == set(ref)
+    print(folder.name,len(rows_seen),"matched allocation comparisons checked")
+
+
 def main(root):
     if not __debug__:
         raise ValueError("Run with assertions enabled")
@@ -386,6 +410,8 @@ def main(root):
         if not x.is_dir():continue
         if (x/"blocks.csv").is_file() and (x/"summary.csv").exists():
             check_gain(x)
+        elif x.name=="allocation":
+            check_allocation(x)
         elif x.name=="two-sided":
             check_sides(x)
         elif (x/"counts.csv").exists() and (x/"traces.csv").exists():

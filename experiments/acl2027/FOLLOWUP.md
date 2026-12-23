@@ -137,3 +137,23 @@ When testing the GPU preset without Hub access, the `ServerArgs` device unit tes
 The transfer manifest has one entry per model, with `model`, `root` (the run directory containing htime, hkl, hmarginal and hcontrol), `inputs` (the panel directory), `grade` (containing htime and hcontrol grade files), and true flags `hmarginal` and `hcontrol`. Run `python -m experiments.acl2027.transfer_results --manifest FILE --out DIR` and then `python -m experiments.acl2027.task_costs DIR`. For gain_bound, each manifest entry uses seed 2027, the same model code, `diagnostic` set to the hkl directory and `reference` set to htime/bf16/records.jsonl. These are 336 new sampling inputs, with grades on the 256 math and code prompts only. The transfer guard runs do not include the additional prefix replay and the stochastic budget has hidden state, so their KL entries stay empty.
 
 The budgeted reverse replay reuses the exact direct and hierarchical diagnostic commands with the corresponding budgeted answers as the teacher. In a copy of the primary manifest, set `own` on each replayed seed to a dictionary with `sb` and `db` pointing at the validated stage roots containing shared/ and directkl/ respectively. Run `python -m experiments.acl2027.reverse_budget --manifest FILE --out DIR`. Report reverse KL only on the generating decoder's paths. The target-side arithmetic checks extend to all three seeds.
+
+## Equal-retention diagnostic
+
+This additional analysis uses Qwen and the same 336 target trajectories as the transfer sample. Point SOURCE to the earlier frozen run directory containing hpilot, htime and hkl. Keep that directory separate from the new build. Verify the same physical device, weights, inputs and packages against its preflight manifest. In the new build use the following commands after the regular preflight.
+
+```sh
+ACL_TEST_DEVICE=cuda python -m pytest -q experiments/acl2027/test_minimum_kl.py
+python -m experiments.acl2027.equal_retention waterpilot --source "$SOURCE"
+# Check prompt and output IDs, reference scores and the local inequalities first.
+python -m experiments.acl2027.equal_retention water --source "$SOURCE"
+```
+
+The diagnostic uses the full logits for each position following BF16 prefill. At fixed maximal retention, minimize conditional forward KL by giving each unsaturated token on one side the same ratio to BF16. Clip the changes to the feasible token-wise capacities. The tighter side spends all of its available mass. The other side requires a single scalar threshold, estimated here by 42 iterations of bisection in float64. The untimed audit checks local retention, the stop probabilities, normalization, the ratio limits and both conditional KL inequalities. Each non-prefill row stores four costs per position. They are forward and reverse under the original law followed by forward and reverse under the alternative, evaluated at the same BF16 prefixes. Use only forward costs to estimate sequence KL on these trajectories. Exceedance counts use the ideal mathematical costs before clipping or rounding. The timed decoder continues to use the proportional allocation.
+
+Use the following reducer for the disjoint pilot and then the complete experiment. The reducer compares token IDs, prompts, prefill, block alignment, conditional costs in both directions, retention error and the original replay. The output table contains no generated token IDs or texts.
+
+```sh
+python -m experiments.acl2027.collect_allocation --root runs --source "$SOURCE" --out "$OUT" --pilot
+python -m experiments.acl2027.collect_allocation --root runs --source "$SOURCE" --out "$OUT"
+```
