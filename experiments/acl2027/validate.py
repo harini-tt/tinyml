@@ -9,6 +9,31 @@ from tools.analyze import validate_trace_decision
 from .panels import read, digest
 
 
+def check_returned_blocks(row, seq, resolved):
+    """An overlapped direct worker may execute one more block before the
+    host observes a terminal token or cap. Validate every block, including
+    that overhang. Count only blocks reaching the returned completion.
+    """
+    pos = 1
+    reached = 0
+    tokens = row["token_ids"]
+    for tr in seq:
+        assert tr["start"] == pos
+        block = tr["committed"]
+        assert block
+        if pos < len(tokens):
+            reached += 1
+            n = min(len(block),len(tokens)-pos)
+            assert tokens[pos:pos+n] == block[:n]
+        pos += len(block)
+    assert pos >= len(tokens) == row["n"]
+    assert reached == row["checks"]
+    if len(seq) != reached:
+        assert resolved["disable_overlap_schedule"] is False
+        assert len(seq) == reached + 1 and seq[-1]["start"] >= row["n"]
+        assert reached and (row["ended"] or row["n"] == row["cap"])
+
+
 def check_diagnostics(row, traces, args, eos):
     tokens = row["token_ids"]
     total = 0 if args["teacher"] and args["arm"].startswith("hier") else 1
@@ -233,7 +258,10 @@ def validate(root, log=None):
             score=0.
             tokens=row["token_ids"][:1]
             group=seq[row["rid"]]
-            assert len(group)==row["checks"]
+            if hier:
+                assert len(group)==row["checks"]
+            else:
+                check_returned_blocks(row,group,resolved)
             for tr in group:
                 assert tr["start"]==len(tokens)
                 done=abs(score)>=bound-1.-2.e-6
@@ -297,7 +325,7 @@ def validate(root, log=None):
         for row in rows:
             seq = groups[row["rid"]]
             tokens = row["token_ids"]
-            assert len(seq) == row["checks"]
+            check_returned_blocks(row,seq,resolved)
             out = tokens[:1]
             for d in seq:
                 assert d["start"] == len(out)
