@@ -26,8 +26,8 @@ def recompute(folder,*,partial=False):
     signatures={}
     for r in rows(folder/"per_prompt.csv"):
         model,name,pid,seed=r["model"],r["method"],r["prompt_id"],r["seed"]
-        assert seed in ("17","43","109")
-        assert r["task"] in ("gsm8k","humaneval","mbpp","chat")
+        assert seed in ("17","43","109","2027")
+        assert r["task"] in ("gsm8k","humaneval","mbpp","chat","alpaca")
         if r.get("prompt_tokens"):
             shape=(r["task"],int(r["prompt_tokens"]))
             assert signatures.setdefault((model,pid),shape)==shape
@@ -37,9 +37,9 @@ def recompute(folder,*,partial=False):
             assert float(r["cap"]) in (0.,1.)
             if float(r["cap"]):assert int(r["prompt_tokens"])+int(r["tokens"])==1024
             if not partial:
-                assert (r.get("accuracy") in ("1.0","0.0","0","1"))==(r["task"]!="chat")
+                assert (r.get("accuracy") in ("1.0","0.0","0","1"))==(r["task"] not in ("chat","alpaca"))
         if r.get("ref_n"):assert 0<int(r["ref_n"])<=1024
-        for task in (r["task"],"all")+(("graded",) if r["task"]!="chat" else ()):
+        for task in (r["task"],"all")+(("graded",) if r["task"] not in ("chat","alpaca") else ()):
             block=bykey[model,task,name]
             assert (seed,pid) not in block
             block[seed,pid]=r
@@ -48,7 +48,7 @@ def recompute(folder,*,partial=False):
     devices=defaultdict(set)
     timed=set()
     for a in rows(folder/"audit.csv"):
-        assert int(a["requests"])==464
+        assert int(a["requests"])==(336 if a["seed"]=="2027" else 464)
         if a["role"]=="previous reference only":
             assert a["model"]=="qwen" and a["arm"]=="bf16" and not a["gpu_sha"]
             continue
@@ -67,7 +67,9 @@ def recompute(folder,*,partial=False):
         if task!="all":continue
         for seed in versions[model,arm]:
             part=[r for (s,pid),r in block.items() if s==seed]
-            assert Counter(r["task"] for r in part)==dict(gsm8k=128,humaneval=128,mbpp=128,chat=80)
+            expected=(dict(gsm8k=128,mbpp=128,alpaca=80) if seed=="2027"
+                      else dict(gsm8k=128,humaneval=128,mbpp=128,chat=80))
+            assert Counter(r["task"] for r in part)==expected
             if part[0].get("seconds") and not arm.startswith("mix"):
                 assert (model,seed,arm) in timed
             for r in part:

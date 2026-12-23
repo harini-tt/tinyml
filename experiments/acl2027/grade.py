@@ -103,9 +103,15 @@ def archive_paths(root):
 
 
 def study(args):
-    assert digest(args.standard) == STD
+    transfer=getattr(args,"heldout",False)
+    if transfer:
+        from .transfer_panel import HELD
+        assert not args.archive
+    manifest=HELD if transfer else STD
+    tasks=("gsm8k","mbpp") if transfer else TASKS
+    assert digest(args.standard) == manifest
     problems = {r["prompt_id"]: r for r in read(args.standard)}
-    assert len(problems) == 464
+    assert len(problems) == (336 if transfer else 464)
     if args.archive:
         paths = list(archive_paths(args.archive))
         llama = json.loads(
@@ -125,7 +131,7 @@ def study(args):
     scores = []
     for model, arm, path in paths:
         rows = read(path)
-        assert len(rows) == 464 and {r["prompt_id"] for r in rows} == problems.keys()
+        assert len(rows) == len(problems) and {r["prompt_id"] for r in rows} == problems.keys()
         if args.archive and model == "llama31-8b":
             assert digest(path) == llama["record_sha256"][arm]
         code = {}
@@ -151,7 +157,7 @@ def study(args):
                     code[key] = source
                 x["program_sha256"] = key
             else:
-                assert ds == "chat"
+                assert ds == ("alpaca" if transfer else "chat")
                 continue
             details.append(x)
         print("grade", model, arm, "new programs", len(code), flush=True)
@@ -167,8 +173,8 @@ def study(args):
             if "program_sha256" in x:
                 x["exit"] = results[x["program_sha256"]]
                 x["pass"] = x["exit"] == 0
-        assert Counter(r["dataset"] for r in details) == Counter({ds: 128 for ds in TASKS})
-        totals = {ds: sum(r["pass"] for r in details if r["dataset"] == ds) for ds in TASKS}
+        assert Counter(r["dataset"] for r in details) == Counter({ds: 128 for ds in tasks})
+        totals = {ds: sum(r["pass"] for r in details if r["dataset"] == ds) for ds in tasks}
         if args.archive and model == "llama31-8b":
             assert totals == {ds: llama["scores"][arm][ds]["passed"] for ds in TASKS}, totals
         print(model, arm, totals, flush=True)
@@ -178,13 +184,13 @@ def study(args):
                 arm=arm,
                 **totals,
                 passed=sum(totals.values()),
-                total=384,
+                total=128*len(tasks),
                 source_sha256=digest(path),
             )
         )
         (args.out / f"{model}-{arm}.json").write_text(
             json.dumps(
-                dict(image=IMAGE, source=digest(path), manifest=STD, samples=details), indent=1
+                dict(image=IMAGE, source=digest(path), manifest=manifest, samples=details), indent=1
             )
             + "\n"
         )
@@ -197,6 +203,7 @@ def study(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--standard", type=Path, required=True)
+    ap.add_argument("--heldout",action="store_true")
     ap.add_argument("--context", required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--cache", type=Path, required=True)

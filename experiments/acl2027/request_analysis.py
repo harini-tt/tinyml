@@ -77,6 +77,9 @@ COMPARE += [
     ("routeS","direct1"), ("routeS","fd1"), ("routeS","point1"), ("routeS","sg"),
     ("routeS","s0"), ("routeS","bf16"), ("routeD","db"), ("routeF","fdb"),
     ("routeD","direct0"), ("routeF","fd0"), ("routeF","fd1"),
+    ("inner1","direct0"), ("inner1","fd0"), ("inner1","bf16"), ("inner1","replica"),
+    ("inner1","shared4"), ("inner0","bf16"), ("s0","replica"),
+    ("sg","routeS"), ("sg","routeF"), ("sg","inner0"), ("s32","inner0"),
 ]
 COMPARE = list(dict.fromkeys(COMPARE))
 
@@ -228,8 +231,10 @@ def compare(rows,draws=DRAWS):
     for model in sorted({r['model'] for r in rows}):
         sub=[r for r in rows if r['model']==model]
         variants=sorted({r['method'] for r in sub})
-        for task in ('all',*TASKS,'graded'):
-            filtered=[r for r in sub if task in ('all',r['task']) or (task=='graded' and r['task']!='chat')]
+        task_names=sorted({r["task"] for r in sub})
+        assert set(task_names)<=set(TASKS)|{"alpaca"}
+        for task in ('all',*task_names,'graded'):
+            filtered=[r for r in sub if task in ('all',r['task']) or (task=='graded' and r['task'] not in ('chat','alpaca'))]
             labels={r['prompt_id']:r['task'] for r in filtered}
             pids=sorted(labels)
             n=len(pids)

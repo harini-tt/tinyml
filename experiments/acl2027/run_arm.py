@@ -107,8 +107,12 @@ def selection(args):
         items = items[a::b]
     if args.panel == "math500":
         assert all(r["thinking"] and r["cap"] == 8192 for r in items)
-    if args.panel == "standard":
+    if args.panel in ("standard", "heldout", "hpilot"):
         assert all(not r["thinking"] and len(r["input_ids"]) + r["cap"] == 1024 for r in items)
+        if args.panel != "standard":
+            from .transfer_panel import SEED, HELD
+            assert args.seed == lock["heldout_seed"] == SEED and lock["heldout"] == HELD
+            assert len(items) == (336 if args.panel=="heldout" else 3)
     if args.teacher:
         assert args.temp == 0 and args.arm in ("hier_d1", "direct_d1")
         teach = {r["prompt_id"]: r["token_ids"] for r in read(args.teacher)}
@@ -415,7 +419,7 @@ def arguments(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--inputs", type=Path, default=Path("acl-inputs"))
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--panel", choices=("smoke", "standard", "math500"), required=True)
+    ap.add_argument("--panel", choices=("smoke", "standard", "math500", "hpilot", "heldout"), required=True)
     ap.add_argument("--arm", choices=ARMS, required=True)
     ap.add_argument("--temp", type=float, choices=(0, 0.6, 0.7, 1), required=True)
     ap.add_argument("--standard-filter", action="store_true")

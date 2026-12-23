@@ -345,6 +345,15 @@ def validate(root, log=None):
         assert len(rows) == 464
     if args["panel"] == "math500":
         assert all(r["n"] <= 8192 and r["cap"] == 8192 for r in rows)
+    if args["panel"] in ("hpilot","heldout"):
+        from .transfer_panel import HELD, SEED, COUNTS
+        from collections import Counter
+        assert args["seed"]==SEED and cfg["inputs"]["heldout"]==HELD
+        assert Counter(r["dataset"] for r in rows)==(
+            COUNTS if args["panel"]=="heldout" else {k:1 for k in COUNTS})
+        assert all(0<r["n"]<=1024-r["prompt_tokens"] for r in rows)
+        if not teacher:
+            assert all(r["cap"]+r["prompt_tokens"]==1024 for r in rows)
     seconds = sum(r["seconds"] or 0 for r in rows)
     return dict(
         gpu=cfg["gpu"],
