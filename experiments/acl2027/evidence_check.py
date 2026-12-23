@@ -325,6 +325,51 @@ def check_prefix(folder):
     assert not expected and vals
 
 
+def check_choices(folder):
+    """Recompute the task-wise envelope from the separately verified task cells."""
+    cells = {}
+    for row in rows(folder/"aggregate.csv"):
+        if row["task"] in ("all", "graded") or not row["seconds"]:
+            continue
+        cells[row["model"], row["seed_set"], row["task"], row["method"]] = (
+            int(row["prompts"]) * float(row["seconds"]))
+    targets = {"routeS"} if folder.name == "nested" else {"s1", "adapt", "sg"}
+    tasks = ({"gsm8k", "mbpp", "alpaca"} if folder.name == "transfer" else
+             {"gsm8k", "mbpp", "humaneval", "chat"})
+    checked = set()
+    for row in rows(folder/"task_choice.csv"):
+        model, seeds, arm = (row[k] for k in ("model", "seed_set", "method"))
+        refs = set(row["eligible"].split("|"))
+        eligible = {"direct0", "fd0", "dg"}
+        if arm != "sg":
+            eligible.update(("fdb", "dbfast"))
+            if folder.name != "transfer":
+                eligible.add("db")
+        if arm == "s1":
+            eligible.update(("direct1", "fd1"))
+            if folder.name != "transfer":
+                eligible.add("d4")
+        if arm == "routeS":
+            eligible.update(("routeD", "routeF"))
+        assert refs == eligible and row["single"] in refs
+        choice = dict(x.split("=") for x in row["choices"].split("|"))
+        assert set(choice) == tasks and set(choice.values()) <= refs
+        def total(k):
+            return math.fsum(cells[model, seeds, t, k] for t in tasks)
+        for task in tasks:
+            eq(cells[model, seeds, task, choice[task]],
+               min(cells[model, seeds, task, k] for k in refs), model, arm, task)
+        eq(total(row["single"]), min(map(total, refs)), model, arm)
+        eq(row["speed_single"], total(row["single"])/total(arm), model, arm)
+        eq(row["speed"], math.fsum(cells[model, seeds, t, choice[t]] for t in tasks)/total(arm),
+           model, arm)
+        assert int(row["resamples"]) == 10000
+        assert math.isfinite(float(row["simultaneous_lower95"]))
+        assert (model, arm) not in checked
+        checked.add((model, arm))
+    assert checked == {(model, arm) for model in ("llama", "qwen") for arm in targets}
+
+
 def main(root):
     if not __debug__:
         raise ValueError("Run with assertions enabled")
@@ -348,6 +393,8 @@ def main(root):
         elif (x/"per_prompt.csv").is_file() and (x/"audit.csv").is_file():
             recompute(x)
             check_totals(x)
+            if (x/"task_choice.csv").is_file():
+                check_choices(x)
             if (x/"math_labels.csv").is_file():
                 check_math(x)
             if (x/"budget_paths.csv").is_file():

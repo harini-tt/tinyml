@@ -90,6 +90,18 @@ python -m experiments.acl2027.evidence_check analysis
 
 Separate estimators for filtered sampling, reverse KL and the transfer panel are in profile_results.py, duplex_results.py and transfer_results.py. The offline evidence archive excludes the prompts, generated completions, unrestricted test harnesses, credentials and licensed model weights. Read the study protocol and time-stamped follow-up decisions alongside the results.
 
+## Selecting a direct baseline separately on each task
+
+After building the paired tables, run the following exploratory sensitivity check.
+
+```sh
+python -m experiments.acl2027.task_choice analysis/challenges analysis/nested analysis/transfer
+```
+
+For each measured model and requirement, choose the best observed direct method within each task with no switching cost. Keep the same choice across all prompts and seeds of a task. The numerator sums these minimized times. The denominator sums times for the specified STEVE configuration on exactly the same requests. The eligibility sets in task_choice.py include the exact samplers. A guard with threshold 2 also meets the two-nat forward and 2.785-nat reverse KL ceilings. Whole-request routing qualifies only in the forward-only test. A 4-bit final verifier has no local ratio constraint and is excluded.
+
+For a one-sided simultaneous bootstrap sensitivity limit, resample prompt IDs within each task, retaining all paired methods and seeds. For every fixed assignment of methods to tasks, center the resampled speed ratio at its original estimate. The largest centered error over assignments is the sum of the taskwise maxima, since the total STEVE time is common to every assignment within a resample. Subtract the 95th percentile of this maximum from the measured minimum. This is a first-order bootstrap approximation within one model, requirement and panel. It does not correct for selection of the scientific questions or for changing the measured hardware. test_task_choice.py checks the reduction against exhaustive enumeration on small synthetic data.
+
 ## Paired screening test
 
 Reconstruct every greedy response from the stored accepted prefixes and BF16 corrections. For the first sample, the original BF16 prefill token is already present. Run the following after obtaining both screen arms at each slack on both models.
