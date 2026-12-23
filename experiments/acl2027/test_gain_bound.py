@@ -17,6 +17,25 @@ def test_keep_replication_and_transfer_apart():
             panel_counts(invalid)
 
 
+def test_forward_order_need_not_extend_to_reverse_kl():
+    """Two positions following a common prefill, with stop at index two."""
+    p = torch.tensor([[.25,.25,.50],[.25,.73,.02]], dtype=torch.float64)
+    r = torch.tensor([[.20,.20,.60],[.65,.33,.02]], dtype=torch.float64)
+    # Each of the two possible first non-stops leads to the same suffix law.
+    s = relaxed_law(p,r,1.,[2])
+    torch.testing.assert_close(s[0],p[0])
+    torch.testing.assert_close(s[1],r[1])
+    def seq(a):
+        return torch.cat((a[0,2:], (a[0,:2,None]*a[1,None,:]).flatten()))
+    P,R,S = map(seq,(p,r,s))
+    def kl(x,y):
+        return float((x*(x/y).log()).sum())
+    assert kl(P,S)<kl(P,R)
+    assert kl(S,P)==pytest.approx(.17953915948640156)
+    assert kl(R,P)==pytest.approx(.1637668411398101)
+    assert kl(S,P)>kl(R,P)
+
+
 def stress(p,r,stop,d):
     s=relaxed_law(p,r,d,stop)
     assert torch.allclose(s.sum(-1),torch.ones_like(s[:,0]),atol=2e-13,rtol=0)
