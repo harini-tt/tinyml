@@ -212,6 +212,54 @@ def check_screen(folder):
     print(folder.name,len(totals),"paired screening panels verified")
 
 
+def check_math(folder):
+    """Independently audit the numerical and unparsed failure counts."""
+    original = {(r["model"], r["seed"], r["prompt_id"], r["method"]): r
+                for r in rows(folder / "per_prompt.csv") if r["task"] == "gsm8k"}
+    joint = defaultdict(dict)
+    for r in rows(folder / "math_labels.csv"):
+        k = r["model"], r["seed"], r["prompt_id"]
+        q = original[k + (r["method"],)]
+        assert r["method"] not in joint[k]
+        label = r["outcome"]
+        end, kind = label.split("_", 1)
+        assert end in ("cap", "stop") and kind in ("pass", "numeric_error", "unparsed")
+        eq(q["accuracy"], int(kind == "pass"))
+        eq(q["cap"], int(end == "cap"))
+        joint[k][r["method"]] = (end, kind)
+    cells = defaultdict(Counter)
+    for (model, seed, _), data in joint.items():
+        a, x = data["s1"]
+        for ref, (b, y) in data.items():
+            if ref == "s1":
+                continue
+            subset = "cap_both" if a == b == "cap" else ("cap_s1" if a == "cap" else
+                    ("cap_ref" if b == "cap" else "stop_both"))
+            for g in (seed, "all"):
+                for j in (subset, "all"):
+                    d = cells[model, g, ref, j]
+                    d["n"] += 1
+                    d["s1_" + x] += 1
+                    d["ref_" + y] += 1
+                    d["gain"] += x == "pass" and y != "pass"
+                    d["loss"] += x != "pass" and y == "pass"
+    seen = set()
+    for r in rows(folder / "math_pairs.csv"):
+        k = r["model"], r["seed"], r["ref"]
+        t = (*k, r["subset"])
+        assert t not in seen
+        seen.add(t)
+        d = cells[t]
+        n = cells[k + ("all",)]["n"]
+        assert n == 128 if r["seed"] != "all" else n >= 128 and n % 128 == 0
+        eq(r["denominator"], n)
+        eq(r["net"], d["gain"] - d["loss"])
+        for field in set(r) - {"model", "seed", "ref", "subset", "net", "denominator"}:
+            eq(r[field], d[field])
+    assert seen and set(cells) <= seen and len(seen) == 5 * len({t[:3] for t in seen})
+    print(folder.name, len(joint), "paired GSM8K outcomes checked")
+
+
 def main(root):
     if not __debug__:
         raise ValueError("Run with assertions enabled")
@@ -235,6 +283,8 @@ def main(root):
         elif (x/"per_prompt.csv").is_file() and (x/"audit.csv").is_file():
             recompute(x)
             check_totals(x)
+            if (x/"math_labels.csv").is_file():
+                check_math(x)
         else:
             continue
         count+=1
