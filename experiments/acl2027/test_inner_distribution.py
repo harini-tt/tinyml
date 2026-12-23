@@ -86,6 +86,15 @@ def test_inner_configs(model):
             assert any("drafter-int4" in str(item) for item in cmd)
 
 
+def test_route_subprocess_plan(monkeypatch,tmp_path):
+    # The shared suite must accept each name before launching a GPU process.
+    from . import suite,inner_suite
+    a=inner_suite.parse(["ismoke","--model","qwen3_8b","--root",str(tmp_path),"--dry"])
+    monkeypatch.setattr(suite,"selection",lambda p:([dict(prompt_id="smoke/one")],set(),{}))
+    monkeypatch.setattr(suite,"configure",lambda p,check:([],{},"dry",None))
+    suite.main(a,planner=inner_suite.plan)
+
+
 @pytest.mark.parametrize("mode",["hier","relaxed","full"])
 def test_hidden_route_resets_and_matches_each_branch(monkeypatch,mode):
     """With common random bits, each chosen branch yields the reference block."""

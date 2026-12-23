@@ -184,7 +184,7 @@ def main(args, planner=plan):
     start = time.time()
     for name, cmd in all_plans:
         parsed = arguments(cmd)
-        assert name and re.fullmatch("[a-z0-9_]+", name)
+        assert name and re.fullmatch("[a-zA-Z0-9_]+", name)
         items, eos, lock = selection(parsed)
         argv, env, role, cfg = configure(parsed, check=not args.dry)
         print(
