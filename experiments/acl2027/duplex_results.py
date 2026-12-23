@@ -10,6 +10,28 @@ from .request_analysis import obj,write_csv,replay_rows,est_mix,TASKS,SEED
 from .validate import validate
 
 
+def answer_tv(log_q_over_p, log_q_over_p_own):
+    """One sample from each law. Their average density is (P+Q)/2."""
+    l, u = log_q_over_p, log_q_over_p_own
+    assert math.isfinite(l) and math.isfinite(u)
+    # |Q-P|/(Q+P) on each answer. The two one-sided estimates independently
+    # integrate the negative and positive parts of Q-P.
+    left = -math.expm1(min(0., l))
+    right = -math.expm1(min(0., -u))
+    return dict(tv=(abs(math.tanh(l/2))+abs(math.tanh(u/2)))*.5,
+                tv_from_p=left, tv_from_q=right)
+
+
+def routing_information(log_q_over_p, log_q_over_p_own, a=math.exp(-2.)):
+    """Posterior KL to the prior under M=aP+(1-a)Q, with stratified draws."""
+    assert 0. < a < 1.
+    def info(ell):
+        logmix = -est_mix(ell,a)
+        return (-a*math.exp(-logmix)*logmix+
+                (1.-a)*math.exp(ell-logmix)*(ell-logmix))
+    return a*info(log_q_over_p)+(1.-a)*info(log_q_over_p_own)
+
+
 def reduce_rows(folder,source,tag,small=False):
     cfg=obj(folder/"configuration.json")
     args=cfg["args"]
@@ -83,6 +105,32 @@ def collect(meta):
         data[tag]=reduce_rows(folder,src,tag)
         assert len(data[tag])==464 and data[tag].keys()==target.keys()
     f={tag:dict(replay_rows(diag/tag,tag,target)) for tag in ("shared","directkl","native")}
+    full={}
+    if "log_replay" in meta:
+        replay=Path(meta["log_replay"])
+        pf2=obj(replay.parent/"preflight.json")
+        for k in ("gpu","model","weights","sglang","inputs","packages"):
+            assert pf2[k]==pf[k]
+        gate=obj(replay/"validated.json")
+        assert gate["complete"] and gate["code"]==pf2["code"] and gate["gpu"]==pf2["gpu"]
+        for tag,method in (("slog","s1"),("dlog","direct1")):
+            folder=replay/tag
+            cfg=obj(folder/"configuration.json")
+            assert cfg["teacher_sha256"]==digest(ref) and cfg["args"]["score_replay"]
+            assert cfg["args"]["seed"]==seed and cfg["args"]["arm"]==("hier_d1" if method=="s1" else "direct_d1")
+            assert cfg["gpu"]==pf["gpu"] and cfg["git"]==pf2["code"]
+            v=validate(folder,replay/"logs"/(tag+".txt"))
+            assert dict(name=tag,**v) in gate["results"]
+            by_id=defaultdict(list)
+            for x in read(folder/"diagnostics.jsonl"):
+                by_id[x["rid"]].append(x)
+            for row in read(folder/"records.jsonl"):
+                pid=row["prompt_id"]
+                assert row["token_ids"]==target[pid]["token_ids"]
+                st=by_id[row["rid"]]
+                assert sum(x["n"] for x in st)==row["n"]-int(tag=="dlog")
+                full[pid,method]=math.fsum(z for x in st for z in x["step_lr"])
+        assert len(full)==2*len(target)
     for pid,t in target.items():
         p,r,s,d=[data[j][pid] for j in ("rp","rr","ss","dd")]
         assert max(abs(p["law"][0]-f["native"][pid]["replica"]["kl"]),
@@ -90,20 +138,36 @@ def collect(meta):
         u=.2*p["mix"]+.8*r["mix"]
         task=t["dataset"]
         common=dict(model=m,task=task,seed=seed,prompt_id=pid,ref_n=t["n"])
+        mix_tv={k:.8*v for k,v in answer_tv(p["law"][6],r["law"][6]).items()}
         yield dict(**common,method="mix20",forward=p["mix"][0],reverse=u[1],output_n=.2*p["n"]+.8*r["n"],
+                   **mix_tv,information_check=routing_information(p["law"][6],r["law"][6],.2),
                    signed_forward=-p["mix"][6],signed_reverse=u[6],outside_p=p["mix"][3],outside_q=u[4],
                    stop_l1_p=p["mix"][5],stop_l1_q=u[5],route_information=.8*r["law"][1]-u[1])
         for method,rec,fwd in (("replica",r,p["law"][0]),("direct1",d,f["directkl"][pid]["direct1"]["kl"]),
                               ("s1",s,f["shared"][pid]["s1"]["kl"]),("bf16",p,0.)):
             raw=method=="replica"
             base=method=="bf16"
+            forward_lr=p["law"][6] if raw else (0. if base else full.get((pid,method)))
+            reverse_lr=0. if base else rec["law"][6]
+            extra={}
+            if forward_lr is not None:
+                extra.update(answer_tv(forward_lr,reverse_lr))
+                extra["signed_forward"]=-forward_lr
+                if not base:
+                    a=math.exp(-2.)
+                    info=routing_information(forward_lr,reverse_lr,a)
+                    # These derived metrics refer to routing to the named law
+                    # with prob. 1-exp(-2), and to BF16 with prob. exp(-2).
+                    extra.update(routed_reverse=(1-a)*rec["law"][1]-info,
+                                 routed_tv=(1-a)*extra["tv"],routed_information=info,
+                                 routed_forward_check=est_mix(forward_lr,a))
             tvals={} if rec["tail"] is None else dict(tail_entropy=rec["tail"],high_tail=float(rec["tail"]>6))
             v=dict(**common,method=method,forward=fwd,reverse=0. if base else rec["law"][1],
                 output_n=rec["n"],signed_reverse=0. if base else rec["law"][6],outside_p=p["law"][3] if raw else 0.,
                 outside_q=rec["law"][4] if raw else 0.,stop_l1_p=p["law"][5] if raw else 0.,
                 stop_l1_q=rec["law"][5] if raw else 0.,scored=rec["scored"],nll_residual=rec["nll_residual"],
                 capped=rec["cap"],**tvals)
-            if raw:v.update(signed_forward=-p["law"][6])
+            v.update(extra)
             yield v
 
 
@@ -143,8 +207,9 @@ def summary(data,draws=10000):
                 for k,v in vals.items():emit(method,k,v)
                 changes[method]=vals
             for other in ("direct1","replica","mix20"):
-                for k in ("forward","reverse"):
-                    emit("s1-"+other,k,changes["s1"][k]-changes[other][k])
+                for k in ("forward","reverse","tv","routed_reverse","routed_tv"):
+                    if k in changes["s1"] and k in changes[other]:
+                        emit("s1-"+other,k,changes["s1"][k]-changes[other][k])
     return result
 
 
