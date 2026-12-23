@@ -41,7 +41,31 @@ COMPARE = [
     ("sb","mix20"), ("sb","mixB2"), ("d4b","db"), ("db","direct0"),
     ("sb05","direct0"), ("sb5","direct0"), ("s1","s0"),
     ("sb","s0"), ("s1","mix20"), ("s1","mixB2"),
+    ("direct1","direct0"), ("replica","bf16"), ("d4","bf16"), ("direct1","bf16"),
+    ("s0","bf16"), ("direct0","bf16"), ("db","bf16"), ("s1","db"),
+    ("sb05","sb"), ("sb5","sb"), ("sb05","db"), ("sb5","db"),
+    ("s1","fd1"), ("s1","fd0"), ("s0","fd0"), ("s0","fd1"),
+    ("sb","fd0"), ("sb","fdb"), ("fd0","direct0"), ("fd1","direct1"),
+    ("fdb","db"), ("dbfast","db"), ("s64","sb"), ("s32","sb"),
+    ("s32","s64"), ("s32","s0"), ("s32","direct0"), ("s32","dbfast"),
+    ("adapt","s64"), ("adapt","s32"), ("adapt","sb"), ("adapt","dbfast"),
+    ("adapt","fdb"), ("adapt","direct0"), ("adapt","fd0"), ("adapt","s0"),
+    ("adapt","s1"), ("adapt","bf16"), ("adapt","db"), ("s32","fdb"),
+    ("s64","dbfast"), ("adapt","direct1"), ("adapt","d4b"),
+    ("s64","fd0"), ("s64","fdb"), ("s32","fd0"), ("s32","db"),
+    ("fd0","bf16"), ("fd1","bf16"), ("fdb","bf16"), ("s32","bf16"),
+    ("s1","d4b"), ("sb","fd1"), ("sb","dbfast"), ("s1","direct0"),
+    ("sg","dg"), ("sg","s1"), ("sg","adapt"), ("sg","s0"),
+    ("sg","direct0"), ("sg","fd0"), ("sg","fd1"), ("sg","fdb"),
+    ("sg","dbfast"), ("sg","s32"), ("sg","bf16"), ("sg","replica"),
+    ("sg","mixS"), ("dg","mixD"), ("sg","mixD"), ("dg","direct0"),
+    ("dg","direct1"), ("dg","dbfast"), ("mixS","mixD"), ("mixS","mixB2"),
+    ("adapt","mixS"), ("adapt","mixD"), ("s1","mixS"), ("s1","dg"),
+    ("mixS","s0"), ("mixD","direct0"), ("s1","s32"), ("sg","sb"),
+    ("sg","mixB2"), ("sg","d4"), ("sg","direct1"), ("s0","d4"),
+    ("s1","fdb"), ("s1","dbfast"), ("adapt","fd1"),
 ]
+COMPARE = list(dict.fromkeys(COMPARE))
 
 
 def write_csv(file, rows):
@@ -161,13 +185,16 @@ def block(model, seed, timed, diag, grade, ref, *, partial=False):
                 elif not partial:raise ValueError(f'Missing grades for {f}')
                 for r in rows:
                     pid=r['prompt_id']
-                    item=dict(seconds=r['seconds'],tokens=r['n'],cap=float(r['cap_hit']),checks=r['checks'] or 0.)
+                    item=dict(seconds=r['seconds'],tokens=r['n'],cap=float(r['cap_hit']),checks=r['checks'] or 0.,
+                              prompt_tokens=r["prompt_tokens"])
                     if tag in ('bf16','s0','direct0'):
                         item['kl']=0.
                     if pid in scores:item['accuracy']=scores[pid]
                     evidence[(pid,tag)].update(item)
             paths.append(dict(model=model,seed=seed,arm=tag,gpu_sha=hashlib.sha256(ok['gpu'].encode()).hexdigest()[:10],
-                              source=ok['sha'],code=ok['code'],requests=ok['records'],tokens=ok['tokens']))
+                              source=ok['sha'],code=ok['code'],requests=ok['records'],tokens=ok['tokens'],
+                              memory_mib=ok["memory_mib"],role="replay" if replay else "timed",
+                              grade_sha=digest(labels[0]) if not replay and labels else ""))
     assert len(device)==1 and len(ids)==464
     for pid,(dataset,_) in ids.items():
         if (pid,'direct0') in evidence and (pid,'replica') in evidence:
@@ -212,13 +239,14 @@ def compare(rows,draws=DRAWS):
                 if not d:continue
                 assert len(d)==len(seeds)*n
                 keys=set.intersection(*(set(v) for v in d.values()))-{'seed','method','task','model','prompt_id'}
-                vals={k:np.asarray([[d[s,p][k] for p in pids] for s in seeds],float) for k in keys}
+                vals={k:np.asarray([[d[s,p][k] for p in pids] for s in seeds],float) for k in sorted(keys)}
                 assert all(np.isfinite(v).all() for v in vals.values())
                 res={k:weights@v.mean(0) for k,v in vals.items()}
                 if 'seconds' in res:
                     res['tps']=res['tokens']/res['seconds']
                     if 'checks' in res and res['checks'][0]>0:
                         res['tau']=res['tokens']/res['checks']
+                        res['decode_tau']=(res['tokens']-1)/res['checks']
                 if 'ref_n' in res:
                     res['kl_per_token']=res['kl']/res['ref_n']
                     if 'outside' in res:
@@ -227,7 +255,7 @@ def compare(rows,draws=DRAWS):
                 base=dict(model=model,task=task,method=meth,prompts=n,seed_set='/'.join(map(str,seeds)))
                 dist[meth]=(res,seeds)
                 totals.append(dict(**base,**{k:float(v[0]) for k,v in res.items()}))
-                for metric in ('kl','accuracy','tps','seconds','tokens','cap','tau','outside_mass','stop_abs_per_token'):
+                for metric in ('kl','accuracy','tps','seconds','tokens','cap','tau','decode_tau','outside_mass','stop_abs_per_token','sample_kl','switch','max_log_ratio','share_open'):
                     if metric in res:
                         z=res[metric]
                         lo,hi=np.quantile(z[1:],[.025,.975])
