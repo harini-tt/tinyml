@@ -1,0 +1,49 @@
+{
+  "plan": {
+    "role": "replica",
+    "source": "Qwen/Qwen3-32B",
+    "revision": "9216db5781bf21249d130ec9da846c4624c16137",
+    "output": "checkpoints/sglang/qwen3_32b-replica-nvfp4-a16-rebuilt",
+    "precision": "nvfp4",
+    "scheme": "NVFP4A16",
+    "algorithm": "gptq",
+    "ignore": [
+      "re:.*lm_head",
+      "re:.*embed_tokens$",
+      "re:.*visual.*",
+      "re:.*linear_attn\\.in_proj_a$",
+      "re:.*linear_attn\\.in_proj_b$"
+    ],
+    "calibration": "runs/onpolicy/qwen3_32b-a16-rebuilt.jsonl",
+    "samples": 32,
+    "max_seq_length": 1024,
+    "model_class": null,
+    "serve_flag": "--quantization compressed-tensors",
+    "a16_modules": [],
+    "dampening": null
+  },
+  "toolchain_sources": {
+    "sglang": [
+      "sgl-project/sglang",
+      "a3f0bff5babfe18d3862e134449cd8fd11fcb84a"
+    ],
+    "dflash": [
+      "z-lab/dflash",
+      "07ebd93db9f472af339b644bb70221ad8428328a"
+    ],
+    "llm-compressor": [
+      "vllm-project/llm-compressor",
+      "18b10e2d7269e332c05eef4dda52adf74c08872e"
+    ],
+    "compressed-tensors": [
+      "vllm-project/compressed-tensors",
+      "7be5968f0b64dfe73a189f0cf128f17c0a9c06ca"
+    ],
+    "modelopt": [
+      "NVIDIA/Model-Optimizer",
+      "719cb39fbcf0d2035b38763be9a4a364744e9c09"
+    ]
+  },
+  "calibration_sequences": 32,
+  "llmcompressor": "0.15.1.a20261124"
+}

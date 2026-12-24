@@ -1,0 +1,84 @@
+{
+  "plan": {
+    "role": "replica",
+    "source": "Qwen/Qwen3-4B",
+    "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "output": "checkpoints/sglang/qwen3_4b-replica-nvfp4-a16-fourmodel-pilot",
+    "precision": "nvfp4",
+    "scheme": "NVFP4A16",
+    "algorithm": "gptq",
+    "ignore": [
+      "re:.*lm_head",
+      "re:.*embed_tokens$",
+      "re:.*visual.*",
+      "re:.*linear_attn\\.in_proj_a$",
+      "re:.*linear_attn\\.in_proj_b$"
+    ],
+    "calibration": "runs/onpolicy/fourmodel-pilot-qwen3-4b.jsonl",
+    "samples": 32,
+    "max_seq_length": 1024,
+    "model_class": null,
+    "serve_flag": "--quantization compressed-tensors",
+    "a16_modules": [],
+    "dampening": null
+  },
+  "toolchain_sources": {
+    "sglang": [
+      "sgl-project/sglang",
+      "a3f0bff5babfe18d3862e134449cd8fd11fcb84a"
+    ],
+    "dflash": [
+      "z-lab/dflash",
+      "07ebd93db9f472af339b644bb70221ad8428328a"
+    ],
+    "llm-compressor": [
+      "vllm-project/llm-compressor",
+      "18b10e2d7269e332c05eef4dda52adf74c08872e"
+    ],
+    "compressed-tensors": [
+      "vllm-project/compressed-tensors",
+      "7be5968f0b64dfe73a189f0cf128f17c0a9c06ca"
+    ],
+    "modelopt": [
+      "NVIDIA/Model-Optimizer",
+      "719cb39fbcf0d2035b38763be9a4a364744e9c09"
+    ]
+  },
+  "calibration_sequences": 32,
+  "llmcompressor": "0.15.1.a20261124",
+  "calibration_prompt_ids": [
+    "gsm8k/0daf43cfc24208b1",
+    "gsm8k/7f7b27200812d09d",
+    "gsm8k/a278521e9dfab4c4",
+    "gsm8k/58e8f7d8e6bac171",
+    "gsm8k/a7f615dad911a47a",
+    "gsm8k/b5dd77cc4ccd0cca",
+    "gsm8k/173e1d62ebee6eda",
+    "gsm8k/74b2973712ee66b1",
+    "gsm8k/15e53aebc2660282",
+    "gsm8k/6f9596fc5e0805fd",
+    "gsm8k/19e905ba9674592c",
+    "gsm8k/b9cb8545f95a686b",
+    "gsm8k/bd78679a4c491b79",
+    "gsm8k/9db7165d3827e84d",
+    "gsm8k/58ec0a5922910f99",
+    "gsm8k/7588f7e816026ce9",
+    "HumanEval/126",
+    "HumanEval/43",
+    "HumanEval/113",
+    "HumanEval/63",
+    "HumanEval/60",
+    "HumanEval/89",
+    "HumanEval/128",
+    "HumanEval/70",
+    "HumanEval/10",
+    "HumanEval/1",
+    "HumanEval/73",
+    "HumanEval/130",
+    "HumanEval/71",
+    "HumanEval/106",
+    "HumanEval/134",
+    "HumanEval/152"
+  ],
+  "calibration_file_sha256": "c8ec73f4e99fa717c6a4d95b5419d6f70426ddcbf928ad2e5d65c41c02477b9f"
+}

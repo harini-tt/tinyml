@@ -1,0 +1,5 @@
+model,arm,gsm8k,humaneval,mbpp,passed,total,source_sha256
+qwen3-8b,exact,118,97,90,305,384,0a99ad7da3ca16f228cbd85e9c5151e11b8d167c8508df7c3ce5dde36709aff5
+qwen3-8b,linear,120,95,91,306,384,aa677f8fbb60e3e97c8f40b92cc34ce06098b6fae9aced9e269936bbbed282e0
+qwen3-8b,tree,118,96,93,307,384,9fdeca678451d5436a602cccef1d3a0c107d061621c9a4bdb54d95b2d208d223
+qwen3-8b,hflinear,118,98,94,310,384,1f22b93aaf9ec85c7fac79d37fccc9fd516f0ae20c4bfdf6ee6c550012771066

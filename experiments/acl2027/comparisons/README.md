@@ -1,4 +1,12 @@
-# Does STEVE transfer to an autoregressive drafter?
+# STEVE comparisons
+
+- [Qwen3 scaling](scaling/RESULTS.md) on one RTX PRO 6000. At one nat the completion speed relative to matched DFlash rises from 0.86× at 4B to 1.81× at 32B.
+- [DLoop with DDTree](ddtree/RESULTS.md) on one L40S. The tree saves 34% of BF16 checks and improves completion speed by 2.6% in Transformers. Exact STEVE in SGLang runs 1.55× as fast as the reference tree.
+- [Tuned linear DLoop](loop-sweep/RESULTS.md) on two L40S cards. Exact STEVE is 1.33× as fast as the port in SGLang.
+
+[Verify the measurements and stage the two new GPU experiments](reproduce-studies.md)
+
+## Does STEVE transfer to an autoregressive drafter?
 
 **The two-stage design works with EAGLE-3. Its timing advantage depends on the workload.** At zero slack with a 32-position buffer, STEVE reduced BF16 verification calls by 68.3% and sped up all three graded tasks. Chat took 87.96 seconds longer, outweighing the 27.96 seconds saved on math and code. Applying the existing early verification rule with a cap of 48 brought the overall completion rate to 1.01× [0.98, 1.04] relative to direct EAGLE-3. The fastest exact configuration in the study used DFlash inside STEVE.
 

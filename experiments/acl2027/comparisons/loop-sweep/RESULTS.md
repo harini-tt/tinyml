@@ -55,11 +55,9 @@ Each worker passed six smoke configurations and five four-task pilot configurati
 
 The 95% intervals resample prompts within task 10,000 times, retaining both cards and all arms together. The estimand is the ratio of summed generation times. The intervals condition on these two devices and the selected gate. Repeated devices do not double the prompt count. GSM8K uses the project's answer parser. HumanEval and MBPP reuse sandbox grades only when the generated program, test harness and image digest all match.
 
-## Is tree verification worth testing?
+## Follow-up on tree verification
 
-Yes, for claims against the strongest DLoop system. [DLoop Table A9](https://arxiv.org/pdf/2610.07659#page=21) reports 4.71× over autoregressive decoding for linear DLoop and 6.62× for DLoop with DDTree on Qwen3-8B with DFlash. Their H100 study uses a different suite and timing protocol. The ratio of those published averages is 1.41, large enough to motivate a matched L40S test. It cannot predict a winner here.
-
-Start with the [released DDTree configuration](https://github.com/naver-ai/DLoop#-evaluation) (256 nodes, 64 per additional stage, gate −0.5) and validate the branch attention mask, accepted path, rollback and cache positions against the reference. Compare against the linear port with the same trained checkpoint, BF16 target and batch-one inputs. Measure tree construction and target verification in the timed path. Compare a smaller tree budget on calibration if the published setting is expensive on L40S. Freeze the configuration before Standard. No tree results are included in this sweep.
+The [DDTree comparison](../ddtree/RESULTS.md) measures the published tree settings with matched linear controls in both runtimes. Its timed requests are separate from this calibration study.
 
 ## Reproduction
 

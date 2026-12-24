@@ -1,0 +1,70 @@
+{
+  "checkpoints/sglang/qwen3_14b-drafter-int4/model.safetensors": [
+    1386222568,
+    "5f708d3673435bc2465d759f791aed481fe0822a93ed7cfb75722ab4697d8dbd"
+  ],
+  "checkpoints/sglang/qwen3_14b-drafter-int8/model.safetensors": [
+    2120225808,
+    "77811de5ac7a7c4cfb8451f1f1933bbabe4223d847a64d7a8508f6a755beef30"
+  ],
+  "checkpoints/sglang/qwen3_14b-replica-scale-w8/model-00001-of-00003.safetensors": [
+    4986084636,
+    "d679dbf0e669b2c4ebf40281aff54999bf734fd52c29c3c0666d387f47772b00"
+  ],
+  "checkpoints/sglang/qwen3_14b-replica-scale-w8/model-00002-of-00003.safetensors": [
+    4002489348,
+    "94299eb213183765de989303428b19dbd468bdf72470fb3bf934bd6606925a72"
+  ],
+  "checkpoints/sglang/qwen3_14b-replica-scale-w8/model-00003-of-00003.safetensors": [
+    778216512,
+    "5dac9cb70056e5cc1a8f56143103d355c926bcf468808e205c18fd421161e6ac"
+  ],
+  "checkpoints/sglang/qwen3_32b-drafter-int4/model.safetensors": [
+    1908462592,
+    "1201ee6e6b229df855c80776599acf1ee8d7ce3daefccc532c1eaa871f3cab89"
+  ],
+  "checkpoints/sglang/qwen3_32b-drafter-int8/model.safetensors": [
+    2996360224,
+    "582344fd16ec84f8678013ed40919a2308ad69656c6e44d22cf42039de6c755a"
+  ],
+  "checkpoints/sglang/qwen3_32b-replica-scale-w8/model-00001-of-00002.safetensors": [
+    19110530712,
+    "eeca156db14560f1f88974adc03f75d6b1da3a53e1a6a538ae56ff71dd81b99b"
+  ],
+  "checkpoints/sglang/qwen3_32b-replica-scale-w8/model-00002-of-00002.safetensors": [
+    778216512,
+    "510c195e6185fcd19cfb575c1e2ff2ff720e5f3f49c021f47cb7d3e2773cbb21"
+  ],
+  "checkpoints/sglang/qwen3_4b-drafter-int4/model.safetensors": [
+    442544952,
+    "3d14dc4fd33b3f39047cd639b5ace9f310a2b21d1432fecb024064f300890377"
+  ],
+  "checkpoints/sglang/qwen3_4b-drafter-int8/model.safetensors": [
+    655536968,
+    "7df46102c248fa14cd406b9a4ddb1716b98e471b23e5864d1fcbf57da8b3cbb2"
+  ],
+  "checkpoints/sglang/qwen3_4b-replica-tuned-transfer-w8/model.safetensors": [
+    3211411176,
+    "544dcb0514b74c2a668c1c811ef43fab4407597f6e6584840e86bf30bad61fa9"
+  ],
+  "checkpoints/sglang/qwen3_8b-drafter-int4/model.safetensors": [
+    852079448,
+    "0debad145797a08be7b0558142d248903c919321f60b71b1f61ea2d45633eb86"
+  ],
+  "checkpoints/sglang/qwen3_8b-drafter-int8/model.safetensors": [
+    1271509984,
+    "26a6ebaed1827f7f943820b038dc0a8c684fb915559af88186d5349db4b207c3"
+  ],
+  "checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276-lmhead-w8/model.safetensors": [
+    5775010688,
+    "101ad62db7f49bf48ab559d3bee25b1adc8bc8408795239949c7c1ca6d205240"
+  ],
+  "raw32/model-00001-of-00002.safetensors": [
+    19110530712,
+    "eeca156db14560f1f88974adc03f75d6b1da3a53e1a6a538ae56ff71dd81b99b"
+  ],
+  "raw32/model-00002-of-00002.safetensors": [
+    1555824768,
+    "fbd6a7104a886641f322332c121ef34cfaa312ed757e3cb019b14c26002a8fb6"
+  ]
+}

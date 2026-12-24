@@ -1,0 +1,42 @@
+{
+  "raw32/model-00002-of-00002.safetensors": {
+    "path": "/checkpoints/sglang/qwen3_32b-replica-nvfp4-a16-rebuilt/model-00002-of-00002.safetensors",
+    "size": 1555824768,
+    "b": 32
+  },
+  "raw32/model-00001-of-00002.safetensors": {
+    "path": "/checkpoints/sglang/qwen3_32b-replica-nvfp4-a16-rebuilt/model-00001-of-00002.safetensors",
+    "size": 19110530712,
+    "b": 32
+  },
+  "checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276-lmhead-w8/model.safetensors": {
+    "path": "/checkpoints/sglang/qwen3_8b-replica-nvfp4-a16-q276-lmhead-w8/model.safetensors",
+    "size": 5775010688,
+    "b": 8
+  },
+  "checkpoints/sglang/qwen3_8b-drafter-int8/model.safetensors": {
+    "path": "/checkpoints/sglang/qwen3_8b-drafter-int8/model.safetensors",
+    "size": 1271509984,
+    "b": 8
+  },
+  "checkpoints/sglang/qwen3_8b-drafter-int4/model.safetensors": {
+    "path": "/checkpoints/sglang/qwen3_8b-drafter-int4/model.safetensors",
+    "size": 852079448,
+    "b": 8
+  },
+  "checkpoints/sglang/qwen3_4b-replica-tuned-transfer-w8/model.safetensors": {
+    "path": "/checkpoints/sglang/qwen3_4b-replica-tuned-transfer-w8/model.safetensors",
+    "size": 3211411176,
+    "b": 4
+  },
+  "checkpoints/sglang/qwen3_4b-drafter-int4/model.safetensors": {
+    "path": "/checkpoints/sglang/tuned-transfer-v1/qwen3_4b-drafter-int4/model.safetensors",
+    "size": 442544952,
+    "b": 4
+  },
+  "checkpoints/sglang/qwen3_4b-drafter-int8/model.safetensors": {
+    "path": "/checkpoints/sglang/tuned-transfer-v1/qwen3_4b-drafter-int8/model.safetensors",
+    "size": 655536968,
+    "b": 4
+  }
+}
