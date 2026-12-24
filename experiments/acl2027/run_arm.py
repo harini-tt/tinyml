@@ -105,6 +105,8 @@ def selection(args):
         a, b = map(int, args.parts.split("/"))
         assert 0 <= a < b
         items = items[a::b]
+    if args.panel == "loopcal":
+        assert all(not r["thinking"] and len(r["input_ids"]) + r["cap"] == 1024 for r in items)
     if args.panel == "math500":
         assert all(r["thinking"] and r["cap"] == 8192 for r in items)
     if args.panel in ("standard", "heldout", "hpilot"):
@@ -171,8 +173,11 @@ def configure(args, check=True):
         env["TINYML_HIER_MODE"]="passthrough" if args.loop_gate<=0 else "off"
         if args.loop_gate<=0:
             env["STEVE_DLOOP"]=str(args.loop_gate)
-            env["STEVE_DLOOP_LOG"]=str((dest/"loop.jsonl").resolve())
-            if smoke or args.ids:env["STEVE_DLOOP_AUDIT"]="1"
+            if getattr(args, "no_loop_log", False):
+                env["STEVE_DLOOP_TIMED"] = "1"
+            else:
+                env["STEVE_DLOOP_LOG"]=str((dest/"loop.jsonl").resolve())
+                if smoke or args.ids:env["STEVE_DLOOP_AUDIT"]="1"
     # All generation seeds are fixed before launch. No request shares cached prefixes.
     argv += ["--random-seed", str(args.seed), "--disable-radix-cache"]
     # Do not inherit opt-in modes or model overrides from the calling terminal.
@@ -437,7 +442,7 @@ def arguments(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--inputs", type=Path, default=Path("acl-inputs"))
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--panel", choices=("smoke", "standard", "math500", "hpilot", "heldout"), required=True)
+    ap.add_argument("--panel", choices=("smoke", "standard", "math500", "hpilot", "heldout", "loopcal"), required=True)
     ap.add_argument("--arm", choices=ARMS, required=True)
     ap.add_argument("--temp", type=float, choices=(0, 0.6, 0.7, 1), required=True)
     ap.add_argument("--standard-filter", action="store_true")
@@ -462,8 +467,11 @@ def arguments(argv=None):
     for flag in ("screen", "dry", "kl", "native", "long", "allow-subset", "stock"):
         ap.add_argument("--" + flag, action="store_true")
     ap.add_argument("--int8-final", action="store_true")
-    ap.add_argument("--loop-gate",type=float,choices=(-0.5,1.,0.,-1000.))
+    ap.add_argument("--loop-gate",type=float,choices=(-0.25,-0.5,-0.75,-1.,-2.,-4.,1.,0.,-1000.))
+    ap.add_argument("--no-loop-log", action="store_true")
     a = ap.parse_args(argv)
+    if a.no_loop_log and (a.loop_gate is None or a.loop_gate > 0):
+        ap.error("--no-loop-log requires an active DLoop gate")
     if a.loop_gate is not None and not (a.arm=="direct_d0" and a.model=="qwen3_8b" and not a.temp and not a.draft4 and not a.teacher):
         ap.error("DLoop supports greedy Qwen direct_d0")
     if a.int8_final and not (a.model=="qwen3_8b" and a.panel in ("smoke","standard")

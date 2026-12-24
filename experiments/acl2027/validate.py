@@ -203,8 +203,15 @@ def validate(root, log=None):
             assert "checkpoints/sglang/dloop" in cfg["argv"]
             assert resolved["model_path"]=="Qwen/Qwen3-8B"
             if args["loop_gate"]<=0:
-                from .loop_validation import check_loop_log
-                check_loop_log(root,rows,args)
+                if args.get("no_loop_log"):
+                    assert "DLoop graphs ready" in txt and f"gate {args['loop_gate']} trace False" in txt
+                    assert cfg["env"]["STEVE_DLOOP_TIMED"] == "1"
+                    assert float(cfg["env"]["STEVE_DLOOP"]) == args["loop_gate"]
+                    assert not (root / "loop.jsonl").exists()
+                    assert {"STEVE_DLOOP_LOG", "STEVE_DLOOP_AUDIT"}.isdisjoint(cfg["env"])
+                else:
+                    from .loop_validation import check_loop_log
+                    check_loop_log(root,rows,args)
         if arm.startswith("direct") and args.get("loop_gate") is None:
             assert "tinyml draft W8 ready" in txt
             assert (

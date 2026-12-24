@@ -4,7 +4,7 @@
 
 ![Completion speed by task](eagle-preview.png)
 
-[DLoop and verifier results](controls.md) · [DLoop gate audit](controls.md#checking-the-baseline) · [GPU reproduction guide](../eagle_transfer/README.md)
+[Calibrated linear DLoop](loop-sweep/RESULTS.md) · [DLoop and verifier results](controls.md) · [DLoop gate audit](controls.md#checking-the-baseline) · [GPU reproduction guide](../eagle_transfer/README.md)
 
 ## Recompute the statistics on CPU
 

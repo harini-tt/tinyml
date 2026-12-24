@@ -15,7 +15,9 @@ def build_dloop_worker(base):
     torch=m.torch
     gate=float(os.environ["STEVE_DLOOP"])
     audit=os.getenv("STEVE_DLOOP_AUDIT")=="1"
-    log=os.environ["STEVE_DLOOP_LOG"]
+    log=os.environ.get("STEVE_DLOOP_LOG")
+    assert bool(log) != (os.environ.get("STEVE_DLOOP_TIMED") == "1")
+    assert not audit or log
     classes={}
 
     def reserve(x):
@@ -59,7 +61,7 @@ def build_dloop_worker(base):
                     r.init_new_workspace=bak
                     g=DecodeCudaGraphRunner(r,attn_backend=attn,speculative_num_draft_tokens=w)
                     self.loop_graphs[w]=(attn,g)
-            print('DLoop graphs ready',list(self.loop_graphs),flush=True)
+            print('DLoop graphs ready',list(self.loop_graphs),'gate',gate,'trace',bool(log),flush=True)
 
         @torch.inference_mode()
         def forward_batch_generation(self,batch,on_publish=None,grammar_barrier=None,pp_proxy_tensors=None):
@@ -85,7 +87,7 @@ def build_dloop_worker(base):
             embed=r.model.get_input_embeddings()
             head=r.model.lm_head.weight
             assert head.shape[0]==151936
-            scores=[]
+            scores=[] if log else None
             tail=None
             for j in range(17):
                 L=j*15
@@ -110,8 +112,10 @@ def build_dloop_worker(base):
                 z=torch.nn.functional.linear(h,head)
                 best,top=z.float().log_softmax(-1).max(dim=-1)
                 ids[L+1:L+16].copy_(top)
-                scores.append(float(best.sum()))
-                if j==16 or gate==0 or scores[-1]<gate:break
+                value=float(best.sum())
+                if scores is not None:
+                    scores.append(value)
+                if j==16 or gate==0 or value<gate:break
                 carry=h[:14] if tail is None else torch.cat([tail,h[:14]])
                 n=len(carry)
                 tail=h[14:].clone()
@@ -152,10 +156,11 @@ def build_dloop_worker(base):
                     grammar_barrier=grammar_barrier,watermark_engine=None,watermark_full_mask=False)
                 verify.commit(batch,logits_output=lo,accept=m.VerifyAccept(tokens=pred.view(1,w),accept_lens=commit))
             if on_publish is not None:on_publish(new)
-            entry=dict(rid=req.rid,stages=j+1,w=w,scores=scores)
-            if audit:entry.update(ids=ids[:actual].tolist(),pred=pred[:actual].tolist(),commit=int(commit.item()),start=int(prefix.item()))
-            if not hasattr(self,'loop_log'):self.loop_log=open(log,'a',buffering=1)
-            self.loop_log.write(json.dumps(entry,separators=(',',':'),allow_nan=False)+'\n')
+            if log is not None:
+                entry=dict(rid=req.rid,stages=j+1,w=w,scores=scores)
+                if audit:entry.update(ids=ids[:actual].tolist(),pred=pred[:actual].tolist(),commit=int(commit.item()),start=int(prefix.item()))
+                if not hasattr(self,'loop_log'):self.loop_log=open(log,'a',buffering=1)
+                self.loop_log.write(json.dumps(entry,separators=(',',':'),allow_nan=False)+'\n')
             hidden=lo.hidden_states.reshape(w,-1)
             cache=self._draft_write_ids(p)
             self._append_target_hidden_decode(target_hidden=hidden,cache_loc=cache,
